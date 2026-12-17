@@ -2,7 +2,7 @@
 
 # Setup & Running
 
-Start by recomputing published rating numbers or browsing the 192 checked-in official games and test samples in the viewer, then set up rule libraries, chess engines, and model CLIs only as needed. The first two activities make no model calls and consume no subscription or API quota.
+Start by recomputing published rating numbers or browsing the 197 checked-in official games and test samples in the viewer, then set up rule libraries, chess engines, and model CLIs only as needed. The first two activities make no model calls and consume no subscription or API quota.
 
 All commands in this guide run from the repository root. For experimental conclusions see the [Research Index](research.en.md), for third-party provenance and licensing see [Dependencies & Provenance](dependencies.en.md), and for the project overview see [README](../README.md).
 
@@ -10,7 +10,7 @@ All commands in this guide run from the repository root. For experimental conclu
 
 | Task | Quick Command | What You Need | Calls Models? |
 | --- | --- | --- | --- |
-| Browse official games, samples, or your own PGNs | **Live online**: [Featured Viewer](https://xiaohuaxi.github.io/agi-chess/?lang=en) · [Series Board](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en) · [All 192 Games Catalog](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en); **local offline**: `node viewer/serve.mjs` (open `http://127.0.0.1:8765/viewer/?lang=en`) | Web browser only for online; local static HTTP server for offline (no build step or `npm` install needed) | No |
+| Browse official games, samples, or your own PGNs | **Live online**: [Featured Viewer](https://xiaohuaxi.github.io/agi-chess/?lang=en) · [Series Board](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en) · [All 197 Games Catalog](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en); **local offline**: `node viewer/serve.mjs` (open `http://127.0.0.1:8765/viewer/?lang=en`) | Web browser only for online; local static HTTP server for offline (no build step or `npm` install needed) | No |
 | Recompute published rating numbers | `python3 analysis/rating/rate.py report --boot 10` (~1.5s quick check; omit `--boot 10` for full 1,000 resamples in ~1.5m) | Python 3 standard library; CSV & JSON files in `analysis/rating/` | No |
 | Recompute 9 position-quiz summary tables | `python3 -m agi_chess.quiz report --batch batch2` (supports `batch1`, `batch2`, `batch3`, `4p`, `4p2`, `5-ds`, `5-sol`, `6r`, `6r-sol`) | Python 3 standard library; `runs/quiz-*/judged.jsonl` | No |
 | Verify position banks & run Python tests | `python3 data/batch1/select_positions.py check && python3 data/batch2/select_positions.py check && python3 -m unittest discover -s tests -t . -v` | Python 3, `chess`, `pyffish`; 21 live-engine tests also require local `stockfish` and `fairy-stockfish` (auto-skipped if absent) | No |
@@ -39,10 +39,10 @@ python3 -m agi_chess.quiz report --batch batch2    # Supports batch1, batch2, ba
 
 ## Free Quick Start: Browse Official Games & Samples
 
-If you only want to browse the 192 checked-in official games (or drag in your own `.pgn` files), open the hosted GitHub Pages viewer directly without cloning the repository or starting a local server:
+If you only want to browse the 197 checked-in official games (or drag in your own `.pgn` files), open the hosted GitHub Pages viewer directly without cloning the repository or starting a local server:
 
 - Live Viewer Home (with featured games & Chinese/English toggle): <https://xiaohuaxi.github.io/agi-chess/?lang=en>
-- No-Engine Series Board (`series.html`): <https://xiaohuaxi.github.io/agi-chess/series.html?lang=en> · All 192 Games Catalog (`catalog.html`): <https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en>
+- No-Engine Series Board (`series.html`): <https://xiaohuaxi.github.io/agi-chess/series.html?lang=en> · All 197 Games Catalog (`catalog.html`): <https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en>
 - Live Direct Game Examples (`files=runs/<tag>&lang=en`): <https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-carbon-high-20261119&ply=40&lang=en> · <https://xiaohuaxi.github.io/agi-chess/?files=runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9&lang=en>
 
 For offline browsing, inspecting newly played local `runs/<tag>` directories, or verifying built-in test fixtures, start the local static HTTP server from the repository root:
@@ -62,7 +62,7 @@ Keep this terminal running and open in your browser (passing a run directory or 
 - Chess Test Sample: <http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/chess-sample.pgn&lang=en>
 - Xiangqi Test Sample: <http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/xq-sample.pgn&lang=en>
 
-The repository's `runs/` directory includes `game.pgn` (includes the visible reasoning, elapsed time, and token metadata recorded for model moves) for all 86 official model match directories (192 games in total): **79 single-game directories** (64 model-vs-model + 15 single-game model-vs-engine `b1-ch-*`/`b1-xq-*`) can be opened directly via `/runs/<tag>` (or `/runs/<tag>/game.pgn`), and **7 multi-game batch directories** (`b1`, `b1-session`, `b2`, `b3max-ch`, `b3max-xq`, `zc`, `zx`, 113 games in total) place each game in a second-level subdirectory `/runs/<batch>/<game>` (e.g. `?files=/runs/zc/maia-1900-s1-w`). The viewer automatically requests `analysis.jsonl` in the same directory to overlay blunder badges (silently ignoring 404s). Press Space to play/pause and Left/Right arrow keys to step through moves; press Ctrl-C in the server terminal when done. The server binds only to `127.0.0.1`; if port 8765 is busy, pass `--port 8000` to `node viewer/serve.mjs` and update the URL. The viewer uses ES modules and cannot be opened directly via `file://`. For full controls and video recording, see the [Viewer & Video Guide](viewer-guide.en.md).
+The repository's `runs/` directory includes `game.pgn` (includes the visible reasoning, elapsed time, and token metadata recorded for model moves) for all 91 official model match directories (197 games in total): **84 single-game directories** (69 model-vs-model + 15 single-game model-vs-engine `b1-ch-*`/`b1-xq-*`) can be opened directly via `/runs/<tag>` (or `/runs/<tag>/game.pgn`), and **7 multi-game batch directories** (`b1`, `b1-session`, `b2`, `b3max-ch`, `b3max-xq`, `zc`, `zx`, 113 games in total) place each game in a second-level subdirectory `/runs/<batch>/<game>` (e.g. `?files=/runs/zc/maia-1900-s1-w`). The viewer automatically requests `analysis.jsonl` in the same directory to overlay blunder badges (silently ignoring 404s). Press Space to play/pause and Left/Right arrow keys to step through moves; press Ctrl-C in the server terminal when done. The server binds only to `127.0.0.1`; if port 8765 is busy, pass `--port 8000` to `node viewer/serve.mjs` and update the URL. The viewer uses ES modules and cannot be opened directly via `file://`. For full controls and video recording, see the [Viewer & Video Guide](viewer-guide.en.md).
 
 The viewer defaults to Chinese; append `&lang=en` to switch the UI to English, and use `names=` to override displayed player names. See the [Viewer & Video Guide](viewer-guide.en.md) for syntax details.
 
@@ -95,7 +95,7 @@ python -m agi_chess play --game xiangqi --tag demo-prompt --dry-run
 python -m agi_chess.analyze runs/demo-random
 ```
 
-> **Note:** `python3 -m agi_chess.analyze` reads the raw `game.jsonl` log in a run directory to replay moves (`--table` also requires local `game.jsonl`). All 86 official match directories checked into `runs/` already include precomputed `analysis.jsonl` and `analysis-summary.json` files (for blunder classifications, check `lichess: "Blunder"` in International Chess and `cls: "blunder"` in Xiangqi), so you can inspect them directly or verify their cached summaries via `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` without re-running the engine.
+> **Note:** `python3 -m agi_chess.analyze` reads the raw `game.jsonl` log in a run directory to replay moves (`--table` also requires local `game.jsonl`). All 91 official match directories checked into `runs/` already include precomputed `analysis.jsonl` and `analysis-summary.json` files (for blunder classifications, check `lichess: "Blunder"` in International Chess and `cls: "blunder"` in Xiangqi), so you can inspect them directly or verify their cached summaries via `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` without re-running the engine.
 
 Optionally validate the position banks or run the full test suite; these are not prerequisites for your first match:
 
@@ -107,7 +107,7 @@ python -m unittest discover -s tests -t . -v
 
 `python3 data/batch1/select_positions.py check` and `python3 data/batch2/select_positions.py check` rely only on the two rule libraries above to validate the checked-in Batch 1 and Batch 2 position banks (`data/batch1/{xiangqi,chess}.jsonl` and `data/batch2/{xiangqi,chess}.jsonl` FENs, side to move, and move legality) offline, without launching engines or reading `runs/`.
 
-The full Python test suite (373 tests) includes 21 live-engine handshake and move-generation tests that require `stockfish` and `fairy-stockfish`. **When local engines are not installed, `unittest -v` automatically skips those 21 engine tests while passing all 352 offline tests**; with both engines installed, all 373 tests pass (0 fail / 0 skip). Engines are standalone executables not installed by `pip`; their licenses are documented separately in [Dependencies & Provenance](dependencies.en.md).
+The full Python test suite (381 tests) includes 21 live-engine handshake and move-generation tests that require `stockfish` and `fairy-stockfish`. **When local engines are not installed, `unittest -v` automatically skips those 21 engine tests while passing all 360 offline tests**; with both engines installed, all 381 tests pass (0 fail / 0 skip). Engines are standalone executables not installed by `pip`; their licenses are documented separately in [Dependencies & Provenance](dependencies.en.md).
 
 ## Model Matches: Built-in `llm-chat`, Local CLI Subscriptions & HTTP API Keys
 

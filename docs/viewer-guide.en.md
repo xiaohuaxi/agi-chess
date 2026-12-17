@@ -2,17 +2,17 @@
 
 # Viewer & Video Recording Guide
 
-The web viewer reads PGN files directly: standard PGN for International Chess and xqbase PGN for Xiangqi (Chinese Chess). You can browse all 192 official model games checked into `runs/` (79 single-game directories `runs/<tag>/game.pgn` and 7 multi-game batch directories `runs/<batch>/<game>/game.pgn`), the built-in test fixtures, or your own PGN files without model accounts or chess engines.
+The web viewer reads PGN files directly: standard PGN for International Chess and xqbase PGN for Xiangqi (Chinese Chess). You can browse all 197 official model games checked into `runs/` (84 single-game directories `runs/<tag>/game.pgn` and 7 multi-game batch directories `runs/<batch>/<game>/game.pgn`), the built-in test fixtures, or your own PGN files without model accounts or chess engines.
 
 The viewer defaults to Chinese; switch languages directly from the top bar or home page, or append `lang=en` to the URL. For environment setup see [Setup & Running](setup.en.md), for viewer architecture and full URL parameter details see [Viewer Design (zh-CN)](viewer.md), and for asset and tool licenses see [Dependencies & Provenance](dependencies.en.md).
 
 ## Browse Online Zero-Install (GitHub Pages)
 
-If you want to inspect the 192 official model games checked into `runs/` (or drag in your own local `.pgn` files), open the hosted GitHub Pages site directly on desktop or mobile without cloning the repository or starting a local server (all three pages share top-bar navigation, and passing a run directory automatically overlays per-move engine evaluations, best moves, and blunder annotations from its companion `analysis.jsonl`):
+If you want to inspect the 197 official model games checked into `runs/` (or drag in your own local `.pgn` files), open the hosted GitHub Pages site directly on desktop or mobile without cloning the repository or starting a local server (all three pages share top-bar navigation, and passing a run directory automatically overlays per-move engine evaluations, best moves, and blunder annotations from its companion `analysis.jsonl`):
 
 - **[Featured Viewer Home](https://xiaohuaxi.github.io/agi-chess/?lang=en)** ([中文界面](https://xiaohuaxi.github.io/agi-chess/)): built-in featured games, local `.pgn` drag-and-drop, and instant Chinese/English switching.
 - **[No-Engine Series Board (`series.html`)](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en)** ([Xiangqi tab `?variant=xiangqi&lang=en`](https://xiaohuaxi.github.io/agi-chess/series.html?variant=xiangqi&lang=en)): variant-separated head-to-head model series summaries, three-model round-robin tables, engine calibration anchors, and direct links to signature tactical moments.
-- **[All 192 Games Catalog (`catalog.html`)](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en)** ([Batch filter example `?batch=zc&lang=en`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=zc&lang=en)): filterable index of all 192 official games by variant, matchup category (model-vs-model / vs engine or random), model pills, and keywords; opening a game from the Series Board or Catalog preserves your browse state for one-click return in the top bar.
+- **[All 197 Games Catalog (`catalog.html`)](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en)** ([Batch filter example `?batch=zc&lang=en`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=zc&lang=en)): filterable index of all 197 official games by variant, matchup category (model-vs-model / vs engine or random), model pills, and keywords; opening a game from the Series Board or Catalog preserves your browse state for one-click return in the top bar.
 - Featured games and signature blunder positions:
   - [Chess: Gemini 4 Neon `xhigh` vs. Carbon `high` (Game 1, ply 40 `20...Re8??` blunder)](https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-carbon-high-20261119&ply=40&lang=en)
   - [Chess: GPT-6.2 Astra `max` vs. Gemini 4 Neon `xhigh` (Game 4, `59.Qhd5#`, Astra 11.7 ACPL / 0 blunders)](https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-astra-max-20261119-4&lang=en)
@@ -21,7 +21,7 @@ If you want to inspect the 192 official model games checked into `runs/` (or dra
   - [Xiangqi Peak Match (Opus Max vs. Astra Max, Game 1)](https://xiaohuaxi.github.io/agi-chess/?files=runs/g7-x-opus-astra-1&lang=en)
   - [Chess Rating Calibration Match (Opus Max vs. Maia-1900)](https://xiaohuaxi.github.io/agi-chess/?files=runs/zc/maia-1900-s1-w&lang=en)
 
-The repository's `runs/` directory contains `game.pgn` for all 86 official model match directories (192 games in total): **79 single-game directories** (64 model-vs-model + 15 single-game model-vs-engine `b1-ch-*`/`b1-xq-*`) can be passed directly as `runs/<tag>`, and **7 multi-game batch directories** (`b1`, `b1-session`, `b2`, `b3max-ch`, `b3max-xq`, `zc`, `zx`, 113 games in total) place each game in a second-level subdirectory `runs/<batch>/<game>` (e.g. `runs/zc/maia-1900-s1-w`). Replace `files=` in the online URL with any of those paths to inspect that game, its move-by-move rationales, and its engine blunder badges.
+The repository's `runs/` directory contains `game.pgn` for all 91 official model match directories (197 games in total): **84 single-game directories** (69 model-vs-model + 15 single-game model-vs-engine `b1-ch-*`/`b1-xq-*`) can be passed directly as `runs/<tag>`, and **7 multi-game batch directories** (`b1`, `b1-session`, `b2`, `b3max-ch`, `b3max-xq`, `zc`, `zx`, 113 games in total) place each game in a second-level subdirectory `runs/<batch>/<game>` (e.g. `runs/zc/maia-1900-s1-w`). Replace `files=` in the online URL with any of those paths to inspect that game, its move-by-move rationales, and its engine blunder badges.
 
 ## Local Offline Server, Newly Played Local Runs & Test Fixtures
 
@@ -122,6 +122,6 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix
 
 Expected defaults are `h264` (High profile), `yuv420p`, `1080x1440`, and `30/1`. Open the video to visually verify the opening frame, piece movement, text rendering, and end-of-game banner.
 
-Checked-in `runs/<tag>/game.pgn` (for 79 single-game directories) and `runs/<batch>/<game>/game.pgn` (for 7 multi-game batch directories) files are already exported and ready to view or record directly (do not run `export` on checked-in directories because bulky raw `game.jsonl` logs are excluded from git). If you record a new game that you ran locally yourself, first confirm the match has finished (the last entry in your local `game.jsonl` has `type=end`), then run `python -m agi_chess export runs/<tag>` to export `game.pgn`.
+Checked-in `runs/<tag>/game.pgn` (for 84 single-game directories) and `runs/<batch>/<game>/game.pgn` (for 7 multi-game batch directories) files are already exported and ready to view or record directly (do not run `export` on checked-in directories because bulky raw `game.jsonl` logs are excluded from git). If you record a new game that you ran locally yourself, first confirm the match has finished (the last entry in your local `game.jsonl` has `type=end`), then run `python -m agi_chess export runs/<tag>` to export `game.pgn`.
 
 To record with the English UI, append `--set lang=en --set "names=opus=Claude Opus,astra=GPT astra"` (optionally combined with `--openhold 0.5`). In English mode, Xiangqi moves are displayed in WXF notation while the input PGN remains in xqbase format.

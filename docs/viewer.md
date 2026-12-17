@@ -3,7 +3,7 @@
 使用步骤见[棋谱浏览与视频录制](viewer-guide.md)；本文保留实现方案与设计取舍。
 
 > 2026-09-29。需求见 `viewer-brief.md`，调研证据在 `viewer-survey/`（看过哪些项目、为什么不用：`viewer-survey/README.md`）。
-> **状态（2026-09-30）：第 1–6 步都已实施并合回 main（第 6 步走子滑动动画两种棋都做了，默认 0.3 秒、算在每步间隔内，`anim=` 可调）。版式已由用户定稿；标题画面作为选项默认不加（用户 2026-09-30 定；`title=1` / `--title` 开），厂商前缀可用 `vendor=0` 关。随仓入库的 192 盘正式对局（79 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）已用最新代码导出，可直接浏览或录屏（不要对其运行 `export`，底层 `game.jsonl` 未入库）；仅本机新跑、含 `game.jsonl` 的对局按需运行 `export`。怎么用见项目 skill `.agents/skills/replay-video/`。**
+> **状态（2026-09-30）：第 1–6 步都已实施并合回 main（第 6 步走子滑动动画两种棋都做了，默认 0.3 秒、算在每步间隔内，`anim=` 可调）。版式已由用户定稿；标题画面作为选项默认不加（用户 2026-09-30 定；`title=1` / `--title` 开），厂商前缀可用 `vendor=0` 关。随仓入库的 197 盘正式对局（84 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）已用最新代码导出，可直接浏览或录屏（不要对其运行 `export`，底层 `game.jsonl` 未入库）；仅本机新跑、含 `game.jsonl` 的对局按需运行 `export`。怎么用见项目 skill `.agents/skills/replay-video/`。**
 > **状态（2026-10-02）：走子音效已做、用户试听后合回 main：录视频默认有声、网页默认静音，见「走子音效」。**
 > **不做成对外 app（2026-10-02 用户定，不立项）**：调研见 `viewer-survey/README.md` 末节。
 > **状态（2026-10-03）：加了英文界面（`lang=en`）和棋手显示名覆盖（`names=`），用于英文讲解与视频展示，见「英文界面」。默认仍是中文、画面不变。**
@@ -34,7 +34,7 @@
 - 标签里的 `WhiteEffort` / `BlackEffort`（中国象棋 `RedEffort` / `BlackEffort`，本项目自定义，见下文导出）显示为思考深度；别人的棋谱没有就不显示。
 
 **打开方式、三页架构与静态索引管线。** 页面是纯前端静态 ES 模块（第三方库放 `viewer/vendor/`，附来源和许可文本），全站固定采用暗色护眼主题，不能用 `file://` 直接打开，同时支持**本机静态服务**与 **GitHub Pages 在线直开**两种部署形态：
-- **三页同级静态架构与共享导航（`lib/nav.js`）**：站点由同级的精选阅读器 `index.html`、分棋种无引擎对阵总览榜 `series.html`（支持 `?variant=xiangqi` 分栏，按棋种与可比实验条件展示无引擎番棋总览、循环赛摘要、引擎标定锚点与名场面直达）及全部 192 盘可筛选目录 `catalog.html`（支持 `?batch=<id>` 及棋种/类别/模型胶囊/关键词组合筛选）组成。三页共用 `viewer/lib/nav.js` 维护顶栏导航与中英切换参数，并结合 `sessionStorage` 与 `history.state` 保存来源页 URL 与筛选状态，使从总览榜或目录页点进阅读器看谱后可一键原位返回。
+- **三页同级静态架构与共享导航（`lib/nav.js`）**：站点由同级的精选阅读器 `index.html`、分棋种无引擎对阵总览榜 `series.html`（支持 `?variant=xiangqi` 分栏，按棋种与可比实验条件展示无引擎番棋总览、循环赛摘要、引擎标定锚点与名场面直达）及全部 197 盘可筛选目录 `catalog.html`（支持 `?batch=<id>` 及棋种/类别/模型胶囊/关键词组合筛选）组成。三页共用 `viewer/lib/nav.js` 维护顶栏导航与中英切换参数，并结合 `sessionStorage` 与 `history.state` 保存来源页 URL 与筛选状态，使从总览榜或目录页点进阅读器看谱后可一键原位返回。
 - **静态目录索引构建管线（`build-catalog.mjs`）**：由维护批次与系列元数据的 `viewer/catalog-meta.json` 配合零第三方依赖脚本 `viewer/build-catalog.mjs`（严格只扫描 `git ls-files runs/` 输出的已跟踪文件，绝不混入本机未入库的新跑目录或临时文件），离线汇总生成入库受检的 `viewer/lib/catalog-data.json`（测试套件同步校验其与仓库已入库 `runs/` 完全一致）。
 - **本机静态服务**：在仓库根目录运行 `node viewer/serve.mjs`（默认监听 `127.0.0.1:8765`，或 `python3 -m http.server 8765 --bind 127.0.0.1`），打开 `http://127.0.0.1:8765/viewer/`（以及同目录 `series.html`、`catalog.html`），页面无需构建或 `npm ci`。
 - **GitHub Pages 在线部署**（`https://xiaohuaxi.github.io/agi-chess/`）：由 `viewer/build-pages.mjs` 生成静态站点目录（将 `viewer/` 运行时静态文件 `index.html`、`series.html`、`catalog.html`、`404.html`、各自 JS/CSS、`lib/` 含 `catalog-data.json`、`vendor/` 与 `.nojekyll` 拷入站点根，并递归纳入 `runs/` 下全部正式对局的 `game.pgn` 与 `analysis.jsonl`；排除 `node_modules/`、`test/`、`serve.mjs`、`record.mjs`、`shot.mjs`、`build-*.mjs` 等开发/构建脚本），同时额外生成极简的 `catalog/index.html` 与 `series/index.html` 尾斜杠静态重定向壳（`location.replace('../<page>.html' + location.search + location.hash)`、`<meta http-equiv="refresh">`、`<link rel="canonical">` 与暗色兜底链接，不破坏相对路径也不复制页面主体；本机 `viewer/serve.mjs` 对 `/catalog/`、`/series/` 同步回退重定向；`catalog.js`/`series.js` 的 `replaceState` 同步保留 `location.hash`）。`404.html` 按站点根 `base` 推断补齐精选首页、对阵总览（`series.html`）与全部对局（`catalog.html`）三页入口（`?lang=en` 自动沿用），并温和提示寻找榜单（如 `/ladder/`）的访客直达 Series Board。站点经 GitHub Actions 跑完 Playwright 浏览器回归后自动部署。
@@ -291,9 +291,9 @@ node viewer/record.mjs runs/g1-x-opus-sol -o /tmp/g1x-916.mp4 --aspect 9:16
 
 - **PGN 标签补思考深度**：国际象棋加 `[WhiteEffort "xhigh"]` / `[BlackEffort …]`，取自 `game.jsonl` 的 `config`（双方用的深度）；非模型方（引擎、随机）不写。
 - **中国象棋导出 PGN**（`game.pgn`，和 `record.txt` 并存）：标签 `Game`（第一个）、`Event`、`Red`、`Black`、`RedEffort`、`BlackEffort`、`Result`、`Termination`（沿用现在的中文结束原因）；评注写法和国际象棋一致。
-  - **着法文字**：早期使用的第三方 `cchess` 库（现已移除）在多路兵、同线三个以上同种子等少见局面写不准，会在后面补「（坐标）」，出异常时直接写坐标；这种写法进 PGN 就没法解析。现统一由 `agi_chess/xiangqi.py` 内置的 `pgn_move()` 按 xqbase 规则生成标准中文四字记谱（从局面和坐标算，只是记谱格式，不涉及棋规）；已入库的 192 盘正式对局（79 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）均已用该实现导出。
+  - **着法文字**：早期使用的第三方 `cchess` 库（现已移除）在多路兵、同线三个以上同种子等少见局面写不准，会在后面补「（坐标）」，出异常时直接写坐标；这种写法进 PGN 就没法解析。现统一由 `agi_chess/xiangqi.py` 内置的 `pgn_move()` 按 xqbase 规则生成标准中文四字记谱（从局面和坐标算，只是记谱格式，不涉及棋规）；已入库的 197 盘正式对局（84 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）均已用该实现导出。
 - **中文折行**：现在导出会在中文字中间断行，任何阅读器读回来断开处都多一个空格。改法：优先在空格或中文标点后断行，实在没有才硬切；阅读器读的时候，两边都是中文的断行不补空格。（已实施：中文串里只在两个全角字符之间断，「中文」按 Unicode 东亚宽度 W / F 判；阅读器照同一判法。断点优先级：中文标点后 > 其余空格 > 两个中文字之间硬切；「中文 空格 中文」里的空格永不作断点，否则按上面的读法会少一个空格，第一版漏了这条，本机 424 步中招，已修并重导。全角标点后断行同样要求标点本身是 W / F：「…」「—」东亚宽度是 A，阅读器不当全角，在「……」后断行读回来多一个空格（2026-10-02 本机 `zx/fsf-nodes100-s2-w` 一步中招），导出端的标点断点集合因此按同一判法过滤、不收这两个，已修并重导受影响的盘。取舍：硬切在两个中文字之间时，我们的阅读器读回正好，别家 PGN 阅读器会多一个空格，可以接受——修之前本来如此，且只在没有标点可断的长串出现。往返由 `viewer/test/wrap.test.js` 和读 runs 的回归逐字核对。）国际象棋不走 `meta_comment`，要改的是评注拆词和折行那两处（`meta_tokens`、`wrap`），两种棋共用。
-- 本机新跑且已结束的盘（含 `game.jsonl` 且末行是 `end`）可用 `python3 -m agi_chess export runs/<tag>` 重导（只重写导出文件，不动 `game.jsonl`）；已随仓入库的 79 个单盘目录 `runs/<tag>/` 与 7 个多盘批次子目录 `runs/<batch>/<game>/` 已有完整 `game.pgn`、不含 `game.jsonl`，无需也不能对其运行 `export`。别碰正在下的对局。
+- 本机新跑且已结束的盘（含 `game.jsonl` 且末行是 `end`）可用 `python3 -m agi_chess export runs/<tag>` 重导（只重写导出文件，不动 `game.jsonl`）；已随仓入库的 84 个单盘目录 `runs/<tag>/` 与 7 个多盘批次子目录 `runs/<batch>/<game>/` 已有完整 `game.pgn`、不含 `game.jsonl`，无需也不能对其运行 `export`。别碰正在下的对局。
 
 ## 工作量（估计）
 
@@ -312,7 +312,7 @@ node viewer/record.mjs runs/g1-x-opus-sol -o /tmp/g1x-916.mp4 --aspect 9:16
 
 每步做完能单独验收，后一步不依赖前一步没验证的东西。验证命令：Python 离线测试 `python3 -m unittest discover -s tests -t .`；JS 用 node 自带的 `node --test 'viewer/test/*.test.js'`（不引依赖；node 22 起 `--test` 的参数是文件通配，直接给目录会报找不到模块）。
 
-1. **导出**：深度标签、中国象棋 PGN（含 xqbase 记谱生成）、折行。验收：离线测试全过，新增测试覆盖折行、深度标签、象棋 PGN 和多路兵记谱；当时在含 `game.jsonl` 的本机对局目录上重导 `runs/g1-c-opus-sol`、`runs/g1-x-opus-sol`，两份都读得到双方 `xhigh`，肉眼抽查，再批量重导了所有已结束对局（现已随仓入库 192 盘 `game.pgn`）。
+1. **导出**：深度标签、中国象棋 PGN（含 xqbase 记谱生成）、折行。验收：离线测试全过，新增测试覆盖折行、深度标签、象棋 PGN 和多路兵记谱；当时在含 `game.jsonl` 的本机对局目录上重导 `runs/g1-c-opus-sol`、`runs/g1-x-opus-sol`，两份都读得到双方 `xhigh`，肉眼抽查，再批量重导了所有已结束对局（现已随仓入库 197 盘 `game.pgn`）。
 2. **解析**（纯 JS，不碰浏览器）：PGN 分词器、评注命令解析、中文记谱解析、将军判断。验收：两份样例逐步走完、终局局面和记录一致；所有重导出的象棋 PGN 逐步走完，每步走出的坐标与 `game.jsonl` 的 `move`、将军与 `check` 一致；第 1 步造的多路兵局面往返一致（导出生成 → 页面解析 → 同一步）。读 `runs/` 的回归测试在本机没有这些数据时跳过，入库的测试只用自带的小样例。
    - 2026-09-29 已做：`viewer/lib/` 下三个 ES 模块（`pgn.js` 解码、分词、评注命令；`xiangqi.js` 局面、中文记谱解析、将军；`replay.js` 两种棋逐步走完），测试在 `viewer/test/`。入库样例与往返数据由 `python3 viewer/test/gen_fixtures.py` 生成（导出端 `pgn_move` 写出 153 个局面的全部 4147 步合法着法与 pyffish 的将军标记，含多路兵、同线多子、兵多的随机局面；另截象棋、国际象棋各一盘本机对局）。回归：本机 136 盘已结束象棋 11596 步、53 盘国际象棋 4623 步，逐步坐标、将军、步数、结果与 `game.jsonl` 全部一致，评注命令全认得。
    - 评注折行的已知损失：原文两个全角字符之间本来有空格、又恰好在那里断行时，读回来空格没了（导出时这个空格变成换行，读的一方分不出）。只影响观感；本机有理由文字的 3737 步里 424 步碰到，去掉这类空格后与原文逐字一致。

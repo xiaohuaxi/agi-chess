@@ -2,7 +2,7 @@
 
 # 安装与运行
 
-先复算已有结果或浏览仓内已入库的 192 盘正式对局与样例，再按需要准备规则库、引擎和模型调用环境。前两项不调用模型、不消耗订阅或 API 额度。
+先复算已有结果或浏览仓内已入库的 197 盘正式对局与样例，再按需要准备规则库、引擎和模型调用环境。前两项不调用模型、不消耗订阅或 API 额度。
 
 本文命令都从仓库根目录运行。研究结论见[研究索引](research.md)，依赖来源与许可见[依赖说明](dependencies.md)，项目入口见 [README](../README.zh-CN.md)。
 
@@ -10,7 +10,7 @@
 
 | 用途 | 直达命令 | 需要什么 | 是否调用模型 |
 | --- | --- | --- | --- |
-| 浏览正式对局、样例或自己的棋谱 | **免安装在线版**：[精选阅读器](https://xiaohuaxi.github.io/agi-chess/) · [对阵总览榜](https://xiaohuaxi.github.io/agi-chess/series.html) · [全部 192 盘目录](https://xiaohuaxi.github.io/agi-chess/catalog.html)；**本机离线版**：`node viewer/serve.mjs`（打开 `http://127.0.0.1:8765/viewer/`） | 在线版仅需浏览器；本机版另起静态服务，无需构建或 npm 安装 | 否 |
+| 浏览正式对局、样例或自己的棋谱 | **免安装在线版**：[精选阅读器](https://xiaohuaxi.github.io/agi-chess/) · [对阵总览榜](https://xiaohuaxi.github.io/agi-chess/series.html) · [全部 197 盘目录](https://xiaohuaxi.github.io/agi-chess/catalog.html)；**本机离线版**：`node viewer/serve.mjs`（打开 `http://127.0.0.1:8765/viewer/`） | 在线版仅需浏览器；本机版另起静态服务，无需构建或 npm 安装 | 否 |
 | 复算已入库的评级数字 | `python3 analysis/rating/rate.py report --boot 10`（快检 1.5s；去掉 `--boot 10` 跑完整 1,000 次约 1.5m） | Python 标准库；`analysis/rating/` 的 CSV、JSON | 否 |
 | 复算 9 批局面题判卷汇总表 | `python3 -m agi_chess.quiz report --batch batch2`（可换 `batch1`、`batch2`、`batch3`、`4p`、`4p2`、`5-ds`、`5-sol`、`6r`、`6r-sol`） | Python 标准库；`runs/quiz-*/judged.jsonl` | 否 |
 | 校验题库与跑 Python 测试 | `python3 data/batch1/select_positions.py check && python3 data/batch2/select_positions.py check && python3 -m unittest discover -s tests -t . -v` | Python、`chess`、`pyffish`；21 项真引擎测试另需本机 `stockfish` 与 `fairy-stockfish`（未装自动 skip） | 否 |
@@ -39,10 +39,10 @@ python3 -m agi_chess.quiz report --batch batch2    # 可换 batch1、batch2、ba
 
 ## 免费入门：浏览正式对局与样例
 
-若只想直接查看已入库的 192 盘正式对局（或拖入本地 `.pgn` 棋谱），无需克隆仓库或启动本机服务，直接打开 GitHub Pages 在线版即可：
+若只想直接查看已入库的 197 盘正式对局（或拖入本地 `.pgn` 棋谱），无需克隆仓库或启动本机服务，直接打开 GitHub Pages 在线版即可：
 
 - 在线阅读器首页（含代表局一键直达与中英切换）：<https://xiaohuaxi.github.io/agi-chess/>
-- 无引擎对阵总览榜（`series.html`）：<https://xiaohuaxi.github.io/agi-chess/series.html> · 全部 192 盘可筛选目录（`catalog.html`）：<https://xiaohuaxi.github.io/agi-chess/catalog.html>
+- 无引擎对阵总览榜（`series.html`）：<https://xiaohuaxi.github.io/agi-chess/series.html> · 全部 197 盘可筛选目录（`catalog.html`）：<https://xiaohuaxi.github.io/agi-chess/catalog.html>
 - 在线直达单盘示例（`files=runs/<tag>`）：<https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-carbon-high-20261119&ply=40> · <https://xiaohuaxi.github.io/agi-chess/?files=runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9>
 
 若需在离线环境浏览、查看本机新跑出的 `runs/<tag>` 对局或验证仓内测试样例，在仓库根目录启动本机静态服务：
@@ -62,7 +62,7 @@ node viewer/serve.mjs
 - 国际象棋测试样例：<http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/chess-sample.pgn>
 - 中国象棋测试样例：<http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/xq-sample.pgn>
 
-仓库 `runs/` 已随仓包含全部 86 个正式模型对局目录（共 192 盘）的 `game.pgn`（包含原记录中各模型步的可见思考理由、耗时与 token 元数据）：其中 **79 个单盘目录**（64 个模型互弈 + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接传 `/runs/<tag>`（或 `/runs/<tag>/game.pgn`），**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `/runs/<batch>/<game>`（如 `?files=/runs/zc/maia-1900-s1-w`）；阅读器会自动请求同目录的 `analysis.jsonl` 叠加恶手徽章（若无则静默忽略）。按空格播放，左右键逐步看；用完在服务终端按 Ctrl-C。服务只绑定本机；若 8765 端口已占用，可用 `node viewer/serve.mjs --port 8000` 换端口并同步修改网址。页面不能直接用 `file://` 打开。更多操作见[棋谱浏览与视频录制](viewer-guide.md)。
+仓库 `runs/` 已随仓包含全部 91 个正式模型对局目录（共 197 盘）的 `game.pgn`（包含原记录中各模型步的可见思考理由、耗时与 token 元数据）：其中 **84 个单盘目录**（69 个模型互弈 + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接传 `/runs/<tag>`（或 `/runs/<tag>/game.pgn`），**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `/runs/<batch>/<game>`（如 `?files=/runs/zc/maia-1900-s1-w`）；阅读器会自动请求同目录的 `analysis.jsonl` 叠加恶手徽章（若无则静默忽略）。按空格播放，左右键逐步看；用完在服务终端按 Ctrl-C。服务只绑定本机；若 8765 端口已占用，可用 `node viewer/serve.mjs --port 8000` 换端口并同步修改网址。页面不能直接用 `file://` 打开。更多操作见[棋谱浏览与视频录制](viewer-guide.md)。
 
 阅读器默认中文；在网址后加 `&lang=en` 切换英文，`names=` 可覆盖棋手显示名。具体写法见[阅读器指南](viewer-guide.md)。
 
@@ -95,7 +95,7 @@ python -m agi_chess play --game xiangqi --tag demo-prompt --dry-run
 python -m agi_chess.analyze runs/demo-random
 ```
 
-> **提示**：`python3 -m agi_chess.analyze` 需读取对局目录下的原始 `game.jsonl` 重放落定着法（`--table` 多盘汇总表同样需读取本地 `game.jsonl`）；仓内已入库的 86 个正式对局目录均已预先算好并随仓提交了 `analysis.jsonl` 与 `analysis-summary.json`（其中恶手字段国际象棋看 `lichess: "Blunder"`，中国象棋看 `cls: "blunder"`），无需重跑引擎即可直接分析或用 `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` 核对已入库分析摘要。
+> **提示**：`python3 -m agi_chess.analyze` 需读取对局目录下的原始 `game.jsonl` 重放落定着法（`--table` 多盘汇总表同样需读取本地 `game.jsonl`）；仓内已入库的 91 个正式对局目录均已预先算好并随仓提交了 `analysis.jsonl` 与 `analysis-summary.json`（其中恶手字段国际象棋看 `lichess: "Blunder"`，中国象棋看 `cls: "blunder"`），无需重跑引擎即可直接分析或用 `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` 核对已入库分析摘要。
 
 按需校验题库或运行完整测试（不是试跑首盘的前置步骤）：
 
@@ -107,7 +107,7 @@ python -m unittest discover -s tests -t . -v
 
 `python3 data/batch1/select_positions.py check` 与 `python3 data/batch2/select_positions.py check` 仅依赖上述规则库，离线校验已入库的第一批与第二批局面题（`data/batch1/{xiangqi,chess}.jsonl` 与 `data/batch2/{xiangqi,chess}.jsonl` 的 FEN、行棋方与着法合法性），不启动引擎、不读取 `runs/`。
 
-完整单元测试（共 373 项）包含 21 项真引擎握手与走子测试，需要能找到 `stockfish` 和 `fairy-stockfish`。**当本机未安装这两个引擎时，`unittest -v` 会自动跳过这 21 项真引擎测试（其余 352 项全部通过属正常预期）**；安装两个引擎后 373 项全部通过（0 fail / 0 skip）。引擎是单独安装的程序，不会由 `pip` 提供；它们的许可与规则库分开列在[依赖说明](dependencies.md)。
+完整单元测试（共 381 项）包含 21 项真引擎握手与走子测试，需要能找到 `stockfish` 和 `fairy-stockfish`。**当本机未安装这两个引擎时，`unittest -v` 会自动跳过这 21 项真引擎测试（其余 360 项全部通过属正常预期）**；安装两个引擎后 381 项全部通过（0 fail / 0 skip）。引擎是单独安装的程序，不会由 `pip` 提供；它们的许可与规则库分开列在[依赖说明](dependencies.md)。
 
 ## 模型对弈：内置 `llm-chat`、本地 CLI 订阅与 HTTP API 配置
 
