@@ -190,7 +190,7 @@ def check_uci(b, mv):
 
 
 # ---------------------------------------------------------------- 着法解析
-_UCI = re.compile(r'^([a-h])\s*([1-8])\s*[-–—x:>→ ]*\s*([a-h])\s*([1-8])\s*=?\s*([qrbn])?')
+_UCI = re.compile(r'^([a-h])\s*([1-8])\s*[-–—x:>→ ]*\s*([a-h])\s*([1-8])(?:\s*=\s*([qrbn])|\s*([qrbn])(?![a-z0-9]))?')
 _SAN = re.compile(r'^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([QRBN]))?$')
 
 
@@ -230,7 +230,7 @@ def parse(st, text):
     # 大写棋子字母或易位开头的按 SAN 读（B2c3 是 SAN，不能转小写当成坐标 b2c3），其余先试 UCI
     m = None if re.match(r'^[KQRBNO0]', t) else _UCI.match(t.lower())
     if m:
-        mv = '%s%s%s%s%s' % (m[1], m[2], m[3], m[4], m[5] or '')
+        mv = '%s%s%s%s%s' % (m[1], m[2], m[3], m[4], m[5] or m[6] or '')
         return check_uci(b, mv)
     san = re.sub(r'[+#!?]+$', '', t.split()[0] if t.split() else t).replace('0-0-0', 'O-O-O').replace('0-0', 'O-O')
     try:

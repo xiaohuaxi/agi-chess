@@ -41,8 +41,8 @@ class Parse(unittest.TestCase):
 
     def test_promotion_uci_and_san(self):
         st = mkst('k7/4P3/8/8/8/8/8/7K w - - 0 1')
-        self.assertEqual(C.parse(st, 'e7e8q'), ('e7e8q', None))
-        self.assertEqual(C.parse(st, 'e8=Q'), ('e7e8q', None))
+        for text in ('e7e8q', 'e7e8=q', 'e7e8 = Q', 'e7e8 q', 'e7e8q+', 'e7e8=Queen', 'e8=Q'):
+            self.assertEqual(C.parse(st, text), ('e7e8q', None), text)
 
     def test_promotion_missing_gives_reason(self):
         st = mkst('k7/4P3/8/8/8/8/8/7K w - - 0 1')
@@ -52,9 +52,26 @@ class Parse(unittest.TestCase):
 
     def test_promotion_suffix_when_not_last_rank(self):
         st = mkst('4k3/8/8/8/8/8/4P3/4K3 w - - 0 1')
-        mv, why = C.parse(st, 'e2e4q')
-        self.assertEqual(mv, 'e2e4q')
-        self.assertEqual(why, '白兵从 e2 走到 e4 不合规：只有兵走到底线才能写升变')
+        for text in ('e2e4q', 'e2e4=Queen'):
+            mv, why = C.parse(st, text)
+            self.assertEqual(mv, 'e2e4q', text)
+            self.assertEqual(why, '白兵从 e2 走到 e4 不合规：只有兵走到底线才能写升变', text)
+
+    def test_uci_trailing_words_not_consumed_as_promotion(self):
+        # 历史真实误判：尾随英文词首字母落在 q/r/b/n 不应被吞成升变后缀
+        st_b = mkst('4k3/8/5n2/8/8/8/8/3QK3 b - - 0 1')
+        self.assertEqual(C.parse(st_b, 'f6d5 best move?'), ('f6d5', None))
+        st_k = mkst('8/5k2/8/8/8/8/8/3QK3 b - - 0 1')
+        self.assertEqual(C.parse(st_k, 'f7g6 big um'), ('f7g6', None))
+        st_q = mkst('4k3/8/8/8/8/8/8/3QK3 w - - 0 1')
+        self.assertEqual(C.parse(st_q, 'd1d2 bzz'), ('d1d2', None))
+        # 紧贴与跨空格尾杂音
+        st_n = mkst('4k3/8/8/4N3/8/8/8/4K3 w - - 0 1')
+        for text in ('e5d3now', 'e5d3h?'):
+            self.assertEqual(C.parse(st_n, text), ('e5d3', None), text)
+        st_start = C.start()
+        for text, want in (('d2d4 now', 'd2d4'), ('e2e4 b5', 'e2e4'), ('d2d4 wat?', 'd2d4')):
+            self.assertEqual(C.parse(st_start, text), (want, None), text)
 
     def test_ambiguous_san(self):
         st = mkst('4k3/8/8/8/8/2N3N1/8/4K3 w - - 0 1')
