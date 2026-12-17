@@ -45,6 +45,8 @@
   超时 / 调不通各记一条 call_fail。
 agy 棋手调用失败：结果里已有本轮答复就直接采用（标 recovered，不重发）；传输类失败按 --agy-retries（默认 2）有上限地
   自动重发；其余（工具、拒答、空正文、包装层错误）以及进程中途被杀都停下，resume --retry-uncertain 显式授权才重发。
+codex 棋手整盘调用同样走 fail_closed（0 次自动重发、不走限额等待）：启动前失败或未检出 <turn_aborted> 污染的中断可按
+  resume --retry-uncertain 显式授权；若底层 rollout 已写入 <turn_aborted>、外层等待超时、或本半回合合法着法尚未落盘则拒绝解锁。
 --on-limit wait|pause：撞额度时在程序里等到解除接着下（默认，起止各记一条 limit_wait），或按旧行为暂停退出（退出码 3）。
   等待中 Ctrl-C / SIGTERM 马上写 pause 退出（退出码 3），resume 接着下；再按一次强退。
 """
@@ -373,6 +375,38 @@ def migrate_sessions(ctx):
         print('已把 %d 份 llm-chat 会话记录复制进 %s（之后以这里为准）' % (copied, dst))
 
 
+_CODEX_DENY_HINTS = {
+    'uncommitted_legal': '本半回合已收到合法着法但尚未完成落盘，禁止 --retry-uncertain 重发；请核查原始记录并人工处理。',
+    'tool_call': '该 codex 会话底层 rollout 检出工具调用记录，已按工具尝试锁盘，禁止 --retry-uncertain 续跑。',
+    'codex_aborted': '该 codex 会话底层已写入 <turn_aborted>，上下文已被中断记录污染，禁止 --retry-uncertain 续跑；请保留原始记录并另开新盘。',
+    'outer_timeout': '外层等待超时，无法确认子进程状态，禁止 --retry-uncertain。',
+    'rollout_unreadable': '本地 codex rollout 存在但读取失败，无法核验工具与中断状态，禁止 --retry-uncertain。',
+}
+
+
+def _print_uncertain_hint(event, info, run_dir, retry_requested):
+    if info.get('provider') == 'codex':
+        deny = info.get('deny')
+        if deny in _CODEX_DENY_HINTS:
+            print(_CODEX_DENY_HINTS[deny])
+        elif not retry_requested and event:
+            if event.get('dispatched') is False:
+                print('调用在启动 codex 前失败（未触碰会话），排查环境后可用 '
+                      'python3 -m agi_chess resume %s --retry-uncertain 继续。' % run_dir)
+            else:
+                note = '（未找到本地 codex rollout，无法确认底层是否写入 <turn_aborted>）' if info.get('rollout_missing') else ''
+                print('codex 会话调用结果不确定，默认禁止续跑%s；确认接受可能重复提交或残留思考的风险后，'
+                      '可用 python3 -m agi_chess resume %s --retry-uncertain 显式授权（正式实验建议作废重开）。'
+                      % (note, run_dir))
+        elif retry_requested:
+            print('当前 codex 锁不满足 --retry-uncertain 解锁条件，禁止续跑；请核查原始记录。')
+        return
+    if not retry_requested and event:
+        print('这次是%s，可以显式授权重发：python3 -m agi_chess resume %s --retry-uncertain'
+              '（上次请求可能已在后端执行，会话里可能多一条重复提示）' % (
+                  '传输类失败' if event['reason'] == 'transport' else '调用中途进程中断', run_dir))
+
+
 def cmd_resume(a):
     run_dir = pathlib.Path(a.dir)
     log_path = run_dir / 'game.jsonl'
@@ -391,28 +425,37 @@ def cmd_resume(a):
     if ctx.get('tool_call'):
         print(runner.TOOL_MESSAGE)
         return 3
-    if ctx.get('uncertain'):
-        if not a.retry_uncertain or not runner.authorize_retry(ctx):
-            print(runner.UNCERTAIN_MESSAGE)
-            event = runner.retry_event(runner.uncertain_records(records.read(log_path), cfg))
-            if not a.retry_uncertain and event:
-                print('这次是%s，可以显式授权重发：python3 -m agi_chess resume %s --retry-uncertain'
-                      '（上次请求可能已在后端执行，会话里可能多一条重复提示）' % (
-                          '传输类失败' if event['reason'] == 'transport' else '调用中途进程中断', run_dir))
-            return 3
-    elif a.retry_uncertain:
-        print('没有可明确关联的 agy 传输类失败或中断调用，不能授权重试。')
+    resolved = ctx.get('chat_sessions') or resolve_session_sources(ctx)
+    if ctx.get('uncertain') and not a.retry_uncertain:
+        event, info = runner.retry_decision(ctx, sessions_dir=resolved)
+        print(runner.UNCERTAIN_MESSAGE)
+        _print_uncertain_hint(event, info, run_dir, False)
+        return 3
+    if not ctx.get('uncertain') and a.retry_uncertain:
+        print('没有可明确关联的未完成或失败调用，不能授权重试。')
         return 3
     if a.agy_retries is not None:
         if a.agy_retries < 0:
             raise SystemExit('--agy-retries 不能是负数')
         ctx['agy_retries'] = a.agy_retries
-    migrate_sessions(ctx)
     for side, spec in cfg['players'].items():
         kind, _, name = spec.partition(':')
         chat.check_effort(kind, cfg.get('models', {}).get(side, name), cfg['sides'][side]['effort'], side)
     chat.preflight(cfg['players'], cfg.get('models'), ctx['sessions'], cfg.get('backend') == 'llm-chat',
-                   sessions_dir=ctx.get('chat_sessions') or resolve_session_sources(ctx))
+                   sessions_dir=resolved)
+    if ctx.get('uncertain'):
+        event, info = runner.retry_decision(ctx, sessions_dir=resolved)
+        if event:
+            migrate_sessions(ctx)
+            event, info = runner.retry_decision(ctx)
+        if not event:
+            print(runner.UNCERTAIN_MESSAGE)
+            _print_uncertain_hint(event, info, run_dir, True)
+            return 3
+        runner.log(ctx, event)
+        ctx['uncertain'] = None
+    else:
+        migrate_sessions(ctx)
     rec = {'type': 'resume', 'ply': len(ctx['st']['moves']), 'commit': commit()}
     if a.agy_retries is not None:                # 只管这次续跑
         rec['agy_retries'] = a.agy_retries
@@ -499,8 +542,9 @@ def main(argv=None):
     r.add_argument('--on-limit', dest='on_limit', choices=('wait', 'pause'), default='wait', help=LIMIT_HELP)
     r.add_argument('--timeout', type=int, help='这次续跑改用的 claude -p 超时秒数（记进 resume 记录），默认沿用 config')
     r.add_argument('--retry-uncertain', '--retry-idle-timeout', dest='retry_uncertain', action='store_true',
-                   help='显式授权重发当前半回合唯一未完成的 agy 调用：传输类失败，或调用中途进程被杀 / 机器重启；'
-                   '原始记录保留，工具、拒答等其他锁不解除（--retry-idle-timeout 是旧名）')
+                   help='显式授权重发当前半回合唯一未完成的受保护调用（agy 传输类失败/中断，或未污染的 codex 失败/中断）；'
+                   '原始记录保留，工具、拒答、外层超时、已写入 <turn_aborted> 的 codex 会话及未落盘合法着法均不解除'
+                   '（--retry-idle-timeout 是旧名）')
     r.add_argument('--agy-retries', dest='agy_retries', type=int,
                    help='这次续跑改用的 agy 传输类失败自动重发上限（每方每半回合），默认沿用 config（旧盘 0）')
     e = sub.add_parser('export', help='已结束的盘按记录重新导出棋谱（record.txt / game.pgn，带每步元信息）')

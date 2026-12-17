@@ -191,7 +191,7 @@ python -m agi_chess play --game chess --tag ds-smoke --white deepseek:v4-pro --b
   }
   ```
 
-先看 CLI 帮助与[对弈协议](design.md)第九节。上面的 `--max-plies 6` 配 `random` 对手只是短冒烟，不用于评测棋力。每盘用新的 `--tag`，输出写入 `runs/<tag>/`（新建本地运行目录默认仅入库指定的已提交正式批次，底层 `game.jsonl` 被 git 忽略）。真实评测条件与停止规则见设计文档；不要给模型棋手开放引擎或规则库工具。工具调用或明确的防思维链泄露类拒答应立即停盘分析，不自动重问续跑。
+先看 CLI 帮助与[对弈协议](design.md)第九节。上面的 `--max-plies 6` 配 `random` 对手只是短冒烟，不用于评测棋力。每盘用新的 `--tag`，输出写入 `runs/<tag>/`（新建本地运行目录默认仅入库指定的已提交正式批次，底层 `game.jsonl` 被 git 忽略）。真实评测条件与停止规则见设计文档；不要给模型棋手开放引擎或规则库工具。工具调用或明确的防思维链泄露类拒答应立即停盘分析，不自动重问续跑；`agy` 与 `codex` 整盘会话调用失败默认停盘锁续跑（`codex` 为 0 次自动重发；检出 `<turn_aborted>`、外层超时或合法着法未落盘时禁止 `--retry-uncertain` 解锁）。
 
 若改用引擎对手，国际象棋支持 Stockfish（如 `--black engine:stockfish:elo=1900` 或 `engine:stockfish:nodes=1000`），或 lc0 配 Maia 权重（如 `--black engine:maia-1500`；权重默认在 `~/.local/share/maia/maia-1100.pb.gz` 等文件中，仓库不提供）。中国象棋使用 Fairy-Stockfish，棋手标识符写为 `engine:fsf`（默认 `nodes=1000`，可指定节点数或深度，如 `--black engine:fsf:nodes=100` 或 `engine:fsf:depth=10`）。引擎按环境变量（`STOCKFISH`、`LC0`、`FAIRY_STOCKFISH`）、`PATH` 以及 `~/.local/bin`、`/usr/games`、`/usr/local/games`、`/usr/local/bin`、`/usr/bin`、`/opt/homebrew/bin` 顺序查找。引擎只当对手或事后裁判，不替模型选着。
 

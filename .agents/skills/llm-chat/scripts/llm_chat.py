@@ -4,7 +4,7 @@
 Standard library only. The user message comes from stdin, the answer goes to
 stdout, and one metadata line (prefixed ``LLM_CHAT_META``) goes to stderr.
 Every failure is loud: a message on stderr and a non-zero exit, no retries.
-agy failures add one ``LLM_CHAT_ERROR {json}`` line naming which check failed.
+agy and codex failures add one ``LLM_CHAT_ERROR {json}`` line naming which check failed.
 """
 
 import argparse
@@ -500,8 +500,21 @@ def call_deepseek(session, user_text, opts):
 
 # ---------------------------------------------------------------- CLI backends
 
-def run_process(cmd, stdin_text, cwd, env, timeout):
-    """Run a child in its own process group; return (code, stdout, stderr)."""
+def _decode_stream(data):
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return str(data)
+
+
+def run_process(cmd, stdin_text, cwd, env, timeout, return_on_timeout=False):
+    """Run a child in its own process group; return (code, stdout, stderr).
+
+    When ``return_on_timeout`` is True, a timeout stops the process group and
+    returns ``(None, stdout, stderr)`` with any output already captured instead
+    of raising, so callers can inspect partial output for safety evidence.
+    """
     try:
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 cwd=str(cwd), env=env, start_new_session=True, text=True)
@@ -509,9 +522,25 @@ def run_process(cmd, stdin_text, cwd, env, timeout):
         raise ChatError(f"{cmd[0]} CLI not found in PATH")
     try:
         out, err = proc.communicate(stdin_text, timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as exc:
         stop_group(proc)
-        raise ChatError(f"{cmd[0]} timed out after {timeout:.0f}s")
+        if not return_on_timeout:
+            raise ChatError(f"{cmd[0]} timed out after {timeout:.0f}s")
+        exc_out, exc_err = _decode_stream(exc.output), _decode_stream(exc.stderr)
+        try:
+            # In Python Popen.communicate(), a second call after TimeoutExpired returns
+            # the full cumulative output (not just a delta); prefer it to avoid duplicating
+            # bytes and corrupting JSON lines flushed during shutdown.
+            fin_out, fin_err = proc.communicate(timeout=1)
+        except Exception:
+            fin_out, fin_err = None, None
+            for stream in (proc.stdin, proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
+        return None, _decode_stream(fin_out) or exc_out, _decode_stream(fin_err) or exc_err
     except BaseException:
         # Cancelled (or anything else): reap the whole group before the caller
         # releases the session lock.
@@ -758,8 +787,14 @@ CODE_MODE_NOTICE = ("Code Mode is unavailable because code-mode host is disabled
 CODEX_ITEM_OK = ("agent_message", "reasoning")
 
 
+# Non-fatal codex transport reconnect / fallback notices: ignored if the turn
+# later completes cleanly with usage and non-empty text, included in diagnostics otherwise.
+CODEX_RECONNECT = re.compile(r"(?:Reconnecting\.\.\. \d+/\d+|Falling back from WebSockets to HTTPS transport\b)")
+
+
 def parse_codex_events(out):
-    thread_id, texts, usage, errors = None, [], None, []
+    res = {"thread_id": None, "texts": [], "usage": None,
+           "tool_errors": [], "refusals": [], "errors": [], "reconnects": []}
     for line in out.splitlines():
         line = line.strip()
         if not line.startswith("{"):
@@ -770,26 +805,30 @@ def parse_codex_events(out):
             continue
         kind = event.get("type")
         item = event.get("item") or {}
-        if kind == "item.completed" and item.get("type") == "error" and item.get("message") == CODE_MODE_NOTICE:
-            continue
-        if kind in ("item.started", "item.updated", "item.completed") and item.get("type") == "error":
-            errors.append(item.get("message") or json.dumps(item, ensure_ascii=False))
-            continue
-        if kind in ("item.started", "item.updated", "item.completed") and item.get("type") not in CODEX_ITEM_OK:
-            # Any other item is a tool call, web search, command, patch, plan...
-            errors.append(f"unexpected codex item {item.get('type')!r}; plain chat allows no tools")
-            continue
-        if kind == "thread.started":
-            thread_id = event.get("thread_id")
-        elif kind == "item.completed" and item.get("type") == "agent_message":
-            texts.append(item.get("text") or "")
+        if kind in ("item.started", "item.updated", "item.completed"):
+            itype = item.get("type")
+            if itype == "error":
+                msg = item.get("message") or json.dumps(item, ensure_ascii=False)
+                if kind == "item.completed" and msg == CODE_MODE_NOTICE:
+                    continue
+                (res["reconnects"] if CODEX_RECONNECT.match(msg) else res["errors"]).append(msg)
+            elif itype == "refusal":
+                res["refusals"].append("unexpected codex item 'refusal'; plain chat allows no tools")
+            elif itype not in CODEX_ITEM_OK:
+                # Any other item is a tool call, web search, command, patch, plan...
+                res["tool_errors"].append(f"unexpected codex item {itype!r}; plain chat allows no tools")
+            elif kind == "item.completed" and itype == "agent_message":
+                res["texts"].append(item.get("text") or "")
+        elif kind == "thread.started":
+            res["thread_id"] = event.get("thread_id")
         elif kind == "error":
-            errors.append(event.get("message") or json.dumps(event, ensure_ascii=False))
+            msg = event.get("message") or json.dumps(event, ensure_ascii=False)
+            (res["reconnects"] if CODEX_RECONNECT.match(msg) else res["errors"]).append(msg)
         elif kind == "turn.failed":
-            errors.append(json.dumps(event.get("error") or event, ensure_ascii=False))
+            res["errors"].append(json.dumps(event.get("error") or event, ensure_ascii=False))
         elif kind == "turn.completed":
-            usage = event.get("usage") or {}
-    return thread_id, texts, usage, errors
+            res["usage"] = event.get("usage") or {}
+    return res
 
 
 CODEX_USAGE_KEYS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
@@ -813,13 +852,29 @@ def codex_turn_usage(session, totals):
     return turn
 
 
+def _codex_err(message, kind="error", source="error", dispatched=True, **extra):
+    return ChatError(message, {"backend": "codex", "kind": kind, "source": source, "dispatched": dispatched, **extra})
+
+
+def _safe_refusal_snippet(core, raw_text):
+    # Sanitize the full text BEFORE slicing a snippet so a secret straddling the slice boundary cannot leak.
+    clean = sanitize(raw_text)
+    return clip(core._find_refusal_snippet(clean) or clean)
+
+
 def call_codex(session, user_text, opts, root):
     if opts.max_tokens:
-        raise ChatError("--max-tokens is not supported for GPT models (codex exec has no such setting)")
+        raise _codex_err("--max-tokens is not supported for GPT models (codex exec has no such setting)",
+                         "config", "config", dispatched=False)
     codex_home = root / "codex-home"
-    ensure_codex_auth(codex_home)
     workdir = root / "empty"
-    check_empty_dir(workdir)
+    try:
+        ensure_codex_auth(codex_home)
+        check_empty_dir(workdir)
+    except ChatError as exc:
+        if not exc.detail:
+            exc.detail = {"backend": "codex", "kind": "config", "source": "config", "dispatched": False}
+        raise
     instructions = opts.sessions_path / f"{session['id']}.instructions.md"
     atomic_write(instructions, session["system"] + NO_TOOLS_NOTE)
     common = ["--json", *CODEX_ISOLATION, "-c", "model_instructions_file=" + json.dumps(str(instructions)),
@@ -830,23 +885,52 @@ def call_codex(session, user_text, opts, root):
         cmd = ["codex", "exec", "resume", *common, "-c", 'sandbox_mode="read-only"', session["thread_id"], "-"]
     else:
         cmd = ["codex", "exec", *common, "-s", "read-only", "-C", str(workdir), "-"]
-    env = cli_env(CODEX_HOME=str(codex_home))
-    code, out, err = run_process(cmd, user_text, workdir, env, opts.timeout)
-    thread_id, texts, usage, errors = parse_codex_events(out)
-    if errors:
-        raise ChatError("codex reported an error: " + clip(" | ".join(str(e) for e in errors)))
+    # Pin RUST_LOG="warn" for codex diagnostics without passing through caller RUST_LOG
+    # (which could be debug/trace and expose headers or tokens).
+    env = cli_env(CODEX_HOME=str(codex_home), RUST_LOG="warn")
+    try:
+        code, out, err = run_process(cmd, user_text, workdir, env, opts.timeout, return_on_timeout=True)
+    except ChatError as exc:
+        if not exc.detail:
+            if str(exc).endswith("CLI not found in PATH"):
+                exc.detail = {"backend": "codex", "kind": "config", "source": "config", "dispatched": False}
+            else:
+                exc.detail = {"backend": "codex", "kind": "error", "source": "stop", "dispatched": True}
+        raise
+    ev = parse_codex_events(out)
+    # Inspect partial/complete output for tool or refusal evidence before timeout/exit errors.
+    # Never embed raw out/err inside ChatError.detail; error messages go through clip() (which sanitizes).
+    if ev["tool_errors"]:
+        raise _codex_err("codex reported an error: " + clip(" | ".join(ev["tool_errors"] + ev["errors"])),
+                         "tool", "tool")
+    core = agy_core()
+    if ev["refusals"]:
+        raise _codex_err("codex reported an error: " + clip(" | ".join(ev["refusals"] + ev["errors"])),
+                         "refusal", "refusal")
+    refusal_src = next((s for s in (*ev["errors"], *ev["reconnects"], *ev["texts"], err)
+                        if core._has_refusal_marker(s)), None)
+    if refusal_src is not None:
+        raise _codex_err("codex refused: " + _safe_refusal_snippet(core, refusal_src), "refusal", "refusal")
+    diag = err or " | ".join(ev["reconnects"]) or out
+    if code is None:
+        msg = f"codex timed out after {opts.timeout:.0f}s" + (f": {clip(diag)}" if diag else "")
+        raise _codex_err(msg, "timeout", "hard_timeout")
+    if ev["errors"]:
+        extra = {"returncode": code} if code != 0 else {}
+        raise _codex_err("codex reported an error: " + clip(" | ".join(ev["errors"] + ev["reconnects"])),
+                         "error", "error", **extra)
     if code != 0:
-        raise ChatError(f"codex exited {code}: {clip(err or out)}")
-    if usage is None:
-        raise ChatError(f"codex did not complete the turn: {clip(err or out)}")
-    text = texts[-1] if texts else ""
+        raise _codex_err(f"codex exited {code}: {clip(diag)}", "error", "exit", returncode=code)
+    if ev["usage"] is None:
+        raise _codex_err(f"codex did not complete the turn: {clip(diag)}", "error", "incomplete")
+    text = ev["texts"][-1] if ev["texts"] else ""
     if not text.strip():
-        raise ChatError("codex returned an empty answer")
+        raise _codex_err("codex returned an empty answer", "error", "empty")
     if not session.get("thread_id"):
-        if not thread_id:
-            raise ChatError("codex did not report a thread id")
-        session["thread_id"] = thread_id
-    usage = codex_turn_usage(session, usage)
+        if not ev["thread_id"]:
+            raise _codex_err("codex did not report a thread id", "error", "no_thread_id")
+        session["thread_id"] = ev["thread_id"]
+    usage = codex_turn_usage(session, ev["usage"])
     return {
         "text": text, "model": session["model"], "provider": "openai (codex subscription)",
         "cost_usd": None, "cost_basis": None,
@@ -1173,6 +1257,8 @@ def main(argv=None, stdin=None, stdout=None, stderr=None):
             print(ERROR_PREFIX + json.dumps(exc.detail, ensure_ascii=False), file=stderr)
         return 1
     except Cancelled as exc:
+        # Note: llm-chat writes no session turn on signal cancel, but an underlying
+        # CLI backend (e.g. codex rollout) may already have recorded <turn_aborted>.
         print(f"llm-chat: error: cancelled by signal {exc.signum}; nothing saved for this turn", file=stderr)
         return 130
     finally:

@@ -126,11 +126,35 @@ def transport_record(fail):
     return chat.transport_failure(fail.get('stdout'), fail.get('stderr'), fail.get('rc'), bool(fail.get('timeout')))
 
 
-def retry_event(blockers, kind='retry_uncertain'):
-    """能解除的唯一一个未完成调用：
-    - reason=transport：一条 call_started 加它之后同方同半回合、同 call_id（旧记录可缺）的传输类 call_fail；
-    - reason=interrupted：只有一条 call_started、没有失败记录（进程被杀、机器重启），仅限显式 resume 授权（kind=retry_uncertain）。
-    工具、拒答、空正文、包装层错误、多个未完成调用都返回 None。kind=agy_retry 是对局内自动重发的审计事件。"""
+def uncommitted_legal_attempt(recs, ply, side):
+    """本半回合（ply, side）是否已有 legal=True 的 attempt 但尚未落盘对应的 move。"""
+    has_legal = any(r['type'] == 'attempt' and r.get('ply') == ply and r.get('side') == side
+                    and r.get('legal') for r in recs)
+    has_move = any(r['type'] == 'move' and r.get('ply') == ply and r.get('side') == side for r in recs)
+    return has_legal and not has_move
+
+
+def _pos_int(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+
+def _start_provider(start, cfg=None):
+    provider = start.get('provider')
+    if not provider and cfg:
+        provider = player_kind(cfg.get('players', {}).get(start.get('side', ''), ''))
+    return provider or 'agy'
+
+
+def _codex_fail_meta(fail):
+    meta = fail.get('error_meta')
+    return meta if isinstance(meta, dict) else chat.error_meta(fail.get('stderr'))
+
+
+def retry_event(blockers, kind='retry_uncertain', cfg=None, rollout=None):
+    """能解除的唯一一个未完成调用（公共匹配 + 按 provider 严格隔离）：
+    - agy：支持 transport / interrupted 及对局内 agy_retry；
+    - codex：仅限人工显式 retry_uncertain（绝不走 agy_retry），拒绝外层 timeout、tool/refusal、
+      <turn_aborted>、rollout 工具调用或读失败。"""
     starts = [(i, r) for i, r in blockers.items() if r['type'] == 'call_started']
     fails = [(i, r) for i, r in blockers.items() if r['type'] == 'call_fail']
     if len(starts) != 1 or len(fails) > 1:
@@ -138,37 +162,71 @@ def retry_event(blockers, kind='retry_uncertain'):
     si, start = starts[0]
     if not start.get('call_id'):
         return None
-    if fails:
-        fi, fail = fails[0]
-        if (si >= fi or (start.get('side'), start.get('ply')) != (fail.get('side'), fail.get('ply'))
-                or fail.get('call_id', start['call_id']) != start['call_id'] or not transport_record(fail)):
-            return None
-        reason = 'transport'
-    elif kind == 'retry_uncertain':
-        fi, reason = None, 'interrupted'
-    else:
+    fi, fail = fails[0] if fails else (None, None)
+    if fail is not None and (
+        si >= fi or (start.get('side'), start.get('ply')) != (fail.get('side'), fail.get('ply'))
+        or fail.get('call_id', start['call_id']) != start['call_id']
+    ):
         return None
-    return {'type': kind, 'reason': reason, 'failed_record': fi, 'started_record': si,
+    base = {'type': kind, 'failed_record': fi, 'started_record': si,
             'call_id': start['call_id'], 'side': start['side'], 'ply': start['ply']}
+    provider = _start_provider(start, cfg)
+    if provider == 'codex':
+        if kind != 'retry_uncertain':
+            return None
+        if fail is not None:
+            if fail.get('timeout') or _pos_int(fail.get('codex_aborted')) or _pos_int(fail.get('codex_tool_calls')):
+                return None
+            evidence = '\n'.join(str(fail.get(k) or '') for k in ('stdout', 'stderr'))
+            if claude_cli.tool_error_text(evidence) or claude_cli.refusal_text(evidence):
+                return None
+            meta = _codex_fail_meta(fail)
+            if isinstance(meta, dict) and (
+                meta.get('kind') in ('tool', 'permission', 'denied', 'refusal', 'filtered')
+                or meta.get('source') in ('tool', 'denied', 'refusal', 'filtered')
+            ):
+                return None
+            dispatched = meta.get('dispatched') if isinstance(meta, dict) and 'dispatched' in meta else True
+            reason = 'not_dispatched' if dispatched is False else 'codex_failed'
+        else:
+            dispatched, reason = True, 'interrupted'
+        if rollout is not None and (
+            rollout.get('error') or _pos_int(rollout.get('tool_calls')) or _pos_int(rollout.get('aborted'))
+        ):
+            return None
+        return dict(base, reason=reason, provider='codex', dispatched=bool(dispatched))
+    if provider not in chat.AGY_KINDS:
+        return None
+    if fail is not None:
+        if not transport_record(fail):
+            return None
+        return dict(base, reason='transport')
+    return dict(base, reason='interrupted') if kind == 'retry_uncertain' else None
 
 
 def uncertain_records(recs, cfg):
     """保留每个未完成调用与失败；只有与之精确对应的审计事件（retry_uncertain / agy_retry / 旧 retry_idle_timeout）能解除。"""
     pending = {}
     failures = {}
+    legal_unmoved = set()
     for i, r in enumerate(recs):
         side = r.get('side')
-        agy = player_kind(cfg.get('players', {}).get(side, '')) in chat.AGY_KINDS
-        if r['type'] == 'call_fail' and agy:
+        kind = player_kind(cfg.get('players', {}).get(side, ''))
+        agy = kind in chat.AGY_KINDS
+        codex = kind == 'codex'
+        if r['type'] == 'call_fail' and (agy or (codex and r.get('outcome') == 'uncertain')):
             failures[i] = r
-        if r['type'] == 'call_started' and agy:
+        if r['type'] == 'call_started' and (agy or codex):
             pending[i] = r
-        if r['type'] == 'attempt' and r.get('call_id'):
-            # 合法答案直到 move 落盘才完成；否则崩溃后会把同一步再发一次。
-            if not r.get('legal'):
+        if r['type'] == 'attempt':
+            if r.get('legal'):
+                legal_unmoved.add((r.get('ply'), side))
+            elif r.get('call_id'):
+                # 合法答案直到 move 落盘才完成；否则崩溃后会把同一步再发一次。
                 pending = {key: value for key, value in pending.items()
                            if value['call_id'] != r['call_id']}
         if r['type'] == 'move':
+            legal_unmoved.discard((r.get('ply'), side))
             pending = {key: value for key, value in pending.items()
                        if (value['ply'], value['side']) != (r['ply'], side)}
         if r['type'] == 'retry_idle_timeout':
@@ -177,8 +235,9 @@ def uncertain_records(recs, cfg):
                 pending.pop(expected['started_record'])
                 failures.pop(expected['failed_record'])
         if r['type'] in RETRY_EVENTS:
-            expected = retry_event({**pending, **failures}, r['type'])
-            if expected and all(r.get(k) == v for k, v in expected.items()):
+            expected = retry_event({**pending, **failures}, r['type'], cfg=cfg)
+            if (expected and (expected['ply'], expected['side']) not in legal_unmoved
+                    and all(r.get(k) == v for k, v in expected.items())):
                 pending.pop(expected['started_record'])
                 if expected['failed_record'] is not None:
                     failures.pop(expected['failed_record'])
@@ -197,13 +256,49 @@ def agy_retry_limit(ctx):
     return ctx['cfg'].get('agy_retries', 0)
 
 
-def authorize_retry(ctx):
-    """resume --retry-uncertain：用户显式授权重发当前半回合唯一的未完成 agy 调用（传输类失败或进程中断）。"""
+def retry_decision(ctx, sessions_dir=None):
+    """只读判定当前锁盘能否走 --retry-uncertain，返回 (event 或 None, info)。绝不写盘。"""
+    cfg = ctx['cfg']
     recs = records.read(ctx['log'])
-    if refusal_record(recs) or tool_record(recs):
-        return False
-    event = retry_event(uncertain_records(recs, ctx['cfg']))
-    if not event or event['ply'] != len(ctx['st']['moves']) + 1 or event['side'] != ctx['G'].turn(ctx['st']):
+    ply, side = len(ctx['st']['moves']) + 1, ctx['G'].turn(ctx['st'])
+    blockers = uncertain_records(recs, cfg)
+    u = ctx.get('uncertain') or next(iter(blockers.values()), {})
+    provider = player_kind(cfg.get('players', {}).get(u.get('side', ''), ''))
+    if refusal_record(recs):
+        return None, {'provider': provider, 'deny': 'refusal'}
+    if tool_record(recs):
+        return None, {'provider': provider, 'deny': 'tool_call'}
+    if uncommitted_legal_attempt(recs, ply, side):
+        return None, {'provider': provider, 'deny': 'uncommitted_legal'}
+    rollout = None
+    if provider == 'codex':
+        starts = [r for r in blockers.values() if r['type'] == 'call_started']
+        fails = [r for r in blockers.values() if r['type'] == 'call_fail']
+        sid = (starts[0].get('session') if len(starts) == 1 else None) or ctx['sessions'].get(u.get('side'))
+        sdir = ctx.get('chat_sessions') if sessions_dir is None else sessions_dir
+        rollout = chat.codex_rollout_audit(sid, sdir) if sid else None
+        if rollout and rollout.get('error'):
+            return None, {'provider': 'codex', 'deny': 'rollout_unreadable', 'rollout_error': rollout['error']}
+        if (rollout and _pos_int(rollout.get('tool_calls'))) or (
+            len(fails) == 1 and _pos_int(fails[0].get('codex_tool_calls'))
+        ):
+            return None, {'provider': 'codex', 'deny': 'tool_call'}
+        if (rollout and _pos_int(rollout.get('aborted'))) or (
+            len(fails) == 1 and _pos_int(fails[0].get('codex_aborted'))
+        ):
+            return None, {'provider': 'codex', 'deny': 'codex_aborted'}
+        if len(fails) == 1 and fails[0].get('timeout'):
+            return None, {'provider': 'codex', 'deny': 'outer_timeout'}
+    event = retry_event(blockers, cfg=cfg, rollout=rollout)
+    if not event or event['ply'] != ply or event['side'] != side:
+        return None, {'provider': provider, 'deny': 'ineligible'}
+    return event, {'provider': provider, 'deny': None, 'rollout_missing': provider == 'codex' and rollout is None}
+
+
+def authorize_retry(ctx, sessions_dir=None):
+    """resume --retry-uncertain：核验并落盘当前半回合唯一未完成受保护调用的授权事件。"""
+    event, _ = retry_decision(ctx, sessions_dir=sessions_dir)
+    if not event:
         return False
     # 用户显式接受这次调用可能已在后端执行的风险；不是成功回执，也不修改会话历史。
     log(ctx, event)
@@ -340,8 +435,28 @@ def model_turn(ctx, side, moves, ban):
                 return claude_cli.command(model, sc['effort'], system, sid, new_session=not made)
         def on_fail(info, k=k):
             # 超时 / 调不通落进这盘（这题）自己的记录；ctx['tags'] 是局面题的题号 / 档 / 遍
-            log(ctx, dict({'type': 'call_fail', 'ply': ply, 'side': side, 'attempt': k + 1}, **extra, **ctx.get('tags', {}),
-                          **info))
+            rec = dict({'type': 'call_fail', 'ply': ply, 'side': side, 'attempt': k + 1}, **extra,
+                       **ctx.get('tags', {}), **info)
+            tool_flag = None
+            if via_chat and kind == 'codex':
+                em = chat.error_meta(info.get('stderr'))
+                if em is not None:
+                    rec['error_meta'] = em
+                audit = chat.codex_rollout_audit(sid, ctx.get('chat_sessions')) if sid else None
+                if audit:
+                    if audit['error']:
+                        rec['codex_rollout_error'] = audit['error']
+                    else:
+                        rec['codex_aborted'] = audit['aborted']
+                        if audit['tool_calls']:
+                            rec['codex_tool_calls'] = audit['tool_calls']
+                            tool_flag = {'type': 'flag', 'source': 'tool_call', 'ply': ply, 'side': side,
+                                         'session': sid, 'evidence': {'count': audit['tool_calls'],
+                                                                      'rollout': audit['path']}, **ctx.get('tags', {})}
+            log(ctx, rec)
+            if tool_flag:
+                ctx['tool_call'] = tool_flag
+                log(ctx, tool_flag)
         def on_wait(info, k=k):
             # 撞额度在程序里等解除：开始、结束各一条，同样落进这盘（这题）自己的记录
             log(ctx, dict({'type': 'limit_wait', 'ply': ply, 'side': side, 'attempt': k + 1}, **ctx.get('tags', {}),
@@ -355,7 +470,7 @@ def model_turn(ctx, side, moves, ban):
             return (hits or [])[ctx['seen_flags'].get(checked_sid, 0):]
         extra = {}
         call_options = {}
-        if via_chat and kind in chat.AGY_KINDS:
+        if via_chat and kind in chat.FAIL_CLOSED_KINDS:
             def on_start():
                 # 停止检查通过后先落盘再发送；写盘失败不得提交请求。每次发送（含自动重发）一个新 call_id。
                 extra['call_id'] = str(uuid.uuid4())
@@ -363,20 +478,22 @@ def model_turn(ctx, side, moves, ban):
                            'call_id': extra['call_id'], 'provider': kind, 'outcome': 'uncertain'}
                 log(ctx, started)
                 ctx['uncertain'] = started
-            def retry_wait():
-                used = retries_used(records.read(ctx['log']), ply, side)
-                if used >= agy_retry_limit(ctx):
-                    return None
-                return AGY_RETRY_WAITS[min(used, len(AGY_RETRY_WAITS) - 1)]
-            def on_retry(info):
-                # 自动重发前落审计记录；对不上唯一未完成调用就不重发（抛出 → 不发送）。
-                recs = records.read(ctx['log'])
-                event = retry_event(uncertain_records(recs, cfg), 'agy_retry')
-                if not event or (event['ply'], event['side'], event['call_id']) != (ply, side, extra['call_id']):
-                    raise Paused(UNCERTAIN_MESSAGE)
-                event.update(n=retries_used(recs, ply, side) + 1, limit=agy_retry_limit(ctx), wait=info['next_wait'])
-                log(ctx, event)
-            call_options.update(on_start=on_start, retry_wait=retry_wait, on_retry=on_retry)
+            call_options['on_start'] = on_start
+            if kind in chat.AGY_KINDS:
+                def retry_wait():
+                    used = retries_used(records.read(ctx['log']), ply, side)
+                    if used >= agy_retry_limit(ctx):
+                        return None
+                    return AGY_RETRY_WAITS[min(used, len(AGY_RETRY_WAITS) - 1)]
+                def on_retry(info):
+                    # 自动重发前落审计记录；对不上唯一未完成调用就不重发（抛出 → 不发送）。
+                    recs = records.read(ctx['log'])
+                    event = retry_event(uncertain_records(recs, cfg), 'agy_retry', cfg=cfg)
+                    if not event or (event['ply'], event['side'], event['call_id']) != (ply, side, extra['call_id']):
+                        raise Paused(UNCERTAIN_MESSAGE)
+                    event.update(n=retries_used(recs, ply, side) + 1, limit=agy_retry_limit(ctx), wait=info['next_wait'])
+                    log(ctx, event)
+                call_options.update(retry_wait=retry_wait, on_retry=on_retry)
         if via_chat:
             resumed = bool(sid)
             d, dt = chat.call(cmd, prompt, on_fail=on_fail, on_wait=on_wait, refusal_check=refusal_check,

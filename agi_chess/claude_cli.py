@@ -278,7 +278,7 @@ def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, 
     codex exec 的棋手（codex_cli）借这一套重试和等额度，只换解析。
     refusal_check(d)：每次收到返回后、任何重试前检查 transcript，返回新拦截的原文列表。
     fail_closed：失败时结果可能已写进远端会话，记录完整 stdout/stderr 后立即暂停，不走重试或额度等待。
-    仅 agy 后端（Gemini / agy 棋手）整盘调用启用；明确拒答仍优先返回拒答结果。
+    由 agy（Gemini / agy）与 codex（GPT）整盘调用启用；明确拒答与工具事件仍优先交回。
     transient(out, err, rc, timed_out) / retry_wait() / on_retry(info)：fail_closed 下唯一的重发口子。transient 认定是传输类
     失败、且 retry_wait() 给出等待秒数（调用方按持久记录数的每步上限，None 表示用完）时：on_fail 记下失败（带
     failure_class 与 next_wait），on_retry 落审计记录（出错则不重发，异常照常抛出），等待后重新走 on_start 再发。
@@ -360,7 +360,7 @@ def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, 
                 raise Paused('会话调用结果不确定，禁止自动重发；请核验本地记录（%s）' % err[-500:])
             if on_retry:
                 on_retry(dict(info))             # 审计记录写不进去就不重发
-            print('  agy 传输类失败，%d 秒后有上限地重发（第 %d 次调用）：%s' % (wait, calls, err.strip()[-200:]),
+            print('  受保护会话调用传输类失败，%d 秒后有上限地重发（第 %d 次调用）：%s' % (wait, calls, err.strip()[-200:]),
                   flush=True)
             if _wait(wait):
                 raise Paused('等待重发时收到停止信号（上次失败：%s）' % err[-300:])

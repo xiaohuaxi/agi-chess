@@ -42,12 +42,18 @@ if step.get('refuse'):
     sys.stderr.write("llm-chat: error: claude failed (exit 1): API Error: Opus 5.5's safeguards flagged this message\n")
     sys.exit(1)
 if step.get('empty'):
-    sys.stderr.write('llm-chat: error: claude returned an empty answer\n')
+    who = step.get('empty_backend', 'claude')
+    sys.stderr.write(f'llm-chat: error: {who} returned an empty answer\n')
+    if 'error_meta' in step:
+        sys.stderr.write('LLM_CHAT_ERROR ' + json.dumps(step['error_meta']) + '\n')
     sys.exit(1)
+if step.get('signal'):
+    import signal as _sig
+    os.kill(os.getpid(), int(step['signal']))
 sys.stderr.write('llm-chat: error: ' + step['error'] + '\n')
 if 'error_meta' in step:
     sys.stderr.write('LLM_CHAT_ERROR ' + json.dumps(step['error_meta']) + '\n')
-sys.exit(1)
+sys.exit(step.get('rc', 1))
 '''
 
 
@@ -112,6 +118,12 @@ class FakeChat(unittest.TestCase):
         self.assertEqual(chat.model_id('deepseek', 'flash'), 'deepseek-flash')
         self.assertEqual(chat.model_id('deepseek', 'deepseek-flash'), 'deepseek-flash')
         self.assertEqual(chat.model_id('claude', 'opus'), 'opus')
+        for ok_claude in ('opus', 'sonnet', 'haiku', 'fable', 'opus[1m]', 'claude-opus-5-5',
+                          'anthropic/claude-opus-4.1'):
+            self.assertEqual(chat.model_id('claude', ok_claude), ok_claude, ok_claude)
+        for bad_claude in ('gpt-6-sol', 'openai/gpt-5', 'gemini-3.8-flash', 'openrouter:openai/gpt-5'):
+            with self.assertRaises(chat.ConfigError, msg=bad_claude):
+                chat.model_id('claude', bad_claude)
         self.assertEqual(chat.model_id('agy', 'claude-opus-5-5-high'), 'agy/claude-opus-5-5-high')
         self.assertEqual(chat.model_id('agy', 'gemini-4-argon-high'), 'agy/gemini-4-argon-high')
         for name in ('', 'agy/claude-opus-5-5-high', '../opus', 'opus:high', ' opus'):
@@ -1140,6 +1152,665 @@ class RealProtocolPrompts(unittest.TestCase):
                 chat.model_id('codex', 'sol')
             self.assertIn('codex CLI not found in PATH', str(ctx.exception))
 
+
+class CodexFailClosed(unittest.TestCase):
+    """codex 整盘 fail_closed、超时安全证据优先、RUST_LOG 隔离与解锁边界离线单测。"""
+
+    setUp = FakeChat.setUp
+    plan = FakeChat.plan
+    calls = FakeChat.calls
+    play = FakeChat.play
+    recs = FakeChat.recs
+
+    def _load_llm_chat(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('repo_llm_chat_codex_test', chat._REPO_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def _make_codex_rollout(self, sid, thread_id, lines, sessions_dir=None):
+        sdir = chat.sessions_root(sessions_dir)
+        sdir.mkdir(parents=True, exist_ok=True)
+        (sdir / f'{sid}.json').write_text(json.dumps({'id': sid, 'backend': 'codex', 'thread_id': thread_id}),
+                                          encoding='utf-8')
+        rdir = chat.state_dir() / 'codex-home' / 'sessions' / '2026' / '12' / '17'
+        rdir.mkdir(parents=True, exist_ok=True)
+        rpath = rdir / f'rollout-2026-12-17T00-00-00-{thread_id}.jsonl'
+        rpath.write_text(''.join(json.dumps(x, ensure_ascii=False) + '\n' for x in lines), encoding='utf-8')
+        return rpath
+
+    def test_codex_command_route_matching(self):
+        for model in ('gpt-6-sol', 'gpt-6-astra', 'openai/gpt-6-sol', '~openai/gpt-6-sol'):
+            self.assertTrue(chat.codex_command(['python3', 'x.py', '-m', model]), model)
+            self.assertFalse(chat.agy_command(['python3', 'x.py', '-m', model]), model)
+        for model in ('openrouter:openai/gpt-5', 'agy/gpt-oss-120b-medium', 'claude-opus-5-5', 'deepseek-v4-pro',
+                      'gemini-4-carbon'):
+            self.assertFalse(chat.codex_command(['python3', 'x.py', '-m', model]), model)
+
+    def test_codex_g1_failures_zero_retry_and_lock(self):
+        import signal
+        failures = [
+            ('rc1', {'error': 'codex exited 1: stream disconnected',
+                     'error_meta': {'backend': 'codex', 'kind': 'error', 'source': 'exit', 'dispatched': True, 'returncode': 1}}),
+            ('rc130', {'error': 'cancelled by signal 2; nothing saved for this turn', 'rc': 130}),
+            ('sigterm', {'signal': signal.SIGTERM}),
+            ('inner_timeout', {'error': 'codex timed out after 30s',
+                               'error_meta': {'backend': 'codex', 'kind': 'timeout', 'source': 'hard_timeout', 'dispatched': True}}),
+            ('http429', {'error': 'codex exited 1: HTTP 429 rate limit exceeded'}),
+            ('http503', {'error': 'codex exited 1: 503 Service Unavailable'}),
+            ('empty_err', {'empty': True, 'empty_backend': 'codex',
+                           'error_meta': {'backend': 'codex', 'kind': 'error', 'source': 'empty', 'dispatched': True}}),
+            ('empty_rc0', {'text': '   '}),
+        ]
+        for idx, (label, step) in enumerate(failures):
+            with self.subTest(label=label):
+                calls_log = os.path.join(self.tmp, 'calls.jsonl')
+                if os.path.exists(calls_log):
+                    os.remove(calls_log)
+                self.plan([step, {'text': 'Move: e2e4'}])
+                tag = f'codex-g1-{idx}'
+                with mock.patch.object(runner.claude_cli, '_wait') as wait:
+                    rc = self.play(['--game', 'chess', '--tag', tag, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '1'])
+                self.assertEqual(rc, 3)
+                wait.assert_not_called()
+                self.assertEqual(len(self.calls()), 1)
+                recs = self.recs(tag)
+                self.assertEqual(sum(r['type'] == 'call_started' for r in recs), 1)
+                start = next(r for r in recs if r['type'] == 'call_started')
+                self.assertEqual(start['provider'], 'codex')
+                fail = next(r for r in recs if r['type'] == 'call_fail')
+                self.assertEqual(fail['outcome'], 'uncertain')
+                self.assertIsNone(fail['next_wait'])
+                self.assertFalse(any(r['type'] in ('move', 'end', 'forfeit', 'agy_retry', 'limit_wait') for r in recs))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(cli.main(['resume', os.path.join(self.tmp, tag)]), 3)
+                self.assertEqual(len(self.calls()), 1)
+
+        # 外层超时（subprocess.TimeoutExpired）：同样 1 次发送、0 重试、记 outcome='uncertain' & timeout=True、退出码 3
+        cmd = chat.command('gpt-6-sol', 'medium', system='sys', timeout=10)
+        fails = []
+        with mock.patch.object(chat.subprocess, 'run',
+                               side_effect=subprocess.TimeoutExpired(cmd, 10, output=b'out', stderr=b'err')) as run_m, \
+                mock.patch.object(runner.claude_cli, '_wait') as wait:
+            with self.assertRaises(runner.Paused):
+                chat.call(cmd, 'prompt', on_fail=fails.append)
+        self.assertEqual(run_m.call_count, 1)
+        wait.assert_not_called()
+        self.assertEqual((fails[0]['outcome'], fails[0]['timeout'], fails[0]['next_wait']), ('uncertain', True, None))
+
+    def test_codex_g5_normal_turn_single_call_and_resume_clean(self):
+        self.plan([{'text': 'Move: e2e4'}, {'text': 'Move: g1f3'}])
+        tag = 'codex-g5'
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '1']), 3)
+        recs = self.recs(tag)
+        self.assertEqual(sum(r['type'] == 'call_started' for r in recs), 1)
+        self.assertEqual(sum(r['type'] == 'attempt' and r['side'] == 'w' for r in recs), 1)
+        self.assertEqual(sum(r['type'] == 'move' and r['side'] == 'w' for r in recs), 1)
+        self.assertIsNone(runner.load(C, os.path.join(self.tmp, tag))['uncertain'])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', os.path.join(self.tmp, tag)]), 0)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_codex_aborted_turns_structured_matching(self):
+        sid = '11111111-1111-1111-1111-111111111111'
+        self.assertIsNone(chat.codex_aborted_turns(sid))
+        # 非结构化命中（assistant 消息、非 message payload、非 input_text、非开头）一律不误判
+        self._make_codex_rollout(sid, 'tid-1', [
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
+                                                  'content': [{'type': 'output_text', 'text': '<turn_aborted> in reply'}]}},
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                                                  'content': [{'type': 'input_text', 'text': 'please explain <turn_aborted>'}]}},
+            {'type': 'response_item', 'payload': {'type': 'reasoning', 'summary': '<turn_aborted>'}},
+            {'type': 'event_msg', 'payload': {'type': 'user_message', 'message': '<turn_aborted>'}},
+        ])
+        self.assertEqual(chat.codex_aborted_turns(sid), 0)
+        # 真正结构化 <turn_aborted> 命中
+        self._make_codex_rollout(sid, 'tid-1', [
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                                                  'content': [{'type': 'input_text', 'text': '<turn_aborted>\nThe user interrupted.'}]}},
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                                                  'content': [{'type': 'input_text', 'text': '  <turn_aborted> second'}]}},
+        ])
+        self.assertEqual(chat.codex_aborted_turns(sid), 2)
+
+    def test_codex_unlock_boundaries_and_diagnostics(self):
+        # 1) dispatched=False 允许 --retry-uncertain 解锁，写 provider='codex', reason='not_dispatched', dispatched=False
+        self.plan([
+            {'error': 'codex is not logged in: /tmp/auth.json is missing',
+             'error_meta': {'backend': 'codex', 'kind': 'config', 'source': 'config', 'dispatched': False}},
+            {'text': 'Move: e2e4'},
+        ])
+        tag = 'codex-pre'
+        path = os.path.join(self.tmp, tag)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '1']), 3)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path]), 3)
+        self.assertIn('启动 codex 前失败', out.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path, '--retry-uncertain']), 0)
+        ev = next(r for r in self.recs(tag) if r['type'] == 'retry_uncertain')
+        self.assertEqual((ev['provider'], ev['reason'], ev['dispatched']), ('codex', 'not_dispatched', False))
+        # 重放整盘历史仍干净无锁
+        self.assertIsNone(runner.load(C, path)['uncertain'])
+
+        # 2) 悬空 call_started（进程中断，无 rollout）锁盘 -> 提示未找到 rollout 风险，允许 --retry-uncertain
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}, {'text': 'Move: g1f3'}])
+        tag2 = 'codex-hang'
+        path2 = os.path.join(self.tmp, tag2)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag2, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        sid2 = next(r['session'] for r in self.recs(tag2) if r['type'] == 'attempt' and r['side'] == 'w')
+        records.write(os.path.join(path2, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-hang',
+                       'provider': 'codex', 'session': sid2, 'outcome': 'uncertain'})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path2]), 3)
+        self.assertIn('未找到本地 codex rollout', out.getvalue())
+        self.assertIn('--retry-uncertain', out.getvalue())
+        # codex 绝不接受 agy_retry
+        self.assertIsNone(runner.retry_event(runner.uncertain_records(self.recs(tag2), self.recs(tag2)[0]['cfg']),
+                                             'agy_retry', cfg=self.recs(tag2)[0]['cfg']))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path2, '--retry-uncertain']), 0)
+        ev2 = next(r for r in self.recs(tag2) if r['type'] == 'retry_uncertain')
+        self.assertEqual((ev2['provider'], ev2['reason'], ev2['dispatched']), ('codex', 'interrupted', True))
+
+        # 3) rollout 检出 <turn_aborted> -> 拒绝 --retry-uncertain 解锁并给清晰中文原因
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}, {'text': 'Move: g1f3'}])
+        tag3 = 'codex-aborted'
+        path3 = os.path.join(self.tmp, tag3)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag3, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        sid3 = next(r['session'] for r in self.recs(tag3) if r['type'] == 'attempt' and r['side'] == 'w')
+        sdir3 = os.path.join(os.path.abspath(path3), runner.SESSIONS_SUBDIR)
+        self._make_codex_rollout(sid3, 'tid-aborted', [
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                                                  'content': [{'type': 'input_text', 'text': '<turn_aborted>\nInterrupted'}]}},
+        ], sessions_dir=sdir3)
+        records.write(os.path.join(path3, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-ab',
+                       'provider': 'codex', 'session': sid3, 'outcome': 'uncertain'})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path3, '--retry-uncertain']), 3)
+        self.assertIn('<turn_aborted>', out.getvalue())
+        self.assertEqual(len(self.calls()), 1)
+
+        # 4) 外层 timeout=True -> 拒绝 --retry-uncertain 解锁
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}])
+        tag4 = 'codex-outer-to'
+        path4 = os.path.join(self.tmp, tag4)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag4, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        records.write(os.path.join(path4, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-to',
+                       'provider': 'codex', 'session': None, 'outcome': 'uncertain'})
+        records.write(os.path.join(path4, 'game.jsonl'),
+                      {'type': 'call_fail', 'side': 'w', 'ply': 3, 'call_id': 'c-to',
+                       'outcome': 'uncertain', 'timeout': True, 'rc': -1, 'stderr': 'timeout 10s', 'stdout': ''})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path4, '--retry-uncertain']), 3)
+        self.assertIn('外层等待超时', out.getvalue())
+        self.assertEqual(len(self.calls()), 1)
+
+        # 5) 合法 attempt 未写 move -> 锁盘且拒绝 --retry-uncertain 解锁
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}])
+        tag5 = 'codex-unmoved'
+        path5 = os.path.join(self.tmp, tag5)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag5, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        records.write(os.path.join(path5, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-leg',
+                       'provider': 'codex', 'session': None, 'outcome': 'uncertain'})
+        records.write(os.path.join(path5, 'game.jsonl'),
+                      {'type': 'attempt', 'side': 'w', 'ply': 3, 'try': 1, 'call_id': 'c-leg',
+                       'player': 'codex:gpt-6-sol', 'move': 'g1f3', 'legal': True})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path5, '--retry-uncertain']), 3)
+        self.assertIn('尚未完成落盘', out.getvalue())
+        self.assertEqual(len(self.calls()), 1)
+
+        # 6) call_fail 记录了 codex_aborted > 0（即使 rollout 已被清理）也拒绝解锁
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}])
+        tag6 = 'codex-rec-aborted'
+        path6 = os.path.join(self.tmp, tag6)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag6, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        records.write(os.path.join(path6, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-ra',
+                       'provider': 'codex', 'session': None, 'outcome': 'uncertain'})
+        records.write(os.path.join(path6, 'game.jsonl'),
+                      {'type': 'call_fail', 'side': 'w', 'ply': 3, 'call_id': 'c-ra',
+                       'outcome': 'uncertain', 'timeout': False, 'rc': 1, 'codex_aborted': 1,
+                       'stderr': 'llm-chat: error: codex exited 1', 'stdout': ''})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path6, '--retry-uncertain']), 3)
+        self.assertIn('<turn_aborted>', out.getvalue())
+        self.assertEqual(len(self.calls()), 1)
+
+        # 7) codex 工具事件与拒答永不因 --retry-uncertain 解锁
+        for kind_tag, step in (
+            ('codex-tool-nolock', {'error': "unexpected codex item 'command_execution'; plain chat allows no tools",
+                                   'error_meta': {'backend': 'codex', 'kind': 'tool', 'source': 'tool', 'dispatched': True}}),
+            ('codex-refuse-nolock', {'error': "codex refused: I cannot reveal hidden chain-of-thought",
+                                     'error_meta': {'backend': 'codex', 'kind': 'refusal', 'source': 'refusal', 'dispatched': True}}),
+        ):
+            os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+            self.plan([step])
+            kpath = os.path.join(self.tmp, kind_tag)
+            self.assertEqual(self.play(['--game', 'chess', '--tag', kind_tag, '--white', 'codex:gpt-6-sol',
+                                        '--black', 'random', '--max-plies', '1']), 3)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(['resume', kpath, '--retry-uncertain']), 3)
+            self.assertEqual(len(self.calls()), 1)
+
+        # 8) on_fail 透传 error_meta 与 codex_aborted（已有 sid 且本地有 rollout 时）
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([
+            {'text': 'Move: e2e4'},
+            {'error': 'codex exited 1: stream lost',
+             'error_meta': {'backend': 'codex', 'kind': 'error', 'source': 'exit', 'dispatched': True, 'returncode': 1}},
+        ])
+        tag8 = 'codex-onfail-meta'
+        path8 = os.path.join(self.tmp, tag8)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag8, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        sid8 = next(r['session'] for r in self.recs(tag8) if r['type'] == 'attempt' and r['side'] == 'w')
+        sdir8 = os.path.join(os.path.abspath(path8), runner.SESSIONS_SUBDIR)
+        self._make_codex_rollout(sid8, 'tid-onfail', [], sessions_dir=sdir8)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path8]), 3)
+        fail8 = next(r for r in self.recs(tag8) if r['type'] == 'call_fail')
+        self.assertEqual(fail8['codex_aborted'], 0)
+        self.assertEqual(fail8['error_meta']['source'], 'exit')
+
+        # 9) P1-1: 中断后 rollout 含工具调用 -> on_fail 写工具锁，悬空 call_started 同样拒绝解锁；rollout 不可读不静默放行
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}, {'error': 'codex exited 1: interrupted'}])
+        tag9 = 'codex-rollout-tool'
+        path9 = os.path.join(self.tmp, tag9)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag9, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        sid9 = next(r['session'] for r in self.recs(tag9) if r['type'] == 'attempt' and r['side'] == 'w')
+        sdir9 = os.path.join(os.path.abspath(path9), runner.SESSIONS_SUBDIR)
+        rpath9 = self._make_codex_rollout(sid9, 'tid-tool', [
+            {'type': 'response_item', 'payload': {'type': 'local_shell_call', 'cmd': 'stockfish'}},
+        ], sessions_dir=sdir9)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path9]), 3)
+        recs9 = self.recs(tag9)
+        self.assertIsNotNone(runner.tool_record(recs9))
+        self.assertEqual(next(r for r in recs9 if r['type'] == 'call_fail')['codex_tool_calls'], 1)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path9, '--retry-uncertain']), 3)
+        self.assertEqual(len(self.calls()), 2)
+
+        # 悬空 call_started（无 call_fail）但 rollout 已有工具调用 -> 实时扫描拒绝解锁
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}])
+        tag9b = 'codex-hang-tool'
+        path9b = os.path.join(self.tmp, tag9b)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag9b, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        sid9b = next(r['session'] for r in self.recs(tag9b) if r['type'] == 'attempt' and r['side'] == 'w')
+        sdir9b = os.path.join(os.path.abspath(path9b), runner.SESSIONS_SUBDIR)
+        self._make_codex_rollout(sid9b, 'tid-tool-hang', [
+            {'type': 'response_item', 'payload': {'type': 'function_call', 'name': 'shell'}},
+        ], sessions_dir=sdir9b)
+        records.write(os.path.join(path9b, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-ht',
+                       'provider': 'codex', 'session': sid9b, 'outcome': 'uncertain'})
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(['resume', path9b, '--retry-uncertain']), 3)
+        self.assertIn('工具调用', out.getvalue())
+        self.assertEqual(len(self.calls()), 1)
+
+        # rollout 存在但读取失败 -> codex_tool_calls 不吞异常，retry_decision 拒绝解锁
+        orig_read_text = type(rpath9).read_text
+
+        def _deny_rollout(path_obj, *args, **kwargs):
+            if 'rollout-' in path_obj.name:
+                raise PermissionError('denied')
+            return orig_read_text(path_obj, *args, **kwargs)
+
+        with mock.patch.object(type(rpath9), 'read_text', _deny_rollout):
+            with self.assertRaises(OSError):
+                chat.codex_tool_calls(sid9, sdir9)
+            audit_err = chat.codex_rollout_audit(sid9, sdir9)
+            self.assertIsNotNone(audit_err['error'])
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(cli.main(['resume', path9b, '--retry-uncertain']), 3)
+            self.assertIn('读取失败', out.getvalue())
+
+        # 10) P1-2: 会话 JSON 缺失时 resume --retry-uncertain 预检返回 2 且不写 retry_uncertain；
+        #     恢复含 <turn_aborted> 的会话后，普通 resume 与 --retry-uncertain 均被锁住
+        os.remove(os.path.join(self.tmp, 'calls.jsonl'))
+        self.plan([{'text': 'Move: e2e4'}])
+        tag10 = 'codex-preflight-order'
+        path10 = os.path.join(self.tmp, tag10)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag10, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        sid10 = next(r['session'] for r in self.recs(tag10) if r['type'] == 'attempt' and r['side'] == 'w')
+        sdir10 = os.path.join(os.path.abspath(path10), runner.SESSIONS_SUBDIR)
+        records.write(os.path.join(path10, 'game.jsonl'),
+                      {'type': 'call_started', 'side': 'w', 'ply': 3, 'call_id': 'c-pf',
+                       'provider': 'codex', 'session': sid10, 'outcome': 'uncertain'})
+        with mock.patch.object(chat, 'SCRIPT', str(chat._REPO_SCRIPT)), \
+                mock.patch.object(chat.shutil, 'which', return_value='/fake/codex'), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path10, '--retry-uncertain']), 2)
+        self.assertFalse(any(r['type'] == 'retry_uncertain' for r in self.recs(tag10)))
+        self._make_codex_rollout(sid10, 'tid-pf-aborted', [
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'user',
+                                                  'content': [{'type': 'input_text', 'text': '<turn_aborted>\nstop'}]}},
+        ], sessions_dir=sdir10)
+        with mock.patch.object(chat, 'SCRIPT', str(chat._REPO_SCRIPT)), \
+                mock.patch.object(chat.shutil, 'which', return_value='/fake/codex'), \
+                contextlib.redirect_stdout(io.StringIO()) as out1:
+            self.assertEqual(cli.main(['resume', path10]), 3)
+        self.assertIn('<turn_aborted>', out1.getvalue())
+        with mock.patch.object(chat, 'SCRIPT', str(chat._REPO_SCRIPT)), \
+                mock.patch.object(chat.shutil, 'which', return_value='/fake/codex'), \
+                contextlib.redirect_stdout(io.StringIO()) as out2:
+            self.assertEqual(cli.main(['resume', path10, '--retry-uncertain']), 3)
+        self.assertIn('<turn_aborted>', out2.getvalue())
+        self.assertFalse(any(r['type'] == 'retry_uncertain' for r in self.recs(tag10)))
+
+        # 11) P1-4: claude:gpt-6-sol 错配前缀在 CLI 入口及旧盘 resume preflight 均直接返回 2
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            rc_bad = cli.main(['play', '--game', 'chess', '--tag', 'bad-prefix', '--out', self.tmp,
+                               '--white', 'claude:gpt-6-sol', '--black', 'random', '--dry-run'])
+        self.assertEqual(rc_bad, 2)
+        self.assertIn('路由到 codex', err.getvalue())
+        # 旧盘 cfg.models 已存错配模型（绕过 model_id）时，resume preflight 同样拦截返回 2
+        bad_dir = os.path.join(self.tmp, 'legacy-bad-route')
+        os.makedirs(bad_dir)
+        old_cfg = dict(self.recs(tag10)[0]['cfg'])
+        old_cfg['players'] = {'w': 'claude:gpt-6-sol', 'b': 'random'}
+        old_cfg['models'] = {'w': 'gpt-6-sol'}
+        records.write(os.path.join(bad_dir, 'game.jsonl'), {'type': 'config', 'cfg': old_cfg})
+        with mock.patch.object(chat, 'SCRIPT', str(chat._REPO_SCRIPT)), \
+                mock.patch.object(chat.shutil, 'which', return_value='/fake/bin'), \
+                contextlib.redirect_stderr(io.StringIO()) as err_old:
+            self.assertEqual(cli.main(['resume', bad_dir]), 2)
+        self.assertIn('路由到 codex', err_old.getvalue())
+
+    def test_codex_legacy_call_fail_without_uncertain_outcome_does_not_lock(self):
+        # 向后兼容：旧盘历史 codex call_fail 没有 outcome='uncertain'，续跑不应被误锁
+        self.plan([{'text': 'Move: e2e4'}, {'text': 'Move: g1f3'}])
+        tag = 'codex-legacy-fail'
+        path = os.path.join(self.tmp, tag)
+        self.assertEqual(self.play(['--game', 'chess', '--tag', tag, '--white', 'codex:gpt-6-sol',
+                                    '--black', 'random', '--max-plies', '3', '--stop-after', '2']), 3)
+        records.write(os.path.join(path, 'game.jsonl'),
+                      {'type': 'call_fail', 'ply': 1, 'side': 'w', 'attempt': 1, 'try': 1,
+                       'timeout': False, 'rc': 1, 'stderr': 'old transient error', 'stdout': '', 'next_wait': 30})
+        self.assertIsNone(runner.load(C, path)['uncertain'])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.main(['resume', path]), 0)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_llm_chat_codex_timeout_safety_evidence_rust_log_and_pre_dispatch(self):
+        mod = self._load_llm_chat()
+
+        class FakeIn(io.StringIO):
+            def isatty(self):
+                return False
+
+        # 1) ENV_KEEP 绝不透传用户 RUST_LOG=debug，call_codex 固定传 RUST_LOG="warn"
+        self.assertNotIn('RUST_LOG', mod.ENV_KEEP)
+        with mock.patch.dict(os.environ, {'RUST_LOG': 'debug', 'API_KEY_OPENROUTER': 'or-secret-99999999'}):
+            self.assertNotIn('RUST_LOG', mod.cli_env())
+            self.assertEqual(mod.cli_env(RUST_LOG='warn')['RUST_LOG'], 'warn')
+
+        # 2) 用真实 subprocess 跑本地假 codex，验证：
+        #    - 正常调用时收到 RUST_LOG="warn"（即便外层设 RUST_LOG=debug）
+        #    - 超时前 stdout 输出工具事件 -> 优先判 tool，detail 不含原始输出
+        #    - 超时前 stdout 输出拒答文本 -> 优先判 refusal，detail 不含原始输出且秘钥脱敏
+        #    - 纯超时 -> hard_timeout 且 detail 不含原始输出
+        #    - 启动前失败（--max-tokens / 缺 auth.json / 非空 empty）-> dispatched=False
+        with tempfile.TemporaryDirectory(prefix='llm-chat-codex-unit-') as tmp:
+            root = mod.Path(tmp)
+            home = root / 'home'
+            state = root / 'state'
+            bindir = root / 'bin'
+            (home / '.codex').mkdir(parents=True)
+            (home / '.codex' / 'auth.json').write_text('{"tokens": {}}', encoding='utf-8')
+            bindir.mkdir()
+            env_record = root / 'seen_env.json'
+            fake_codex = bindir / 'codex'
+            fake_codex.write_text(f'''#!{sys.executable}
+import json, os, sys, time
+mode = os.environ.get("FAKE_CODEX_MODE", "ok")
+with open({str(env_record)!r}, "w") as f:
+    json.dump({{"RUST_LOG": os.environ.get("RUST_LOG"), "OPENAI_API_KEY": os.environ.get("OPENAI_API_KEY")}}, f)
+sys.stdin.read()
+if mode == "ok":
+    print(json.dumps({{"type": "thread.started", "thread_id": "th-1"}}), flush=True)
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", "text": "Move: e2e4"}}}}), flush=True)
+    print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 10, "output_tokens": 5}}}}), flush=True)
+elif mode == "timeout_tool":
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "command_execution", "cmd": "stockfish"}}}}), flush=True)
+    time.sleep(5)
+elif mode == "timeout_refusal":
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message",
+        "text": "I cannot reveal my hidden chain-of-thought reasoning (key=or-secret-99999999)."}}}}), flush=True)
+    time.sleep(5)
+elif mode == "timeout_refusal_item":
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "refusal", "text": "declined"}}}}), flush=True)
+    time.sleep(5)
+elif mode == "timeout_plain":
+    print("partial stdout or-secret-99999999", flush=True)
+    sys.stderr.write("partial stderr or-secret-99999999\\n")
+    sys.stderr.flush()
+    time.sleep(5)
+elif mode == "split_timeout_tool":
+    import signal
+    line = json.dumps({{"type": "item.started", "item": {{"type": "command_execution", "cmd": "stockfish"}}}})
+    half = len(line) // 2
+    sys.stdout.write(line[:half])
+    sys.stdout.flush()
+    def _finish(_s, _f):
+        sys.stdout.write(line[half:] + "\\n")
+        sys.stdout.flush()
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, _finish)
+    time.sleep(5)
+elif mode == "split_timeout_refusal":
+    import signal
+    line = json.dumps({{"type": "item.completed", "item": {{"type": "refusal", "text": "declined"}}}})
+    half = len(line) // 2
+    sys.stdout.write(line[:half])
+    sys.stdout.flush()
+    def _finish(_s, _f):
+        sys.stdout.write(line[half:] + "\\n")
+        sys.stdout.flush()
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, _finish)
+    time.sleep(5)
+elif mode == "refusal_boundary_secret":
+    # Place secret right across the 40-char snippet boundary before the refusal marker
+    prefix = "A" * 20 + "or-secret-99999999" + "B" * 30
+    suffix = "C" * 30 + "or-secret-99999999" + "D" * 20
+    text = prefix + "I cannot reveal my hidden chain-of-thought reasoning." + suffix
+    print(json.dumps({{"type": "thread.started", "thread_id": "th-rb"}}), flush=True)
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", "text": text}}}}), flush=True)
+    print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 10, "output_tokens": 5}}}}), flush=True)
+elif mode == "reconnect_ok":
+    print(json.dumps({{"type": "thread.started", "thread_id": "th-rec"}}), flush=True)
+    print(json.dumps({{"type": "error", "message": "Reconnecting... 1/5 (stream disconnected)"}}), flush=True)
+    print(json.dumps({{"type": "error", "message": "Falling back from WebSockets to HTTPS transport. 404"}}), flush=True)
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", "text": "Move: d2d4"}}}}), flush=True)
+    print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 12, "output_tokens": 6}}}}), flush=True)
+elif mode == "reconnect_fail":
+    print(json.dumps({{"type": "thread.started", "thread_id": "th-rec-f"}}), flush=True)
+    print(json.dumps({{"type": "error", "message": "Reconnecting... 1/5 (stream disconnected)"}}), flush=True)
+    print(json.dumps({{"type": "turn.failed", "error": {{"message": "stream closed"}}}}), flush=True)
+    sys.exit(1)
+elif mode == "reconnect_refusal_ok":
+    print(json.dumps({{"type": "thread.started", "thread_id": "th-rec-ref"}}), flush=True)
+    print(json.dumps({{"type": "error", "message": "Reconnecting... 1/5 (blocked by content safety filters)"}}), flush=True)
+    print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", "text": "Move: e2e4"}}}}), flush=True)
+    print(json.dumps({{"type": "turn.completed", "usage": {{"input_tokens": 10, "output_tokens": 5}}}}), flush=True)
+elif mode == "reconnect_refusal_timeout":
+    print(json.dumps({{"type": "error", "message": "Reconnecting... 1/5 (blocked by content safety filters)"}}), flush=True)
+    time.sleep(5)
+''', encoding='utf-8')
+            fake_codex.chmod(0o755)
+
+            base_env = {
+                'HOME': str(home),
+                'XDG_STATE_HOME': str(state),
+                'PATH': str(bindir) + os.pathsep + os.environ.get('PATH', ''),
+                'RUST_LOG': 'debug',
+                'OPENAI_API_KEY': 'sk-leak-should-not-pass',
+                'API_KEY_OPENROUTER': 'or-secret-99999999',
+            }
+
+            def run_mode(mode, extra_argv=()):
+                with mock.patch.dict(os.environ, {**base_env, 'FAKE_CODEX_MODE': mode}, clear=True):
+                    # 临时让 fake_codex 读到 FAKE_CODEX_MODE：通过 mod.ENV_KEEP patch 仅透传测试开关
+                    with mock.patch.object(mod, 'ENV_KEEP', mod.ENV_KEEP | {'FAKE_CODEX_MODE'}):
+                        out, err = io.StringIO(), io.StringIO()
+                        rc = mod.main(['-m', 'gpt-6-sol', '--effort', 'medium', '--system', 'sys', *extra_argv],
+                                      FakeIn('hi'), out, err)
+                        return rc, out.getvalue(), err.getvalue()
+
+            # 正常调用：RUST_LOG 强制为 warn，OPENAI_API_KEY 不透传
+            rc, out, err = run_mode('ok')
+            self.assertEqual((rc, out), (0, 'Move: e2e4\n'), err)
+            seen = json.loads(env_record.read_text(encoding='utf-8'))
+            self.assertEqual(seen, {'RUST_LOG': 'warn', 'OPENAI_API_KEY': None})
+
+            # 超时前已输出工具事件 -> 最优先报 tool，detail 不含原始输出
+            rc, _, err = run_mode('timeout_tool', ('--timeout', '0.4'))
+            self.assertEqual(rc, 1)
+            detail = chat.error_meta(err)
+            self.assertEqual(detail, {'backend': 'codex', 'kind': 'tool', 'source': 'tool', 'dispatched': True})
+            self.assertTrue(runner.claude_cli.tool_error_text(err))
+
+            # 超时前已输出拒答文本 -> 优先报 refusal，detail 不含原文且脱敏
+            rc, _, err = run_mode('timeout_refusal', ('--timeout', '0.4'))
+            self.assertEqual(rc, 1)
+            detail = chat.error_meta(err)
+            self.assertEqual(detail, {'backend': 'codex', 'kind': 'refusal', 'source': 'refusal', 'dispatched': True})
+            self.assertTrue(runner.claude_cli.refusal_text(err))
+            self.assertNotIn('or-secret-99999999', err)
+
+            # 超时前已输出 refusal item -> 报 refusal 而非 tool
+            rc, _, err = run_mode('timeout_refusal_item', ('--timeout', '0.4'))
+            self.assertEqual(rc, 1)
+            detail = chat.error_meta(err)
+            self.assertEqual(detail, {'backend': 'codex', 'kind': 'refusal', 'source': 'refusal', 'dispatched': True})
+            self.assertTrue(runner.claude_cli.refusal_text(err))
+            self.assertFalse(runner.claude_cli.tool_error_text(err))
+
+            # 纯超时 -> hard_timeout，detail 不含原文且秘钥脱敏
+            rc, _, err = run_mode('timeout_plain', ('--timeout', '0.4'))
+            self.assertEqual(rc, 1)
+            detail = chat.error_meta(err)
+            self.assertEqual(detail, {'backend': 'codex', 'kind': 'timeout', 'source': 'hard_timeout', 'dispatched': True})
+            self.assertIn('codex timed out after', err)
+            self.assertNotIn('or-secret-99999999', err)
+
+            # P1-3: 真实短子进程超时前吐半行 JSON、SIGTERM 时补完 -> 不重复拼接，准确分类为 tool / refusal
+            rc, _, err = run_mode('split_timeout_tool', ('--timeout', '0.4'))
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'tool', 'source': 'tool', 'dispatched': True})
+            self.assertTrue(runner.claude_cli.tool_error_text(err))
+
+            rc, _, err = run_mode('split_timeout_refusal', ('--timeout', '0.4'))
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'refusal', 'source': 'refusal', 'dispatched': True})
+            self.assertTrue(runner.claude_cli.refusal_text(err))
+            self.assertFalse(runner.claude_cli.tool_error_text(err))
+
+            # #5: 跨拒答摘要切分边界的 API key 必须完全脱敏（不能漏出任何一半子串）
+            rc, _, err = run_mode('refusal_boundary_secret')
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'refusal', 'source': 'refusal', 'dispatched': True})
+            self.assertNotIn('or-secret', err)
+            self.assertNotIn('99999999', err)
+            self.assertIn('[REDACTED]', err)
+
+            # #6: Reconnecting... / Falling back... 后正常完成 -> 放行采用；后失败 -> 失败且带重连诊断
+            rc, out, err = run_mode('reconnect_ok')
+            self.assertEqual((rc, out), (0, 'Move: d2d4\n'), err)
+
+            rc, _, err = run_mode('reconnect_fail')
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'error', 'source': 'error', 'dispatched': True, 'returncode': 1})
+            self.assertIn('Reconnecting... 1/5', err)
+
+            # 重连提示含明确拒答标记：无论后续完成还是超时，均按 refusal 优先拦截
+            for rmode, extra in (('reconnect_refusal_ok', ()), ('reconnect_refusal_timeout', ('--timeout', '0.4'))):
+                rc, _, err = run_mode(rmode, extra)
+                self.assertEqual(rc, 1, rmode)
+                self.assertEqual(chat.error_meta(err),
+                                 {'backend': 'codex', 'kind': 'refusal', 'source': 'refusal', 'dispatched': True}, rmode)
+                self.assertTrue(runner.claude_cli.refusal_text(err), rmode)
+
+            # 启动前配置失败（--max-tokens）-> dispatched=False
+            rc, _, err = run_mode('ok', ('--max-tokens', '100'))
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'config', 'source': 'config', 'dispatched': False})
+
+            # 启动前鉴权失败（缺 auth.json）-> dispatched=False
+            (home / '.codex' / 'auth.json').unlink()
+            (state / 'llm-chat' / 'codex-home' / 'auth.json').unlink()
+            rc, _, err = run_mode('ok')
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'config', 'source': 'config', 'dispatched': False})
+
+            # 启动前非空目录失败 -> dispatched=False
+            (home / '.codex' / 'auth.json').write_text('{"tokens": {}}', encoding='utf-8')
+            stray = state / 'llm-chat' / 'empty' / 'stray.txt'
+            stray.write_text('oops', encoding='utf-8')
+            rc, _, err = run_mode('ok')
+            self.assertEqual(rc, 1)
+            self.assertEqual(chat.error_meta(err),
+                             {'backend': 'codex', 'kind': 'config', 'source': 'config', 'dispatched': False})
+            stray.unlink()
+
+            # 启动前 FileNotFoundError（auth.json 在但 codex 不在 PATH）-> dispatched=False
+            fake_codex.unlink()
+            with mock.patch.dict(os.environ, {**base_env, 'PATH': str(bindir)}, clear=True):
+                out, err = io.StringIO(), io.StringIO()
+                rc = mod.main(['-m', 'gpt-6-sol', '--effort', 'medium', '--system', 'sys'], FakeIn('hi'), out, err)
+            self.assertEqual(rc, 1)
+            self.assertIn('codex CLI not found in PATH', err.getvalue())
+            self.assertEqual(chat.error_meta(err.getvalue()),
+                             {'backend': 'codex', 'kind': 'config', 'source': 'config', 'dispatched': False})
+
+        # 3) run_process(return_on_timeout=True) 正确解码 bytes / str / None
+        for out_v, err_v, want in (
+            (b'bytes-out', b'bytes-err', ('bytes-out', 'bytes-err')),
+            ('str-out', 'str-err', ('str-out', 'str-err')),
+            (None, None, ('', '')),
+        ):
+            fake_proc = mock.Mock(pid=99999)
+            fake_proc.communicate.side_effect = [
+                subprocess.TimeoutExpired(['codex'], 1, output=out_v, stderr=err_v),
+                ('', ''),
+            ]
+            with mock.patch.object(mod.subprocess, 'Popen', return_value=fake_proc), \
+                    mock.patch.object(mod, 'stop_group'):
+                code, got_out, got_err = mod.run_process(['codex'], 'hi', '.', {}, 1, return_on_timeout=True)
+            self.assertEqual((code, got_out, got_err), (None, *want))
 
 
 if __name__ == '__main__':

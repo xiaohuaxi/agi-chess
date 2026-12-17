@@ -10,9 +10,12 @@ GPT 是 codex exec resume，DeepSeek 是脚本自己回放历史正文，Gemini 
   - 成功：{'result': 回答, 'meta': META, 'is_error': False}
   - 安全分类器拦下（各服务商明确拒答标记）：{'result': 报错, 'stop_reason': 'refusal', 'is_error': True}，
     交给对局循环记 flag 并立即中止，不算非法、不重问。
-  - 回答为空（三路的报错文字都带 empty answer）：{'result': '', 'empty_error': 报错}，对局循环照旧记「空回复」。
+  - 回答为空（报错文字带 empty answer）：非 fail_closed 后端折成 {'result': '', 'empty_error': 报错}，对局循环照旧记「空回复」；
+    agy / codex 作为 fail_closed 后端不折叠，按结果不确定停下。
   - agy 后端失败（含空正文、缺失/无效 META）结果不确定，默认停止；只有 transport_failure 认定的传输类失败可按
-    对局 config 的 agy_retries 有上限地重发（design.md「agy 会话失败不能重发」一节），其余后端沿用原重试行为。
+    对局 config 的 agy_retries 有上限地重发（design.md「agy 会话失败不能重发」一节）。
+  - codex 后端失败同样走 fail_closed（0 次自动重发、不走限额等待），由人工核验或有限授权决定是否续跑。
+  - 其余后端沿用原重试行为。
   - 会话记录（llm-chat 的 sessions/）新盘放在对局目录里（--sessions-dir，见 runner.sessions_dir），重启或换机后仍能续接。
 """
 import hashlib, importlib.util, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile
@@ -42,6 +45,7 @@ _TRANSPORT_TEXT = re.compile(r'stream|timed? ?out|timeout|deadline|connection|ne
                              r'|\b5\d\d\b|reset by peer|\beof\b|capacity|overloaded', re.I)
 KINDS = ('claude', 'codex', 'deepseek', 'gemini', 'agy', 'openrouter')
 AGY_KINDS = ('gemini', 'agy')
+FAIL_CLOSED_KINDS = AGY_KINDS + ('codex',)
 DEEPSEEK_DEFAULT = 'deepseek-v4-pro'
 DEEPSEEK_EFFORTS = ('low', 'high', 'max')       # DeepSeek 没有 medium / xhigh（batch5-isolation.md）
 MARGIN = 60                                     # 外层超时比脚本自己的 --timeout 多等这么久，让脚本先收掉它的子进程
@@ -61,6 +65,8 @@ def sessions_root(sessions_dir=None):
 
 
 def read_session(session, sessions_dir=None):
+    if isinstance(sessions_dir, dict):
+        sessions_dir = sessions_dir.get(session)
     try:
         return json.loads((sessions_root(sessions_dir) / ('%s.json' % session)).read_text(encoding='utf-8'))
     except (OSError, ValueError):
@@ -95,6 +101,12 @@ def model_id(kind, model, slugs=None):
             raise ConfigError(str(e)) from e
         return 'openrouter:' + model
     if kind == 'claude':
+        try:
+            backend, _ = backend_module().route(model)
+        except backend_module().ChatError as e:
+            raise ConfigError(str(e)) from e
+        if backend != 'claude':
+            raise ConfigError('claude: 棋手不能使用路由到 %s 的模型 %r' % (backend, model))
         return model
     if kind == 'deepseek':
         if not model or model == 'deepseek':
@@ -173,16 +185,17 @@ def run(cmd, prompt, cwd, env, timeout):
         if not isinstance(meta, dict) or not isinstance(meta.get('session'), str) or not meta['session']:
             return out, err + '\n（缺少有效 LLM_CHAT_META/session）', 1
         text = out[:-1] if out.endswith('\n') else out
-        if agy_command(cmd) and not text.strip():
-            return out, err + '\n（agy 返回空正文，无法确认本次会话结果）', 1
+        if fail_closed_command(cmd) and not text.strip():
+            who = 'agy' if agy_command(cmd) else 'codex'
+            return out, err + '\n（%s 返回空正文，无法确认本次会话结果）' % who, 1
         return json.dumps({'result': text, 'meta': meta, 'is_error': False}, ensure_ascii=False), err, 0
-    if rc == 1 and not agy_command(cmd) and _EMPTY.search(err) and 'llm-chat: error:' in err:
+    if rc == 1 and not fail_closed_command(cmd) and _EMPTY.search(err) and 'llm-chat: error:' in err:
         return json.dumps({'result': '', 'empty_error': err.strip()[-500:], 'is_error': False}), err, 0
     return out, err, rc
 
 
 def error_meta(err):
-    """llm-chat 失败时 stderr 里的 LLM_CHAT_ERROR {json}（只有 agy 失败才有）；没有或格式不对返回 None。"""
+    """llm-chat 失败时 stderr 里的 LLM_CHAT_ERROR {json}（agy / codex 失败携带）；没有或格式不对返回 None。"""
     for line in reversed((err or '').splitlines()):
         if line.startswith(ERROR_META):
             try:
@@ -221,16 +234,32 @@ def agy_command(cmd):
     return '-m' in cmd and cmd[cmd.index('-m') + 1].startswith(('gemini-', 'agy/'))
 
 
+def codex_command(cmd):
+    """llm-chat 的 codex 路由：gpt-*、openai/*、~openai/*（绝不匹配显式 openrouter:openai/*）。"""
+    if '-m' not in cmd:
+        return False
+    low = cmd[cmd.index('-m') + 1].strip().lower()
+    if low.startswith('openrouter:'):
+        return False
+    return low.startswith('gpt-') or low.lstrip('~').startswith('openai/')
+
+
+def fail_closed_command(cmd):
+    return agy_command(cmd) or codex_command(cmd)
+
+
 def call(cmd, prompt, retry_wait=None, on_retry=None, **kw):
-    """返回 (dict, 用时)。agy 后端失败默认即停；retry_wait() 给出下次重发前等几秒（None 不重发）时，
-    只对 transport_failure 认定的传输类失败重发，重发前先调 on_retry(info) 落审计记录。其他后端带重试/等额度。
-    kw 透传给 claude_cli.call。"""
+    """返回 (dict, 用时)。agy / codex 后端失败默认即停（fail_closed）；agy 在给出 retry_wait() 时，
+    只对 transport_failure 认定的传输类失败有上限地重发，重发前先调 on_retry(info) 落审计记录；
+    codex 永不自动重发也不走限额等待。其他后端带重试/等额度。kw 透传给 claude_cli.call。"""
     cwd = tempfile.gettempdir()                 # 脚本自己在它的空目录里起 CLI，这里的运行目录无所谓
     timeout = int(cmd[cmd.index('--timeout') + 1])
     if agy_command(cmd):
         kw['fail_closed'] = True
         if retry_wait:
             kw.update(transient=transport_failure, retry_wait=retry_wait, on_retry=on_retry)
+    elif codex_command(cmd):
+        kw['fail_closed'] = True
     return claude_cli.call(cmd, prompt, cwd, timeout=timeout, run=run, **kw)
 
 
@@ -267,10 +296,8 @@ TOOL_ITEMS = ('function_call', 'custom_tool_call', 'local_shell_call', 'web_sear
               'mcp_tool_call')
 
 
-def codex_tool_calls(session, sessions_dir=None):
-    """GPT 会话里的工具调用条数（读 llm-chat 的 codex 会话记录，只读）；找不到记录返回 None。
-    兜底用：llm-chat 的 GPT 路径请求里还挂着 code mode 的几件工具（执行层关着，调出来也落空），它自己又不检测
-    工具调用（docs/results/llm-chat-isolation.md）。这里补上 batch5 那道「出现正文和思考以外的条目就停」。"""
+def _codex_rollout(session, sessions_dir=None):
+    """只读定位 llm-chat 对应的 codex rollout JSONL 文件；找不到返回 None。"""
     if not session:
         return None
     s = read_session(session, sessions_dir)
@@ -279,18 +306,59 @@ def codex_tool_calls(session, sessions_dir=None):
     thread = s.get('thread_id')
     if not thread:
         return None
-    hits = list((state_dir() / 'codex-home' / 'sessions').glob('*/*/*/rollout-*%s.jsonl' % thread))
-    if not hits:
+    hits = sorted((state_dir() / 'codex-home' / 'sessions').glob('*/*/*/rollout-*%s.jsonl' % thread))
+    return hits[0] if hits else None
+
+
+def codex_rollout_audit(session, sessions_dir=None):
+    """单次只读扫描 codex rollout JSONL，返回 {'path', 'tool_calls', 'aborted', 'error'}；找不到 rollout 返回 None。
+    rollout 存在但读取失败时返回 error（绝不静默当 0 放行）。"""
+    path = _codex_rollout(session, sessions_dir)
+    if path is None:
         return None
-    n = 0
-    for line in hits[0].read_text(encoding='utf-8', errors='replace').splitlines():
+    try:
+        text = path.read_text(encoding='utf-8', errors='replace')
+    except OSError as e:
+        return {'path': str(path), 'tool_calls': None, 'aborted': None, 'error': str(e)}
+    tools = aborted = 0
+    for line in text.splitlines():
         try:
             r = json.loads(line)
         except ValueError:
             continue
-        if r.get('type') == 'response_item' and (r.get('payload') or {}).get('type') in TOOL_ITEMS:
-            n += 1
-    return n
+        if r.get('type') != 'response_item':
+            continue
+        payload = r.get('payload')
+        if not isinstance(payload, dict):
+            continue
+        ptype = payload.get('type')
+        if ptype in TOOL_ITEMS:
+            tools += 1
+        elif ptype == 'message' and payload.get('role') == 'user':
+            content = payload.get('content')
+            if isinstance(content, list) and any(
+                isinstance(c, dict) and c.get('type') == 'input_text'
+                and isinstance(c.get('text'), str) and c['text'].lstrip().startswith('<turn_aborted>')
+                for c in content
+            ):
+                aborted += 1
+    return {'path': str(path), 'tool_calls': tools, 'aborted': aborted, 'error': None}
+
+
+def codex_tool_calls(session, sessions_dir=None):
+    """GPT 会话里的工具调用条数（读 llm-chat 的 codex 会话记录，只读）；找不到记录返回 None，读失败抛出 OSError。"""
+    audit = codex_rollout_audit(session, sessions_dir)
+    if audit is None:
+        return None
+    if audit['error']:
+        raise OSError(audit['error'])
+    return audit['tool_calls']
+
+
+def codex_aborted_turns(session, sessions_dir=None):
+    """只读统计 codex rollout 里结构化记录的 <turn_aborted> 用户消息条数；找不到 rollout 或读取失败返回 None。"""
+    audit = codex_rollout_audit(session, sessions_dir)
+    return None if audit is None or audit['error'] else audit['aborted']
 
 
 class ConfigError(ValueError):
@@ -313,6 +381,12 @@ def check_effort(kind, model, effort, side):
         except backend_module().ChatError as e:
             raise ConfigError(str(e) + '；整盘用 --%s effort=%s，或显式选择一致型号' %
                               (side, model.rsplit('-', 1)[-1])) from e
+
+
+_KIND_BACKENDS = {
+    'claude': ('claude',), 'codex': ('codex',), 'gemini': ('agy',), 'agy': ('agy',),
+    'openrouter': ('openrouter',), 'deepseek': ('deepseek', 'openrouter'),
+}
 
 
 def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=None):
@@ -353,6 +427,8 @@ def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=N
                 backend, _ = mod.route(model)
             except mod.ChatError as e:
                 raise ConfigError(str(e)) from e
+            if backend not in _KIND_BACKENDS[kind]:
+                raise ConfigError('%s: 棋手不能使用路由到 %s 的模型 %r' % (kind, backend, model))
         sid = (sessions or {}).get(side)
         if via_chat and sid:
             sdir = sessions_dir.get(sid) if isinstance(sessions_dir, dict) else sessions_dir
