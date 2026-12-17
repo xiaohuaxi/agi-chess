@@ -345,8 +345,8 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
   const siteDir = join(tmp, '_site');
   try {
     const built = buildPages(siteDir);
-    assert.equal(built.pgnCount, 192);
-    assert.equal(built.analysisCount, 191);
+    assert.equal(built.pgnCount, 197);
+    assert.equal(built.analysisCount, 196);
     assert.equal(existsSync(join(siteDir, '.nojekyll')), true);
     assert.equal(existsSync(join(siteDir, 'series.html')), true);
     assert.equal(existsSync(join(siteDir, 'catalog.html')), true);
@@ -442,7 +442,7 @@ test('/agi-chess/ 子路径端到端加载（空根 /runs/ 404）', { skip }, as
           lang: new URLSearchParams(location.search).get('lang'),
           hash: location.hash,
           rows: document.querySelectorAll('.cat-row').length,
-        })), { pathname: '/agi-chess/catalog.html', q: 'neon', lang: 'en', hash: '#h1', rows: 8 });
+        })), { pathname: '/agi-chess/catalog.html', q: 'neon', lang: 'en', hash: '#h1', rows: 13 });
 
         await page.goto(`http://127.0.0.1:${port}/agi-chess/series/?variant=xiangqi&lang=en#h2`);
         await page.waitForFunction(() => location.pathname === '/agi-chess/series.html');

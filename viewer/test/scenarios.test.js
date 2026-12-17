@@ -316,7 +316,7 @@ test('S2：榜单名复制搜目录、空态恢复、三页往返保态与切语
     assert.deepEqual(emptyState, { rows: 0, emptyText: 'No games match the current filters.' });
 
     await page.fill('#cat-q', '');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 192);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 197);
 
     // 筛选 Xiangqi + Model vs Model → 点第一局 → 返回保留筛选与英文
     await page.click('.filter-row .pill-group:nth-child(1) .f-pill[data-val="xiangqi"]');
@@ -385,7 +385,7 @@ test('S3：尾斜杠重定向、保 query+hash 与浏览器后退链（/agi-ches
       lang: new URL(location.href).searchParams.get('lang'),
       hash: location.hash,
       rows: document.querySelectorAll('.cat-row').length,
-    })), { q: 'neon', lang: 'en', hash: '#app', rows: 8 });
+    })), { q: 'neon', lang: 'en', hash: '#app', rows: 13 });
 
     // 改 2 次筛选后进单局
     await page.click('.filter-row .pill-group:nth-child(1) .f-pill[data-val="chess"]');
@@ -428,7 +428,7 @@ test('S3：尾斜杠重定向、保 query+hash 与浏览器后退链（/agi-ches
       q: new URL(location.href).searchParams.get('q'),
       hash: location.hash,
       rows: document.querySelectorAll('.cat-row').length,
-    })), { pathname: '/catalog.html', q: 'neon', hash: '#top', rows: 8 });
+    })), { pathname: '/catalog.html', q: 'neon', hash: '#top', rows: 13 });
 
     // 4) serve.mjs 安全收紧验证：协议相对与未知前缀尾斜杠不可触发 302
     const localDev = await serve(ROOT);
@@ -590,7 +590,7 @@ test('S6：真实 HTTP 404 恢复 + 非法 files 容错 + 错配文件拖入现�
   page.on('pageerror', (e) => pageErrors.push(String(e?.message || e)));
 
   try {
-    // 1) 真实 HTTP 404（_site/404.html）：三个入口分别跳到 200 的英文首页、Series Board、All Games (192)
+    // 1) 真实 HTTP 404（_site/404.html）：三个入口分别跳到 200 的英文首页、Series Board、All Games (197)
     const missingUrl = `${pagesBase}ladder/missing?lang=en`;
     const r404 = await page.goto(missingUrl);
     assert.equal(r404.status(), 404);
@@ -610,7 +610,7 @@ test('S6：真实 HTTP 404 恢复 + 非法 files 容错 + 错配文件拖入现�
     const [catRes] = await Promise.all([page.waitForNavigation(), page.click('#link-catalog')]);
     assert.equal(catRes.status(), 200);
     await page.evaluate(() => window.pageReady);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 192);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 197);
 
     // 2) 非法 files 容错：单语可见错误卡 + 有效返回链接 + 零未捕获异常
     await page.goto(`${pagesBase}?files=runs/not-exist-999&lang=en`);
@@ -767,12 +767,12 @@ test('S7：移动端视觉防裁切与几何硬断言（360×740 & 375×667）�
   }
 });
 
-test('S8：_site/ 192 盘全量健康体检、384 席命名净度与静态产物许可合规校验', async () => {
+test('S8：_site/ 197 盘全量健康体检、394 席命名净度与静态产物许可合规校验', async () => {
   const catRes = await fetch(`${pagesBase}lib/catalog-data.json`);
   assert.equal(catRes.status, 200);
   const catalog = await catRes.json();
-  assert.equal(catalog.games.length, 192);
-  assert.equal(catalog.games.filter((g) => g.variant === 'chess').length, 108);
+  assert.equal(catalog.games.length, 197);
+  assert.equal(catalog.games.filter((g) => g.variant === 'chess').length, 113);
   assert.equal(catalog.games.filter((g) => g.variant === 'xiangqi').length, 84);
 
   let analyzedOk = 0;
@@ -807,8 +807,8 @@ test('S8：_site/ 192 盘全量健康体检、384 席命名净度与静态产物
       analyzedOk++;
     }
   }
-  assert.equal(seatCount, 384);
-  assert.equal(analyzedOk, 191);
+  assert.equal(seatCount, 394);
+  assert.equal(analyzedOk, 196);
 
   // _site/ 零 quiz-* 泄漏，且根 LICENSE 与所有 vendor LICENSE/SOURCE.md 全部存在
   const leakedQuiz = [];

@@ -1,5 +1,5 @@
 // 二期新增功能全套测试：
-// 1. build-catalog.mjs --check 零漂移校验与 192 盘 / 番棋金标断言；
+// 1. build-catalog.mjs --check 零漂移校验与 197 盘 / 番棋金标断言；
 // 2. og-card.png 1200×628 尺寸校验；
 // 3. 逐着引擎评分先手视角换算、最佳着（国象 SAN 含升变、中象四字记谱与 WXF）及 24 条实盘 ⚠ 通道告警无损分段；
 // 4. /agi-chess/ 空根子路径下 index / series / catalog 三页互跳、返回状态保活、英文零 CJK 与手机窄屏零横向溢出。
@@ -20,7 +20,7 @@ import { resolveChromium, serve } from '../serve.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-test('build-catalog.mjs：内存重算与入库 catalog-data.json 逐字节一致，192 盘分类与番棋金标精确匹配', () => {
+test('build-catalog.mjs：内存重算与入库 catalog-data.json 逐字节一致，197 盘分类与番棋金标精确匹配', () => {
   const checkedIn = readFileSync(join(ROOT, 'viewer', 'lib', 'catalog-data.json'), 'utf8');
   assert.equal(serializeCatalog(), checkedIn, 'catalog-data.json 与现场重算不一致');
 
@@ -32,17 +32,17 @@ test('build-catalog.mjs：内存重算与入库 catalog-data.json 逐字节一�
 
   const data = buildCatalogObject();
   assert.deepEqual(data.counts, {
-    total: 192,
-    chess: 108,
+    total: 197,
+    chess: 113,
     xiangqi: 84,
-    h2h: 64,
+    h2h: 69,
     engine: 128,
     vsEngineOnly: 126,
     vsRandom: 2,
-    analyzed: 191,
+    analyzed: 196,
   });
-  assert.equal(data.series.length, 12);
-  assert.equal(data.exploratory.length, 8);
+  assert.equal(data.series.length, 13);
+  assert.equal(data.exploratory.length, 9);
   assert.deepEqual(
     data.roundRobin.chess20261119.standings.map((s) => [s.shortLabel, s.pts, s.losses]),
     [['Neon xhigh', 6, 2], ['Astra 6.2 max', 5, 3], ['Carbon high', 1, 7]],
@@ -234,8 +234,10 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
     await page.goto(`${base}series.html?lang=en`);
     await page.evaluate(() => window.pageReady);
     assert.equal(await page.evaluate(() => document.querySelector('meta[property="og:image"]')?.content.endsWith('/og-card.png')), true);
-    const secondCardRes = await page.evaluate(() => [...document.querySelectorAll('.s-card')[1].querySelectorAll('.g-pill .g-res')].map((e) => e.textContent));
-    assert.deepEqual(secondCardRes, ['W', 'W', 'L', 'L']);
+    const firstCardRes = await page.evaluate(() => [...document.querySelectorAll('.s-card')[0].querySelectorAll('.g-pill .g-res')].map((e) => e.textContent));
+    assert.deepEqual(firstCardRes, ['L', 'L', 'L', 'D']);
+    const thirdCardRes = await page.evaluate(() => [...document.querySelectorAll('.s-card')[2].querySelectorAll('.g-pill .g-res')].map((e) => e.textContent));
+    assert.deepEqual(thirdCardRes, ['W', 'W', 'L', 'L']);
     await page.click('details.exp-details > summary');
     assert.deepEqual((await collectUiTexts(page)).filter(hasCjk), [], 'series-chess-en CJK');
     await checkNoOverflow(page, 'series-chess-375');
@@ -273,7 +275,7 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
     // 点 G1 · 20...Re8?? 恶手胶囊进入读谱页（不带 autoplay=1，精准停在 ply=40，显示引擎评分 + 最佳着 + ← Series Board）
     await Promise.all([
       page.waitForNavigation(),
-      page.click('a.b-pill'),
+      page.click('a.b-pill[href*="neon-xhigh-vs-carbon-high-20261119&ply=40"]'),
     ]);
     await page.evaluate(() => window.viewer.ready);
     const readerFromSeries = await page.evaluate(() => ({
@@ -311,8 +313,10 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
     ]);
     await page.evaluate(() => window.pageReady);
     assert.match(page.url(), /\/agi-chess\/series\.html$/);
-    const zhSecondCardRes = await page.evaluate(() => [...document.querySelectorAll('.s-card')[1].querySelectorAll('.g-pill .g-res')].map((e) => e.textContent));
-    assert.deepEqual(zhSecondCardRes, ['胜', '胜', '负', '负']);
+    const zhFirstCardRes = await page.evaluate(() => [...document.querySelectorAll('.s-card')[0].querySelectorAll('.g-pill .g-res')].map((e) => e.textContent));
+    assert.deepEqual(zhFirstCardRes, ['负', '负', '负', '和']);
+    const zhThirdCardRes = await page.evaluate(() => [...document.querySelectorAll('.s-card')[2].querySelectorAll('.g-pill .g-res')].map((e) => e.textContent));
+    assert.deepEqual(zhThirdCardRes, ['胜', '胜', '负', '负']);
 
     // 3) 从锚点卡一键跳入 catalog.html?batch=zc，再测 catalog.html?lang=en 全量筛选、关键词搜索、排序与返回目录
     await Promise.all([
@@ -324,7 +328,7 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
 
     await page.goto(`${base}catalog.html?lang=en`);
     await page.evaluate(() => window.pageReady);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 192);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 197);
     assert.deepEqual((await collectUiTexts(page)).filter(hasCjk), [], 'catalog-en CJK');
     await checkNoOverflow(page, 'catalog-375');
 
@@ -359,15 +363,15 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
     await page.fill('.search-input', 'GPT-6.2 Astra');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 9);
     await page.fill('.search-input', 'neon');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 8);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 13);
     await page.click('.clear-btn');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 192);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 197);
 
-    // 筛选模型互弈 (64) + 快捷胶囊 Neon (8) + 排序步数最多
+    // 筛选模型互弈 (69) + 快捷胶囊 Neon (13) + 排序步数最多
     await page.click('.filter-row .pill-group:nth-child(2) .f-pill[data-val="h2h"]');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 64);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 69);
     await page.click('.model-pill[data-val="neon"]');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 8);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 13);
     await page.selectOption('.sort-select', 'longest');
     const firstDir = await page.evaluate(() => document.querySelector('.cat-row')?.dataset.dir);
     assert.equal(firstDir, 'runs/neon-xhigh-vs-carbon-high-20261119-4');
@@ -385,7 +389,7 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
       page.click('#s-head .back-link'),
     ]);
     await page.evaluate(() => window.pageReady);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 8);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 13);
     assert.match(page.url(), /cat=h2h/);
     assert.match(page.url(), /model=neon/);
 
@@ -438,7 +442,7 @@ test('serve.mjs 本机调试服务：/viewer/catalog/ 与 /viewer/series/ 尾斜
       q: new URLSearchParams(location.search).get('q'),
       hash: location.hash,
       rows: document.querySelectorAll('.cat-row').length,
-    })), { pathname: '/viewer/catalog.html', q: 'neon', hash: '#local1', rows: 8 });
+    })), { pathname: '/viewer/catalog.html', q: 'neon', hash: '#local1', rows: 13 });
 
     await page.goto(`http://127.0.0.1:${server.port}/viewer/series/?variant=xiangqi&lang=en#local2`);
     await page.waitForFunction(() => location.pathname === '/viewer/series.html');

@@ -1,4 +1,4 @@
-// 全部 192 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
+// 全部 197 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
 import { T, langOf } from './lib/i18n.js';
 import { cleanReason } from './lib/match.js';
 import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref } from './lib/nav.js';

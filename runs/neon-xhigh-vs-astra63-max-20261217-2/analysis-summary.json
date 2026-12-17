@@ -1,0 +1,122 @@
+{
+ "game": "chess",
+ "sides": {
+  "w": {
+   "player": "agy:gemini-4-neon",
+   "plies": 80,
+   "undecided": 70,
+   "blunders": 3,
+   "mistakes": 4,
+   "events": 3,
+   "acpl": 28.2,
+   "acpl_undecided": 32.3,
+   "blunder_rate": 0.0429,
+   "mistake_rate": 0.0571,
+   "lichess": {
+    "Inaccuracy": 2,
+    "Mistake": 2,
+    "Blunder": 1,
+    "Inaccuracy_rate": 0.025,
+    "Mistake_rate": 0.025,
+    "Blunder_rate": 0.0125,
+    "avg_wp_loss": 1.2
+   },
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 4.7
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 2,
+     "acpl": 65.2
+    },
+    {
+     "range": "31-45",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 34.1
+    },
+    {
+     "range": "46-",
+     "plies": 35,
+     "undecided": 25,
+     "blunders": 1,
+     "acpl": 20.0
+    }
+   ]
+  },
+  "b": {
+   "player": "codex:gpt-6.3-astra",
+   "plies": 80,
+   "undecided": 68,
+   "blunders": 0,
+   "mistakes": 2,
+   "events": 0,
+   "acpl": 23.1,
+   "acpl_undecided": 19.0,
+   "blunder_rate": 0.0,
+   "mistake_rate": 0.0294,
+   "lichess": {
+    "Inaccuracy": 3,
+    "Mistake": 0,
+    "Blunder": 0,
+    "Inaccuracy_rate": 0.0375,
+    "Mistake_rate": 0.0,
+    "Blunder_rate": 0.0,
+    "avg_wp_loss": 0.8
+   },
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 4.9
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 18.8
+    },
+    {
+     "range": "31-45",
+     "plies": 15,
+     "undecided": 13,
+     "blunders": 0,
+     "acpl": 53.4
+    },
+    {
+     "range": "46-",
+     "plies": 35,
+     "undecided": 25,
+     "blunders": 0,
+     "acpl": 19.8
+    }
+   ]
+  }
+ },
+ "opening_plies": 0,
+ "events_global": 3,
+ "params": {
+  "version": 1,
+  "game": "chess",
+  "engine": "Stockfish 19",
+  "depth": 18,
+  "hash": 64,
+  "threads": 1,
+  "clip": 1000,
+  "big": 250,
+  "mistake": 100,
+  "opening": 0
+ },
+ "plies": 160
+}

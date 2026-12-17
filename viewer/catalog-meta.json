@@ -2,6 +2,16 @@
   "repoBlobBase": "https://github.com/xiaohuaxi/agi-chess/blob/main/",
   "batchRules": [
     {
+      "prefix": "runs/neon-xhigh-vs-astra63-max-20261217",
+      "date": "2026-12-17",
+      "batch": "2026-12-17",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "h2h",
+      "report": "docs/results/neon-vs-astra63-chess-20261217.md"
+    },
+    {
       "prefix": "runs/neon-xhigh-vs-carbon-high-20261119",
       "date": "2026-11-19",
       "batch": "2026-11-19",
@@ -374,6 +384,29 @@
   ],
   "series": [
     {
+      "id": "neon-vs-astra63-20261217",
+      "variant": "chess",
+      "date": "2026-12-17",
+      "lang": "en",
+      "protocol": "real",
+      "sessionMode": "session",
+      "sideA": { "raw": "agy:gemini-4-neon", "effort": "xhigh", "shortLabel": "Neon xhigh" },
+      "sideB": { "raw": "codex:gpt-6.3-astra", "effort": "max", "shortLabel": "Astra 6.3 max" },
+      "files": [
+        "runs/neon-xhigh-vs-astra63-max-20261217-2",
+        "runs/neon-xhigh-vs-astra63-max-20261217-3",
+        "runs/neon-xhigh-vs-astra63-max-20261217-4",
+        "runs/neon-xhigh-vs-astra63-max-20261217-5"
+      ],
+      "keyBlunders": [
+        { "file": "runs/neon-xhigh-vs-astra63-max-20261217-2", "ply": 43, "labelZh": "G2 · 22.Bxc5??", "labelEn": "G2 · 22.Bxc5??" },
+        { "file": "runs/neon-xhigh-vs-astra63-max-20261217-5", "ply": 112, "labelZh": "G5 · 56...c2+??", "labelEn": "G5 · 56...c2+??" }
+      ],
+      "noteZh": "G1 因第 36 半回合 codex 流假死触发旧版自动重发混入 <turn_aborted>，已单列归档不计入主榜；干净补赛 G5 含 ply 32 旧版 _UCI 正则误判（已于 55d7ab0 修复）与 ply 56 codex 内部重连无痕自愈。",
+      "noteEn": "Game 1 is archived separately due to a ply-36 codex stream stall and legacy auto-resend injecting <turn_aborted>; clean makeup Game 5 includes a ply-32 legacy _UCI regex false rejection (fixed in 55d7ab0) and a ply-56 seamless internal codex reconnect.",
+      "report": "docs/results/neon-vs-astra63-chess-20261217.md"
+    },
+    {
       "id": "neon-vs-carbon-20261119",
       "variant": "chess",
       "date": "2026-11-19",
@@ -636,6 +669,20 @@
     }
   ],
   "exploratory": [
+    {
+      "id": "neon-vs-astra63-g1-20261217",
+      "variant": "chess",
+      "date": "2026-12-17",
+      "lang": "en",
+      "tagZh": "异常中断单列",
+      "tagEn": "Interrupted-Run Exclusion",
+      "sideA": { "raw": "agy:gemini-4-neon", "effort": "xhigh" },
+      "sideB": { "raw": "codex:gpt-6.3-astra", "effort": "max" },
+      "files": ["runs/neon-xhigh-vs-astra63-max-20261217-1"],
+      "descZh": "第 36 半回合黑方 codex 流假死并触发旧版 call_fail 自动重发导致上下文混入 <turn_aborted>，单独归档不计入 4 盘对称主榜（74 半回合，黑胜）。",
+      "descEn": "Excluded from the symmetric 4-game main series because a ply-36 codex stream stall triggered legacy call_fail auto-resend and injected <turn_aborted> (74 plies, Black wins).",
+      "report": "docs/results/neon-vs-astra63-chess-20261217.md"
+    },
     {
       "id": "pilot-carbon-vs-astra-xhigh-20261119",
       "variant": "chess",

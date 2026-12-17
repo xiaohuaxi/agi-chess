@@ -1,0 +1,527 @@
+[Event "agi-chess neon-xhigh-vs-astra63-max-20261217-5"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "agy:gemini-4-neon"]
+[Black "codex:gpt-6.3-astra"]
+[Result "1/2-1/2"]
+[Termination "双方子力都不足以将死，判和"]
+[WhiteEffort "xhigh"]
+[BlackEffort "max"]
+
+1. e4 { [%emt 0:00:24] [%think 202] [%out 247] [%in 882] [%cacheread 0]
+[%cachewrite 0] The game begins from the standard starting position with all
+pieces on their initial squares and equal material. White initiates the battle
+for central control and opens lines for the kingside bishop and queen. } 1...
+c5 { [%emt 0:00:09] [%think 53] [%out 90] [%in 2886] [%cacheread 0]
+[%cachewrite 0] Black challenges White’s control of d4 with the Sicilian
+Defense, creating an asymmetrical position with counterattacking possibilities.
+} 2. Nf3 { [%emt 0:00:08] [%think 75] [%out 121] [%in 1538] [%cacheread 0]
+[%cachewrite 0] Black responds with the Sicilian Defense, contesting the d4
+square asymmetrically. White develops the kingside knight toward the center,
+preparing to challenge for central space and accelerate kingside castling. }
+2... d6 { [%emt 0:00:08] [%think 21] [%out 52] [%in 306] [%cacheread 2883]
+[%cachewrite 0] Black supports the c5 pawn and controls e5, preparing to
+develop the kingside knight. } 3. d4 { [%emt 0:00:09] [%think 70] [%out 126]
+[%in 2071] [%cacheread 0] [%cachewrite 0] Black plays d6, reinforcing control
+over e5 and opening a diagonal for the light-squared bishop. White strikes in
+the center with d4 to enter the Open Sicilian, aiming for rapid development and
+a space advantage. } 3... cxd4 { [%emt 0:00:07] [%think 0] [%out 33] [%in 268]
+[%cacheread 3186] [%cachewrite 0] Black exchanges the c-pawn for White’s
+central d-pawn, opening the c-file for future counterplay. } 4. Nxd4 {
+[%emt 0:00:09] [%think 31] [%out 76] [%in 2605] [%cacheread 0] [%cachewrite 0]
+Black captures on d4, exchanging a flank pawn for White's central d-pawn. White
+recaptures with the knight to establish an active central piece and maintain
+clear development lines. } 4... Nf6 { [%emt 0:00:07] [%think 0] [%out 28]
+[%in 245] [%cacheread 3451] [%cachewrite 0] Black develops the kingside knight
+with tempo by attacking White’s undefended e4 pawn. } 5. Nc3 { [%emt 0:00:09]
+[%think 50] [%out 102] [%in 2540] [%cacheread 552] [%cachewrite 0] Black
+develops the kingside knight to f6, attacking White's undefended central pawn
+on e4. White develops the queenside knight to c3, defending the e4 pawn while
+increasing control over the center. } 5... a6 { [%emt 0:00:07] [%think 8]
+[%out 39] [%in 244] [%cacheread 3693] [%cachewrite 0] Black enters the Najdorf
+Variation, denying White the b5 square and preparing queenside expansion. } 6.
+Be3 { [%emt 0:00:12] [%think 424] [%out 486] [%in 3059] [%cacheread 552]
+[%cachewrite 0] Black enters the Najdorf Variation with a6, taking away the b5
+square from White's minor pieces and preparing queenside expansion. White
+develops the dark-squared bishop to e3, initiating the English Attack setup and
+preparing flexible central and kingside play. } 6... e5 { [%emt 0:00:09]
+[%think 51] [%out 82] [%in 258] [%cacheread 3934] [%cachewrite 0] Black attacks
+the d4 knight and gains central space, accepting a potential weakness on d5. }
+7. Nb3 { [%emt 0:00:11] [%think 136] [%out 211] [%in 2956] [%cacheread 1562]
+[%cachewrite 0] Black advances e5, immediately challenging the central knight
+on d4 while conceding long-term control of the d5 square. White retreats the
+knight to b3, keeping the f-pawn unobstructed for the English Attack setup and
+eyeing the c5 and a5 squares. } 7... Be6 { [%emt 0:00:07] [%think 0] [%out 26]
+[%in 303] [%cacheread 4189] [%cachewrite 0] Black develops the light-squared
+bishop to control d5 and reinforce the center. } 8. f3 { [%emt 0:00:11]
+[%think 111] [%out 185] [%in 2668] [%cacheread 2469] [%cachewrite 0] Black
+develops the light-squared bishop to e6, contesting the critical d5 square and
+preparing further queenside or kingside development. White plays f3 to solidify
+the e4 pawn, prevent Black's knight from jumping to g4, and prepare a kingside
+pawn storm alongside Qd2 and queenside castling. } 8... h5 { [%emt 0:00:16]
+[%think 219] [%out 251] [%in 246] [%cacheread 4489] [%cachewrite 0] Black
+discourages White’s planned g4 advance, slowing the kingside attack before
+committing the king. } 9. Qd2 { [%emt 0:00:22] [%think 1734] [%out 1809]
+[%in 2656] [%cacheread 3088] [%cachewrite 0] Black pushes h5 to restrain
+White's g4 advance and discourage a quick kingside pawn storm. White develops
+the queen to d2, connecting the queenside pieces, clearing the first rank for
+castling, and maintaining flexibility for both Nd5 and central operations. }
+9... Nbd7 { [%emt 0:00:14] [%think 25] [%out 54] [%in 472] [%cacheread 4732]
+[%cachewrite 0] Black develops the queenside knight, reinforcing f6 and
+preparing to contest c5. } 10. O-O-O { [%emt 0:00:24] [%think 2082] [%out 2176]
+[%in 2644] [%cacheread 5323] [%cachewrite 0] Black develops the queenside
+knight to d7, reinforcing the e5 and f6 squares while preparing flexible
+queenside counterplay. White castles queenside to bring the king toward safety,
+activate the a1 rook along the d-file, and reinforce future central play around
+the d5 square. } 10... b5 { [%emt 0:00:10] [%think 90] [%out 132] [%in 277]
+[%cacheread 5201] [%cachewrite 0] White’s queenside castling gives Black a
+clear target. The b-pawn advances to threaten b4 and dislodge the c3 knight. }
+11. Kb1 { [%emt 0:00:51] [%think 5479] [%out 5568] [%in 3001] [%cacheread 7542]
+[%cachewrite 0] Black expands on the queenside with b5, aiming for active
+counterplay while leaving the c6 square vulnerable. White tucks the king away
+on b1, defending the a2 pawn and stepping off the c1-h6 diagonal to avoid
+tactical pins before initiating central action with Nd5. } 11... Be7 {
+[%emt 0:00:12] [%think 119] [%out 149] [%in 357] [%cacheread 5475]
+[%cachewrite 0] Black develops the remaining bishop, protects d6, and keeps
+kingside castling available. } 12. Nd5 { [%emt 0:00:31] [%think 2844]
+[%out 2921] [%in 6399] [%cacheread 10118] [%cachewrite 0] Black develops the
+dark-squared bishop to e7, preparing to castle kingside. White immediately
+occupies the weakened d5 outpost with the knight, threatening both to win the
+d6 pawn after Nxe7+ and to establish a dominant queenside bind following the
+exchange on d5. } 12... Bxd5 { [%emt 0:00:22] [%think 555] [%out 586] [%in 373]
+[%cacheread 5829] [%cachewrite 0] Black removes the centralized knight while
+keeping the f6 knight in place to defend the kingside. } 13. exd5 {
+[%emt 0:00:10] [%think 128] [%out 190] [%in 3761] [%cacheread 16092]
+[%cachewrite 0] Black eliminates the outpost knight with the light-squared
+bishop, conceding the bishop pair. White recaptures with the e-pawn to
+establish a strong central wedge on d5 and clear the way for the b3 knight to
+invade via a5 and c6. } 13... Nb6 { [%emt 0:00:13] [%think 225] [%out 256]
+[%in 810] [%cacheread 6199] [%cachewrite 0] Black adds a second attacker to d5,
+forcing White to address the advanced pawn’s vulnerability. } 14. Bxb6 {
+[%emt 0:00:38] [%think 3622] [%out 3714] [%in 2662] [%cacheread 17804]
+[%cachewrite 0] Black jumps the knight to b6, immediately threatening to
+capture the d5 pawn since White's defenders are heavy pieces. White eliminates
+the b6 knight with the bishop, neutralizing the threat to d5, drawing Black's
+queen offside, and clearing the way for the thematic Na5-c6 invasion. } 14...
+Qxb6 { [%emt 0:00:08] [%think 0] [%out 31] [%in 481] [%cacheread 7006]
+[%cachewrite 0] Black recaptures the bishop and places the queen on the
+half-open b6–g1 diagonal. } 15. Na5 { [%emt 0:00:32] [%think 2941] [%out 3013]
+[%in 4542] [%cacheread 20043] [%cachewrite 0] Black recaptures on b6 with the
+queen, keeping material equal while placing the queen offside. White
+immediately leaps the knight to a5, threatening to occupy the commanding c6
+outpost where it will severely restrict Black's coordination. } 15... Rc8 {
+[%emt 0:00:49] [%think 1337] [%out 1370] [%in 252] [%cacheread 7484]
+[%cachewrite 0] Black takes the open c-file and prepares a tactical answer to
+White’s intended knight jump to c6. } 16. Nc6 { [%emt 0:00:50] [%think 5431]
+[%out 5492] [%in 3842] [%cacheread 24162] [%cachewrite 0] Black activates the
+queenside rook to the c-file, contesting the c6 square and preparing
+counterplay. White immediately jumps the knight into c6, attacking the e7
+bishop with tempo and establishing an imposing outpost backed by the d5 pawn. }
+16... Nxd5 { [%emt 0:00:26] [%think 383] [%out 446] [%in 2042]
+[%cacheread 17055] [%cachewrite 0] [%illegal 1] Black captures the d5 pawn,
+exposing the c6 knight to attack. } 17. Nxe7 { [%emt 0:00:22] [%think 1678]
+[%out 1773] [%in 6331] [%cacheread 27583] [%cachewrite 0] Black captures the d5
+pawn with the knight, hoping to undermine the c6 outpost and liquidate the
+center. White captures the dark-squared bishop on e7, threatening both the c8
+rook and the d5 knight while preparing to recover the d6 pawn in a highly
+favorable position. } 17... Nxe7 { [%emt 0:00:09] [%think 33] [%out 67]
+[%in 257] [%cacheread 9769] [%cachewrite 0] Black recaptures the knight,
+eliminating the fork on c8 and d5 while retaining castling rights. } 18. Qxd6 {
+[%emt 0:00:18] [%think 1097] [%out 1159] [%in 2586] [%cacheread 33495]
+[%cachewrite 0] Black recaptures on e7 with the knight, leaving the d6 pawn
+defended only by the queen on b6. White captures the d6 pawn with the queen,
+restoring material equality while forcing a favorable queen exchange or seizing
+total control of the d-file. } 18... Qc7 { [%emt 0:01:17] [%think 2451]
+[%out 2487] [%in 286] [%cacheread 10023] [%cachewrite 0] Black challenges the
+queen on d6 and offers a trade that would keep White’s rook off the sixth rank
+for now. } 19. Qxc7 { [%emt 0:00:30] [%think 1843] [%out 1920] [%in 3631]
+[%cacheread 34032] [%cachewrite 0] Black offers a queen exchange with Qc7 while
+threatening the c2 pawn. White accepts the trade to transition into a superior
+rook and minor-piece endgame where the d-file control, bishop against knight
+advantage, and immediate pressure on the a6 and b5 pawns favor White. } 19...
+Rxc7 { [%emt 0:00:07] [%think 0] [%out 31] [%in 2705] [%cacheread 10306]
+[%cachewrite 0] Black recaptures on c7, leaving equal material and a rook
+facing White’s c2 pawn. } 20. Rd6 { [%emt 0:00:33] [%think 3063] [%out 3124]
+[%in 2749] [%cacheread 37241] [%cachewrite 0] Black recaptures on c7 with the
+rook, entering a rook and minor-piece endgame with equal material. White
+immediately invades with Rd6, attacking the isolated a6 pawn before Black can
+castle and forcing Black's pieces onto the defensive. } 20... Rd7 {
+[%emt 0:00:34] [%think 833] [%out 874] [%in 247] [%cacheread 13008]
+[%cachewrite 0] Black contests the d-file. Taking the a6 pawn would allow
+back-rank mate, while exchanging rooks would centralize Black’s king. } 21.
+Rxd7 { [%emt 0:00:50] [%think 5451] [%out 5536] [%in 3957] [%cacheread 39572]
+[%cachewrite 0] Black plays Rd7, attacking the d6 rook while setting a tactical
+back-rank trap on d1 if White captures the a6 pawn. White avoids the trap and
+exchanges rooks on d7, stripping Black of castling rights and preparing to
+undermine the queenside pawn structure with a4 on the next turn. } 21... Kxd7 {
+[%emt 0:00:07] [%think 0] [%out 29] [%in 1086] [%cacheread 13252]
+[%cachewrite 0] Black’s king recaptures on d7, taking an active position in the
+endgame. } 22. a4 { [%emt 0:00:23] [%think 1797] [%out 1877] [%in 6353]
+[%cacheread 43113] [%cachewrite 0] Black recaptures on d7 with the king,
+leaving the h8 rook temporarily out of play. White immediately strikes on the
+queenside with a4 to break up Black's pawns, prevent a stabilizing b4 or Nd5,
+and open lines for the light-squared bishop and rook. } 22... Kc6 {
+[%emt 0:00:32] [%think 748] [%out 777] [%in 240] [%cacheread 14335]
+[%cachewrite 0] Black’s king reinforces b5 and clears the d-file for the rook.
+} 23. Bd3 { [%emt 0:00:45] [%think 4640] [%out 4719] [%in 2694]
+[%cacheread 49054] [%cachewrite 0] Black steps the king to c6 to defend the b5
+pawn directly. White develops the bishop to d3, activating the last minor
+piece, clearing the first rank for the h1 rook, and preserving the queenside
+tension while preventing Black from easily stabilizing with b4 or Nd5. } 23...
+Rd8 { [%emt 0:00:36] [%think 920] [%out 952] [%in 990] [%cacheread 14572]
+[%cachewrite 0] Black takes the open d-file and attacks the bishop, which is
+defended by the c2 pawn. } 24. Re1 { [%emt 0:00:57] [%think 4817] [%out 4892]
+[%in 5541] [%cacheread 51332] [%cachewrite 0] Black activates the rook to the
+open d-file with Rd8. White brings the rook to e1, immediately attacking the
+undefended e5 pawn while X-raying the e7 knight and maintaining the queenside
+tension. } 24... f6 { [%emt 0:00:14] [%think 193] [%out 230] [%in 1165]
+[%cacheread 15559] [%cachewrite 0] Black defends e5 with the f-pawn, keeping
+the rook active on the d-file. } 25. axb5+ { [%emt 0:01:42] [%think 12407]
+[%out 12485] [%in 5711] [%cacheread 56456] [%cachewrite 0] Black defends the e5
+pawn with f6, reinforcing the center at the cost of further stiffening the
+kingside pawns. White captures on b5 with check, forcing Black to isolate the
+queenside pawn before launching a decisive central break with f4 against
+Black's uncoordinated king and knight. } 25... axb5 { [%emt 0:00:09]
+[%think 37] [%out 70] [%in 446] [%cacheread 16721] [%cachewrite 0] Black
+recaptures with the a-pawn, keeping the king on c6 to defend b5. } 26. f4 {
+[%emt 0:00:18] [%think 1282] [%out 1377] [%in 13316] [%cacheread 61746]
+[%cachewrite 0] Black recaptures on b5, leaving the b5 pawn isolated and
+vulnerable to White's d3 bishop. White strikes with f4, attacking the e5 pawn
+and exploiting the e-file pin against Black's undefended e7 knight as well as
+the a8-h1 diagonal facing Black's king. } 26... Nd5 { [%emt 0:01:36]
+[%think 2687] [%out 2725] [%in 286] [%cacheread 17164] [%cachewrite 0] Black
+moves the knight off the e-file and attacks f4, meeting White’s central pawn
+break with counterplay. } 27. fxe5 { [%emt 0:00:42] [%think 4566] [%out 4641]
+[%in 2194] [%cacheread 74643] [%cachewrite 0] Black moves the knight to d5 to
+escape the e-file X-ray and counterattack the f4 pawn. White captures on e5,
+immediately winning a central pawn while maintaining active piece coordination
+and tactical pressure against Black's exposed king and kingside pawns. } 27...
+Re8 { [%emt 0:00:11] [%think 148] [%out 180] [%in 2938] [%cacheread 17447]
+[%cachewrite 0] Black pins the e5 pawn against White’s rook, preventing it from
+safely capturing on f6. } 28. Bg6 { [%emt 0:00:30] [%think 2773] [%out 2859]
+[%in 5463] [%cacheread 76420] [%cachewrite 0] Black shifts the rook to e8 to
+contest the e5 pawn. White unleashes Bg6, attacking both the undefended rook on
+e8 and the h5 pawn with tempo, ensuring that White emerges with a decisive
+material advantage regardless of how Black responds. } 28... Re7 {
+[%emt 0:13:31] [%think 0] [%out 26] [%in 3095] [%cacheread 20771]
+[%cachewrite 0] Black sidesteps the bishop’s attack while keeping pressure on
+the e5 pawn. } 29. Bxh5 { [%emt 0:00:39] [%think 3402] [%out 3506] [%in 3666]
+[%cacheread 81467] [%cachewrite 0] Black retreats the rook to e7, maintaining
+pressure along the e-file against the e5 pawn and White's rook on e1. White
+captures the undefended h5 pawn with the bishop, securing a clear material
+advantage while keeping the e-file blocked and preparing to meet any recapture
+on e5 with active central control. } 29... fxe5 { [%emt 0:00:44] [%think 1117]
+[%out 1154] [%in 3329] [%cacheread 20771] [%cachewrite 0] Black recovers one
+pawn and creates a passed e-pawn, giving the centralized king and knight a
+clear target to support. } 30. Bf3 { [%emt 0:00:27] [%think 2354] [%out 2452]
+[%in 4305] [%cacheread 84718] [%cachewrite 0] Black recaptures on e5 with the
+f-pawn, leaving White a clean pawn ahead with the bishop against the knight on
+an open board. White drops the bishop back to f3, pinning the d5 knight to
+Black's king, preventing any knight counterplay on f4, and preparing to
+intensify pressure along the d-file. } 30... Kc5 { [%emt 0:00:13] [%think 171]
+[%out 213] [%in 1362] [%cacheread 24097] [%cachewrite 0] Black breaks the pin
+on the knight, keeps b5 defended, and brings the king closer to White’s
+queenside pawns. } 31. c3 { [%emt 0:01:31] [%think 10807] [%out 10882]
+[%in 3254] [%cacheread 88612] [%cachewrite 0] Black moves the king to c5,
+stepping out of the pin while maintaining defense of the d5 knight. White
+advances c3, placing the pawn on a dark square complementary to the
+light-squared bishop while denying Black's king and knight the b4 and d4
+squares and preparing to activate White's king. } 31... Nf6 { [%emt 0:01:05]
+[%think 1573] [%out 1605] [%in 421] [%cacheread 25456] [%cachewrite 0] Black
+supports the e4 advance and moves the knight out of the bishop’s line of
+attack. } 32. Be4 { [%emt 0:00:30] [%think 2338] [%out 2415] [%in 11706]
+[%cacheread 91456] [%cachewrite 0] Black retreats the knight to f6, preparing
+to push e4 and gain counterplay. White immediately plants the bishop on e4 to
+blockade the e5 pawn, inviting a favorable transition into a winning rook
+endgame or securing lasting central dominance. } 32... Rd7 { [%emt 0:01:07]
+[%think 1649] [%out 1686] [%in 1815] [%cacheread 25874] [%cachewrite 0] Black
+takes the open d-file, threatening to bring the rook to d2 and attack both b2
+and g2. } 33. Bf5 { [%emt 0:00:53] [%think 5816] [%out 5905] [%in 3224]
+[%cacheread 102748] [%cachewrite 0] Black shifts the rook to d7, activating
+along the d-file while leaving the e5 pawn undefended. White plays Bf5,
+attacking the d7 rook and simultaneously unleashing the e1 rook against the e5
+pawn, forcing Black either to retreat passively or concede a second pawn. }
+33... Re7 { [%emt 0:00:22] [%think 377] [%out 409] [%in 1895]
+[%cacheread 27686] [%cachewrite 0] Black moves the rook out of the bishop’s
+attack and defends the passed e-pawn. } 34. Kc2 { [%emt 0:00:49] [%think 3440]
+[%out 3530] [%in 6712] [%cacheread 105558] [%cachewrite 0] Black retreats the
+rook to e7 to defend the e5 pawn, conceding full initiative. White begins
+centralizing the king with Kc2, reinforcing the b2 and c3 pawns while preparing
+to advance the king toward d2 and e3 to increase central control. } 34... e4 {
+[%emt 0:00:30] [%think 653] [%out 686] [%in 616] [%cacheread 29578]
+[%cachewrite 0] Black advances the passed pawn under the knight’s protection,
+denying White’s king access to d3. } 35. Kd2 { [%emt 0:00:46] [%think 4735]
+[%out 4800] [%in 4328] [%cacheread 111857] [%cachewrite 0] Black pushes e4 to
+gain space and challenge the center. White advances the king to d2, intending
+Ke3 to blockade and gang up on the overextended e4 pawn while maintaining a
+rock-solid queenside pawn structure. } 35... Kd5 { [%emt 0:00:40] [%think 830]
+[%out 863] [%in 896] [%cacheread 30191] [%cachewrite 0] Black centralizes the
+king to support the passed pawn and prepares to attack the bishop from e5. }
+36. Ke3 { [%emt 0:00:54] [%think 5969] [%out 6038] [%in 5619]
+[%cacheread 115773] [%cachewrite 0] Black centralizes the king to d5 to bolster
+the e4 pawn. White immediately steps the king onto the ideal blockading square
+e3, adding a third attacker to the e4 pawn and tying Black's pieces down to its
+defense while keeping White's own pawns unweakened. } 36... Ke5 {
+[%emt 0:00:16] [%think 229] [%out 263] [%in 1075] [%cacheread 31084]
+[%cachewrite 0] Black attacks the bishop and keeps the king behind the passed
+pawn, which White’s king currently blockades. } 37. Bh3 { [%emt 0:00:49]
+[%think 5473] [%out 5547] [%in 6869] [%cacheread 120976] [%cachewrite 0] Black
+advances the king to e5, attacking the f5 bishop while maintaining support for
+the e4 pawn. White retreats the bishop to h3, safeguarding the piece, defending
+g2, and cutting off key Black squares on g4, e6, and d7 before activating the
+rook along the d-file. } 37... g5 { [%emt 0:01:42] [%think 2906] [%out 2939]
+[%in 475] [%cacheread 32156] [%cachewrite 0] Black threatens to trap the bishop
+with g4, forcing White to make room for it or retreat. } 38. Bc8 {
+[%emt 0:01:19] [%think 9355] [%out 9427] [%in 6377] [%cacheread 127430]
+[%cachewrite 0] Black pushes g5, threatening both g4 to trap the h3 bishop and
+Rh7 to target the h-file. White immediately evacuates the bishop to c8,
+preserving the piece and all kingside pawns while preparing to target the b5
+pawn via a6 and contest the open d-file. } 38... Nd5+ { [%emt 0:01:22]
+[%think 2228] [%out 2263] [%in 3151] [%cacheread 32628] [%cachewrite 0] Black
+checks the king and clears f6, giving the knight a route to f4 to attack g2. }
+39. Kd2 { [%emt 0:00:43] [%think 4567] [%out 4657] [%in 10256]
+[%cacheread 133392] [%cachewrite 0] Black checks with Nd5+, trying to activate
+the knight and disturb White's centralized king. White steps cleanly to d2,
+avoiding any knight forks on d3 while keeping the king close to the queenside
+pawns and preparing to target Black's b5 pawn with Ba6. } 39... Nf4 {
+[%emt 0:00:48] [%think 1218] [%out 1256] [%in 2473] [%cacheread 35776]
+[%cachewrite 0] Black attacks g2 and threatens to jump to d3, where the knight
+would fork White’s rook and b2 pawn. } 40. g3 { [%emt 0:00:44] [%think 4714]
+[%out 4794] [%in 5462] [%cacheread 143234] [%cachewrite 0] Black jumps the
+knight to f4 to attack White's g2 pawn. White pushes g3, saving the pawn while
+immediately driving the knight away from its active outpost and preparing to
+activate the c8 bishop against b5. } 40... Nd3 { [%emt 0:00:10] [%think 49]
+[%out 90] [%in 1468] [%cacheread 38246] [%cachewrite 0] Black’s e-pawn protects
+the knight on d3, allowing it to fork the rook and b2 pawn despite the nearby
+white king. } 41. Rf1 { [%emt 0:00:48] [%think 5166] [%out 5264] [%in 5600]
+[%cacheread 148282] [%cachewrite 0] Black jumps the knight to d3, attacking
+both White's rook on e1 and the b2 pawn. White seizes the open f-file with Rf1,
+preventing Black from activating with Rf7 and preparing a devastating Rf5+
+check to seize the initiative and win material on the 5th rank. } 41... Nxb2 {
+[%emt 0:00:37] [%think 914] [%out 954] [%in 302] [%cacheread 39711]
+[%cachewrite 0] Black restores material equality by taking b2. The knight can
+return to c4 with check if White pursues the b5 pawn. } 42. Rf5+ {
+[%emt 0:00:30] [%think 1253] [%out 1308] [%in 6072] [%cacheread 153466]
+[%cachewrite 0] Black captures the b2 pawn with the knight, temporarily
+equalizing material. White immediately delivers the forcing check Rf5+, driving
+Black's king back to d6 and preparing to capture on the fifth rank with
+decisive initiative. } 42... Kd6 { [%emt 0:00:10] [%think 61] [%out 100]
+[%in 1163] [%cacheread 40010] [%cachewrite 0] The bishop protects White’s rook
+on f5, leaving d6 as Black’s only legal escape from check. } 43. Rxg5 {
+[%emt 0:00:54] [%think 5920] [%out 6003] [%in 2138] [%cacheread 159122]
+[%cachewrite 0] Black steps the king to the only legal square on d6. White
+captures on g5 rather than b5, creating two connected passed pawns on the
+kingside far from Black's king and knight while keeping the b5 pawn under
+immediate pressure along the fifth rank. } 43... e3+ { [%emt 0:01:29]
+[%think 2604] [%out 2636] [%in 310] [%cacheread 41170] [%cachewrite 0] Black
+advances the passed pawn with check, forcing White’s king to respond to the
+promotion threat. } 44. Ke2 { [%emt 0:00:32] [%think 1659] [%out 1712]
+[%in 6812] [%cacheread 160846] [%cachewrite 0] Black pushes e3+ to create a
+passed pawn and disrupt White's king. White steps directly onto e2 to blockade
+the e3 pawn cleanly while maintaining the attack on b5 with the g5 rook. }
+44... Na4 { [%emt 0:00:34] [%think 836] [%out 872] [%in 2846]
+[%cacheread 41477] [%cachewrite 0] Black threatens to capture c3 with check.
+Taking b5 would let the knight fork White’s king and rook. } 45. c4 {
+[%emt 0:02:04] [%think 15313] [%out 15390] [%in 2539] [%cacheread 167244]
+[%cachewrite 0] Black moves the knight to a4 to attack the c3 pawn and set a
+tactical knight-fork trap on c3 if White captures on b5. White advances c4,
+saving the pawn, counterattacking b5, and preserving White's material advantage
+while keeping Black's passed e3 pawn firmly blockaded. } 45... Nc3+ {
+[%emt 0:01:15] [%think 2369] [%out 2400] [%in 1080] [%cacheread 44320]
+[%cachewrite 0] Black checks the king while leaving the b5 pawn in position to
+capture on c4. } 46. Ke1 { [%emt 0:00:18] [%think 1089] [%out 1152] [%in 16216]
+[%cacheread 169370] [%cachewrite 0] Black checks with Nc3+, forcing White's
+king to decide where to step while keeping b5 defended. White retreats to e1,
+staying directly in front of the passed e3 pawn to prevent any promotion threat
+while keeping the c4 pawn attacking b5. } 46... bxc4 { [%emt 0:00:39]
+[%think 1019] [%out 1058] [%in 2610] [%cacheread 45397] [%cachewrite 0] Black
+restores material equality and creates a second passed pawn. The knight and
+e-pawn now restrict White’s king to f1. } 47. Rg4 { [%emt 0:00:46]
+[%think 4918] [%out 4982] [%in 3613] [%cacheread 183537] [%cachewrite 0] Black
+captures on c4, creating an isolated pawn on the fourth rank. White drops the
+rook to g4 to attack the undefended c4 pawn immediately while keeping the c8
+bishop guarding d7 to prevent any back-rank mating threats with Rd7. } 47...
+Ra7 { [%emt 0:01:20] [%think 2467] [%out 2506] [%in 1266] [%cacheread 48004]
+[%cachewrite 0] Black threatens mate on a1. White’s king has just one flight
+square, and the rook would cover it from a1. } 48. Rg6+ { [%emt 0:01:48]
+[%think 13395] [%out 13477] [%in 5803] [%cacheread 186738] [%cachewrite 0]
+Black shifts the rook to a7, threatening an immediate back-rank checkmate with
+Ra1#. White delivers the crucial forcing check Rg6+, gaining the necessary
+tempo to neutralize Black's mating threat along the a-file via Ra6 on the next
+move. } 48... Kc5 { [%emt 0:00:12] [%think 126] [%out 158] [%in 2712]
+[%cacheread 49267] [%cachewrite 0] Black escapes the check, protects c4, and
+keeps the threat of mate on a1. } 49. Ra6 { [%emt 0:00:36] [%think 3160]
+[%out 3252] [%in 14280] [%cacheread 192130] [%cachewrite 0] Black advances the
+king to c5, keeping the c4 pawn protected while maintaining the immediate
+threat of Ra1#. White interposes on the a-file with Ra6, supported by the c8
+bishop, completely neutralizing the back-rank mating threat and forcing either
+a favorable rook exchange or a passive rook retreat. } 49... Rxa6 {
+[%emt 0:00:49] [%think 1552] [%out 1586] [%in 362] [%cacheread 51976]
+[%cachewrite 0] Black trades rooks to reach a minor-piece ending where the king
+can support both advanced passed pawns. } 50. Bxa6 { [%emt 0:00:21]
+[%think 183] [%out 254] [%in 4053] [%cacheread 205999] [%cachewrite 0] Black
+exchanges rooks on a6, liquidating into a pure bishop-versus-knight endgame.
+White recaptures with the bishop, immediately attacking the c4 pawn while
+retaining two connected passed pawns on the kingside far from Black's pieces. }
+50... Kd4 { [%emt 0:00:10] [%think 31] [%out 65] [%in 1788] [%cacheread 52335]
+[%cachewrite 0] Black centralizes the king on d4, defending both passed pawns
+and the knight on c3. } 51. Bc8 { [%emt 0:01:29] [%think 9851] [%out 9938]
+[%in 2698] [%cacheread 208003] [%cachewrite 0] Black centralizes the king to
+d4, threatening to advance to d3 and push the c-pawn while White's king is tied
+down to e1. White repositions the bishop to c8 to pivot onto the critical b1-h7
+diagonal via f5, where it will simultaneously cover d3, c2, and e4 before White
+launches the kingside pawns. } 51... Ne4 { [%emt 0:01:33] [%think 2693]
+[%out 2734] [%in 267] [%cacheread 54120] [%cachewrite 0] Black clears the
+c-pawn’s path and attacks g3. The knight also blocks the bishop’s route from f5
+to c2. } 52. Ba6 { [%emt 0:01:56] [%think 14223] [%out 14314] [%in 10751]
+[%cacheread 210295] [%cachewrite 0] Black moves the knight to e4, preparing to
+push c3 and advance the king. White returns the bishop to a6, attacking c4 and
+controlling the crucial a6-f1 diagonal so that an immediate c3 push is met
+cleanly by Kd1 and Kc2 with the e2 square covered. } 52... c3 { [%emt 0:00:13]
+[%think 140] [%out 186] [%in 2933] [%cacheread 54384] [%cachewrite 0] Black
+advances the c-pawn to a square defended by both king and knight. White must
+now stop two pawns just two steps from promotion. } 53. Kd1 { [%emt 0:00:24]
+[%think 1838] [%out 1906] [%in 15107] [%cacheread 220640] [%cachewrite 0] Black
+pushes c3, opening the a6-f1 diagonal while threatening to advance further to
+c2. White immediately steps the king to d1, halting the c-pawn's advance while
+the a6 bishop simultaneously controls both d3 and e2 along the newly opened
+diagonal. } 53... Nc5 { [%emt 0:02:34] [%think 4861] [%out 4897] [%in 386]
+[%cacheread 57314] [%cachewrite 0] Black attacks the bishop with tempo and
+prepares to bring the knight to d3 in support of the passed pawns. } 54. Bb5 {
+[%emt 0:01:07] [%think 6246] [%out 6337] [%in 2720] [%cacheread 235341]
+[%cachewrite 0] Black attacks the a6 bishop with Nc5. White retreats the bishop
+to b5, staying on the vital a6-f1 diagonal to keep d3 and e2 covered while
+keeping the bishop out of reach of Black's king and knight and preparing Kc2 to
+blockade the c3 pawn permanently. } 54... Nd3 { [%emt 0:00:53] [%think 1537]
+[%out 1585] [%in 5099] [%cacheread 57697] [%cachewrite 0] Black’s king protects
+the knight on d3, where it controls c1 and e1. Exchanging the bishop for it
+would leave White unable to stop both pawns. } 55. Ba4 { [%emt 0:01:18]
+[%think 9522] [%out 9615] [%in 7132] [%cacheread 237653] [%cachewrite 0] Black
+leaps the knight to d3, blocking the b5 bishop from controlling e2 and creating
+simultaneous promotion threats with e2+ and c2. White shifts the bishop to a4
+to control the c2 square and prepare Ke2 against an immediate pawn advance,
+testing whether Black finds the tactical knight fork on b2. } 55... Nb4 {
+[%emt 0:00:44] [%think 1264] [%out 1303] [%in 1784] [%cacheread 62793]
+[%cachewrite 0] Black prepares c2 with check. If White exchanges the bishop for
+the knight on c2, the e-pawn can advance. } 56. h4 { [%emt 0:01:41]
+[%think 11697] [%out 11798] [%in 10409] [%cacheread 244379] [%cachewrite 0]
+Black misses the tactical fork on b2 and instead shifts the knight to b4,
+supporting the c2 square. Keeping the king on d1 and the bishop on a4 to
+restrain both e2+ and c2+, White launches the kingside pawn advance with h4 to
+create a decisive outside promotion threat while keeping g3 protected against
+future knight checks. } 56... c2+ { [%emt 0:00:14] [%think 177] [%out 217]
+[%in 1504] [%cacheread 64574] [%cachewrite 0] Black pushes the c-pawn with
+check. The knight protects it, and the e-pawn is ready to advance if White
+captures. } 57. Bxc2 { [%emt 0:00:23] [%think 1258] [%out 1328] [%in 12591]
+[%cacheread 254382] [%cachewrite 0] Black pushes c2+, checking White's king
+while attempting to force promotion. White immediately captures the c2 pawn
+with the bishop, confident that after the knight recapture and Kxc2 the d2
+square is open to halt the e-pawn while White's connected kingside pawns decide
+the game. } 57... e2+ { [%emt 0:02:13] [%think 4421] [%out 4463] [%in 419]
+[%cacheread 66075] [%cachewrite 0] Black gives check before taking the bishop.
+If White captures the pawn, Black can recapture on c2 with the knight still on
+the board. } 58. Kxe2 { [%emt 0:00:46] [%think 4870] [%out 4961] [%in 2141]
+[%cacheread 266567] [%cachewrite 0] Black pushes e2+ in a tactical bid to
+deflect White's king and capture the c2 bishop. White immediately captures the
+e2 pawn with Kxe2 rather than stepping to d2, keeping the king a vital tempo
+closer to the kingside so it can rush forward to escort the connected passed g3
+and h4 pawns after Nxc2. } 58... Nxc2 { [%emt 0:00:09] [%think 8] [%out 41]
+[%in 4663] [%cacheread 66491] [%cachewrite 0] Black takes the bishop, leaving
+the king and knight to stop White’s two connected passed pawns. } 59. Kf3 {
+[%emt 0:00:47] [%think 4836] [%out 4912] [%in 5760] [%cacheread 268301]
+[%cachewrite 0] Black captures the c2 bishop, entering a king and two connected
+passed pawns versus king and knight endgame. White immediately advances the
+king to f3 to seize the e4 square, intending to shoulder Black's king away from
+the kingside via g4 or f4 before marching the g- and h-pawns forward together.
+} 59... Ke5 { [%emt 0:00:20] [%think 313] [%out 359] [%in 237]
+[%cacheread 71151] [%cachewrite 0] Black brings the king toward the passed
+pawns and prevents White’s king from advancing to f4 or g4’s neighboring f5
+square. } 60. Kg4 { [%emt 0:00:22] [%think 1471] [%out 1533] [%in 5717]
+[%cacheread 273658] [%cachewrite 0] Black brings the king to e5 to approach the
+kingside pawns. White steps to g4, shouldering Black's king out of f5 and
+preparing to advance further to h5 or g5 ahead of the connected g3 and h4
+pawns. } 60... Kf6 { [%emt 0:00:14] [%think 118] [%out 150] [%in 555]
+[%cacheread 71385] [%cachewrite 0] Black’s king blocks the route to g5 and
+stands ready to meet either pawn’s advance. } 61. Kh5 { [%emt 0:00:31]
+[%think 1226] [%out 1294] [%in 2335] [%cacheread 278974] [%cachewrite 0] Black
+moves the king to f6 to contest the g6 and g5 squares. White advances to h5,
+keeping Black's king out of both g6 and g5 while clearing the g4 square for the
+g-pawn and preparing to penetrate to h6 or g5. } 61... Nd4 { [%emt 0:00:20]
+[%think 178] [%out 216] [%in 348] [%cacheread 71937] [%cachewrite 0] Black
+brings the knight closer to the pawns, preparing to cover g5 and h4 from e6 and
+f5. } 62. Kg4 { [%emt 0:01:05] [%think 6960] [%out 7054] [%in 2097]
+[%cacheread 280908] [%cachewrite 0] Black brings the knight to d4, eyeing the
+f3 square where an immediate g4 push would allow Nf3 and a forced blockade
+draw. White steps the king back to g4 to take away the f3 square, unblock the
+h4 pawn, and maintain maximum flexibility to advance both pawns with king
+support. } 62... Nf5 { [%emt 0:00:15] [%think 145] [%out 175] [%in 412]
+[%cacheread 72282] [%cachewrite 0] Black attacks both pawns with the knight,
+tying White’s king to their defense. } 63. Kf4 { [%emt 0:00:46] [%think 4835]
+[%out 4920] [%in 7836] [%cacheread 282603] [%cachewrite 0] Black jumps the
+knight to f5, immediately attacking the g3 pawn. White steps the king actively
+to f4, defending g3, restricting Black's king from advancing to e5 or g5, and
+preparing to meet Kg6 with h5+ and g4. } 63... Kg6 { [%emt 0:00:09] [%think 67]
+[%out 97] [%in 373] [%cacheread 72691] [%cachewrite 0] Black keeps the knight
+defended and brings the king closer to White’s h-pawn. } 64. h5+ {
+[%emt 0:00:20] [%think 1347] [%out 1414] [%in 5706] [%cacheread 290038]
+[%cachewrite 0] Black steps the king to g6, bypassing the drawing knight
+sacrifices. White immediately delivers h5+, forcing Black's king back to f6 to
+preserve the knight on f5 and clearing the way for g4 with tempo. } 64... Kf6 {
+[%emt 0:00:12] [%think 123] [%out 171] [%in 295] [%cacheread 73061]
+[%cachewrite 0] Taking the checking pawn would leave the knight undefended.
+Black retreats to f6 to keep it protected. } 65. g4 { [%emt 0:00:19]
+[%think 780] [%out 847] [%in 2210] [%cacheread 295340] [%cachewrite 0] Black
+returns the king to f6 to maintain protection of the f5 knight. White
+immediately advances g4, driving the knight away from f5 and preparing g5+ to
+seize further space and push Black's king back. } 65... Ng7 { [%emt 0:00:16]
+[%think 241] [%out 277] [%in 367] [%cacheread 73353] [%cachewrite 0] Black
+saves the knight and attacks h5, with a checking fork available from e6 if both
+pawns advance. } 66. g5+ { [%emt 0:01:03] [%think 7298] [%out 7386] [%in 3286]
+[%cacheread 295501] [%cachewrite 0] Black retreats the knight to g7, attacking
+the h5 pawn and hoping to organize a blockade. White immediately pushes g5+
+with check, preventing Black from capturing on h5 and driving the king back so
+White can advance h6 with tempo on the next turn. } 66... Kf7 { [%emt 0:00:10]
+[%think 77] [%out 109] [%in 473] [%cacheread 73717] [%cachewrite 0] Black steps
+out of check while keeping the knight protected and staying in front of the
+pawns. } 67. h6 { [%emt 0:00:12] [%think 496] [%out 572] [%in 8162]
+[%cacheread 298386] [%cachewrite 0] Black retreats the king to f7 while keeping
+the h5 pawn under attack from the g7 knight. White advances h6, saving the pawn
+and immediately attacking the knight to force Black to defend precisely. }
+67... Ne6+ { [%emt 0:00:09] [%think 46] [%out 80] [%in 305] [%cacheread 74187]
+[%cachewrite 0] Black escapes the h-pawn’s attack with check, forking White’s
+king and g5 pawn. } 68. Kf5 { [%emt 0:00:16] [%think 904] [%out 973] [%in 2999]
+[%cacheread 304499] [%cachewrite 0] Black checks with Ne6+, attacking the g5
+pawn. White advances the king aggressively to f5, counterattacking the knight,
+preventing Black's king from stepping to g6, and threatening to decide the game
+with g6+. } 68... Nf8 { [%emt 0:00:11] [%think 85] [%out 115] [%in 276]
+[%cacheread 74489] [%cachewrite 0] Black’s knight covers h7 and g6, preventing
+either pawn from advancing safely. } 69. Ke5 { [%emt 0:00:29] [%think 2630]
+[%out 2715] [%in 2320] [%cacheread 306541] [%cachewrite 0] Black retreats the
+knight to f8 to establish a blockade over the g6 and h7 squares, preventing an
+immediate breakthrough with g6+ or h7. White steps the king to e5 to avoid
+liquidating into an immediate draw, preparing to probe Black's defense and
+punish any passive king or knight retreat. } 69... Kg6 { [%emt 0:00:11]
+[%think 64] [%out 112] [%in 313] [%cacheread 74762] [%cachewrite 0] Black’s
+king attacks both pawns while the knight guards their advance squares. } 70.
+Kf4 { [%emt 0:00:15] [%think 657] [%out 732] [%in 3507] [%cacheread 308460]
+[%cachewrite 0] Black steps the king up to g6, attacking the g5 pawn while
+maintaining the blockade over h7 with the f8 knight. White drops the king to f4
+to defend g5 and keep probing Black's fortress. } 70... Ne6+ { [%emt 0:00:10]
+[%think 36] [%out 71] [%in 308] [%cacheread 75072] [%cachewrite 0] Black checks
+the king again. With both Black pieces attacking g5, White can no longer hold
+the pawn. } 71. Kg4 { [%emt 0:00:14] [%think 598] [%out 651] [%in 3164]
+[%cacheread 309918] [%cachewrite 0] Black checks with Ne6+, adding a second
+attacker to the g5 pawn. White steps to g4 to maintain defense of g5 while
+forcing Black to either liquidate with Nxg5 or continue defending accurately. }
+71... Nxg5 { [%emt 0:00:09] [%think 36] [%out 75] [%in 268] [%cacheread 75377]
+[%cachewrite 0] Black captures the g-pawn. The knight covers h7, and the king
+can take White’s last pawn on h6. } 72. h7 { [%emt 0:00:14] [%think 403]
+[%out 455] [%in 2171] [%cacheread 311960] [%cachewrite 0] Black captures on g5
+with the knight, liquidating White's connected pawns. White pushes the
+remaining pawn to h7, forcing Black to capture it and bringing the game to a
+drawn endgame with insufficient mating material. } 72... Nxh7 { [%emt 0:00:09]
+[%think 11] [%out 43] [%in 271] [%cacheread 75642] [%cachewrite 0] Black
+captures the last pawn, leaving insufficient material for checkmate. The game
+ends in a draw. } 1/2-1/2
+
