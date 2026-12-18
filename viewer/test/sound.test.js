@@ -98,7 +98,7 @@ const expectSounds = (reps) => reps.flatMap((r) => r.steps.map(stepSound));
 
 test('录制模式：next() 的 sound 逐格对得上棋谱的吃子，结果格 end，其余 null；页面自己不出声', { skip }, async () => {
   const reps = [...games('chess-sample.pgn'), ...games('xq-sample.pgn')];
-  await withPage(`rec=1&sound=1&files=${FIX}chess-sample.pgn,${FIX}xq-sample.pgn`, async (page, fetched) => {
+  await withPage(`rec=1&intro=0&sound=1&files=${FIX}chess-sample.pgn,${FIX}xq-sample.pgn`, async (page, fetched) => {
     const cells = await page.evaluate(async () => {
       const out = [];
       for (let i = 0; i < 1000; i++) { const r = await window.viewer.next(); out.push([r.kind, r.sound]); if (r.kind === 'end') break; }

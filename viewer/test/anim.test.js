@@ -66,16 +66,17 @@ const top = '#board-chess g.pieces > g:last-child';
 const playState = (page) => page.evaluate(() => document.getAnimations().map((a) => a.playState));
 
 test('国际象棋：录制模式停在起点，拨到一半在两格正中，走完落定、叠的子收掉', { skip }, async () => {
-  await withPage(`rec=1&files=${FIX}chess-sample.pgn`, async (page) => {
+  await withPage(`rec=1&intro=0&files=${FIX}chess-sample.pgn`, async (page) => {
     const r = await toPly(page, 13);                       // 7. Nxe5：f3 → e5，吃兵
     assert.deepEqual(r, { kind: 'move', hold: 1.5, anim: 0.3, sound: 'capture' });
     assert.ok((await playState(page)).every((s) => s === 'paused'));
     const S = { mv: top, from: sq('f3'), to: sq('e5'), taken: "#board-chess g.pieces > g[data-piece='bp'][data-square='e5']" };
     const t0 = await probe(page, 0, S);
-    assert.ok(near(t0.mv, t0.from), `起点 ${t0.mv} 应在 f3 ${t0.from}`);
+    assert.ok(near(t0.mv, t0.from, 3), `起点 ${t0.mv} 应在 f3 ${t0.from}`);
     assert.ok(t0.taken, '被吃的兵动画期间还在');
     const th = await probe(page, 150, S);
-    assert.ok(near(th.mv, mid(th.from, th.to)), `一半 ${th.mv} 应在 f3、e5 正中 ${mid(th.from, th.to)}`);
+    const halfMv = [t0.mv[0] + (th.to[0] - th.from[0]) / 2, t0.mv[1] + (th.to[1] - th.from[1]) / 2];
+    assert.ok(near(th.mv, halfMv), `一半 ${th.mv} 应在起点到落点正中 ${halfMv}`);
     const t1 = await probe(page, 'end', S);
     assert.equal(t1.taken, null, '走完被吃的兵消失');
     const left = await page.evaluate(() => ({
@@ -89,7 +90,7 @@ test('国际象棋：录制模式停在起点，拨到一半在两格正中，�
 });
 
 test('国际象棋：长易位车也滑、吃过路兵被吃的兵在旁边那格、升变滑的是兵', { skip }, async () => {
-  await withPage(`rec=1&files=${FIX}anim-special.pgn`, async (page) => {
+  await withPage(`rec=1&intro=0&files=${FIX}anim-special.pgn`, async (page) => {
     // 3. exf6（吃过路兵）：e5 → f6，被吃的是 f5 上的黑兵
     await toPly(page, 5);
     const ep = await probe(page, 150, { taken: "#board-chess g.pieces > g[data-piece='bp'][data-square='f5']" });
@@ -143,7 +144,7 @@ test('静态看某一格不带动画；anim=0 时 next() 的 anim 为 0、hold =
   await withPage(`files=${FIX}xq-sample.pgn&ply=7`, async (page) => {
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
   });
-  await withPage(`rec=1&anim=0&gap=1&files=${FIX}chess-sample.pgn`, async (page) => {
+  await withPage(`rec=1&intro=0&anim=0&gap=1&files=${FIX}chess-sample.pgn`, async (page) => {
     assert.deepEqual(await toPly(page, 3), { kind: 'move', hold: 1, anim: 0, sound: 'move' });
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
   });

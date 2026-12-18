@@ -35,11 +35,26 @@
     <stop offset="0.89" stop-color="rgb(169,0,0)" stop-opacity="0"/>
     <stop offset="1" stop-color="rgb(158,0,0)" stop-opacity="0"/>
   </radialGradient>
+  <radialGradient id="cb-check-bc" cx="50%" cy="50%" r="68%">
+    <stop offset="0%" stop-color="#E13E36" stop-opacity="0.74"/>
+    <stop offset="30%" stop-color="#E13E36" stop-opacity="0.68"/>
+    <stop offset="58%" stop-color="#CE3831" stop-opacity="0.36"/>
+    <stop offset="84%" stop-color="#B22B26" stop-opacity="0.12"/>
+    <stop offset="100%" stop-color="#96201C" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="cb-check-bc-inner" cx="50%" cy="50%" r="72%">
+    <stop offset="0%" stop-color="#E13E36" stop-opacity="0"/>
+    <stop offset="54%" stop-color="#E13E36" stop-opacity="0"/>
+    <stop offset="78%" stop-color="#E13E36" stop-opacity="0.18"/>
+    <stop offset="93%" stop-color="#E13E36" stop-opacity="0.38"/>
+    <stop offset="100%" stop-color="#F0584E" stop-opacity="0.46"/>
+  </radialGradient>
 </svg>
 <div id="stage" class="compact">
   <div id="strip"></div>
   <div class="bar" id="bar-top"></div>
   <div id="board-area">
+    <div id="eval-bar" hidden aria-hidden="true"><div class="eval-white"></div><div class="eval-mid"></div></div>
     <div id="board-chess" class="board" hidden></div>
     <div id="board-xq" class="board" hidden></div>
     <div id="banner" hidden></div>
@@ -60,6 +75,7 @@
     <div id="s-note"></div>
     <div id="s-keys"><span><b>←</b> <b>→</b> 单步</span><span><b>空格</b> 播放 / 暂停</span><span><b>Home</b> <b>End</b> 本盘首尾</span><span><b>PgUp</b> <b>PgDn</b> 换盘</span><span>点着法跳到那步</span></div>
   </aside>
+  <div id="intro" hidden></div>
   <div id="summary" hidden></div>
   <div id="hint"></div>
 </div>

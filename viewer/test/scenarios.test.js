@@ -825,7 +825,10 @@ test('S8：_site/ 197 盘全量健康体检、394 席命名净度与静态产物
     'LICENSE',
     'vendor/chess.js/LICENSE',
     'vendor/cm-chessboard/LICENSE',
-    'vendor/cburnett-pieces/SOURCE.md',
+    'vendor/broadcast-theme/SOURCE.md',
+    'vendor/broadcast-theme/LICENSE',
+    'vendor/broadcast-theme/pieces-modern.svg',
+    'vendor/broadcast-theme/pieces-staunton.svg',
     'vendor/sounds/SOURCE.md',
   ]) {
     assert.equal(existsSync(join(siteDir, rel)), true, `missing ${rel}`);

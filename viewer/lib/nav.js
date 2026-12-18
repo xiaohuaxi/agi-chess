@@ -4,6 +4,17 @@
 export const VIEWER_DIR = new URL('..', import.meta.url);
 export const SITE_ROOT = VIEWER_DIR.pathname.endsWith('/viewer/') ? new URL('..', VIEWER_DIR) : VIEWER_DIR;
 
+export function withAssetVer(url) {
+  const ver = typeof document !== 'undefined'
+    ? (document.querySelector('meta[name="viewer-asset-version"]')?.content || '').trim()
+    : '';
+  if (!ver || !url || /[?&]v=/.test(url)) return url;
+  const hashIdx = url.indexOf('#');
+  const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+  const hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+  return `${base}${base.includes('?') ? '&' : '?'}v=${encodeURIComponent(ver)}${hash}`;
+}
+
 const RETURN_KEY = `agi-chess:return:${VIEWER_DIR.pathname}`;
 const ALLOWED_PAGES = new Set(['series', 'catalog']);
 const ALLOWED_PARAMS = new Set(['variant', 'cat', 'model', 'batch', 'q', 'sort']);

@@ -6,7 +6,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, accessSync, constants, existsSync, mkdtempSync, openSync, readFileSync, readSync, closeSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { chmodSync, accessSync, constants, existsSync, mkdtempSync, openSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ import { decodeText, parsePgn } from '../lib/pgn.js';
 import { replay } from '../lib/replay.js';
 import { stepSound } from '../lib/sound.js';
 import { parseServeCli, resolveBrowser, resolveChromium, resolveFfmpeg, resolveFfprobe, serve } from '../serve.mjs';
-import { parseShotCli } from '../shot.mjs';
+import { assertMeasure, buildShotQuery, parseShotCli } from '../shot.mjs';
 import * as rec from '../record.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -194,6 +194,238 @@ test('服务：精确映射的文件照给，同目录别的文件和站点根�
   } finally { await s.close(); }
 });
 
+test('record CLI 新增参数：--pieces / --no-eval / --no-intro 解析与非法值拦截（已移除 --theme 与 3d）', () => {
+  assert.deepEqual(rec.parseCli(['a', '-o', 'x.mp4', '--pieces', 'modern']).params, {});
+  assert.deepEqual(rec.parseCli(['a', '-o', 'x.mp4', '--pieces', 'sculpted', '--no-eval', '--no-intro']).params, {
+    pieces: 'sculpted', eval: '0', intro: '0',
+  });
+  assert.throws(() => rec.parseCli(['a', '-o', 'x.mp4', '--theme', 'classic']));
+  assert.throws(() => rec.parseCli(['a', '-o', 'x.mp4', '--pieces', '3d']), /--pieces/);
+  assert.throws(() => rec.parseCli(['a', '-o', 'x.mp4', '--pieces', 'wooden']), /--pieces/);
+  assert.throws(() => rec.parseCli(['a', '-o', 'x.mp4', '--pieces', '']), /--pieces/);
+});
+
+test('buildRecFiles 白名单与安全预检：/rec/<i>/game.pgn + 内存快照 analysis.jsonl，拒绝软链、防 TOCTOU 与脏目录误挂', async () => {
+  const realRun = join(ROOT, 'runs', 'g7-c-opus-astra-1');
+  const dir = join(TMP, `rec-wl-${process.pid}-${Math.random().toString(36).slice(2)}`);
+  const validDir = join(dir, 'valid');
+  const renamedDir = join(dir, 'renamed');
+  const mismatchDir = join(dir, 'mismatch');
+  const corruptDir = join(dir, 'corrupt');
+  const multiDir = join(dir, 'multi');
+  const symlinkDir = join(dir, 'symlink');
+  const www = join(dir, 'www');
+  for (const d of [validDir, renamedDir, mismatchDir, corruptDir, multiDir, symlinkDir, www]) mkdirSync(d, { recursive: true });
+
+  const pgn1 = readFileSync(join(realRun, 'game.pgn'));
+  const ana1 = readFileSync(join(realRun, 'analysis.jsonl'));
+  const otherPgn = readFileSync(join(FIX, 'chess-sample.pgn'));
+
+  // 1. 合法目录：game.pgn + 匹配的 analysis.jsonl + 同目录无关秘密文件
+  writeFileSync(join(validDir, 'game.pgn'), pgn1);
+  writeFileSync(join(validDir, 'analysis.jsonl'), ana1);
+  writeFileSync(join(validDir, 'secret.txt'), 'DO-NOT-EXPOSE');
+
+  // 2. 非 game.pgn 文件名：同目录有 analysis.jsonl 也不得挂载
+  writeFileSync(join(renamedDir, 'match.pgn'), pgn1);
+  writeFileSync(join(renamedDir, 'analysis.jsonl'), ana1);
+
+  // 3. 脏目录：game.pgn 与 analysis.jsonl 不匹配 → 预检拦截不挂载
+  writeFileSync(join(mismatchDir, 'game.pgn'), otherPgn);
+  writeFileSync(join(mismatchDir, 'analysis.jsonl'), ana1);
+
+  // 4. 损坏的 analysis.jsonl → 预检拦截不挂载
+  writeFileSync(join(corruptDir, 'game.pgn'), pgn1);
+  writeFileSync(join(corruptDir, 'analysis.jsonl'), '{broken json\n');
+
+  // 5. 多盘合并的 game.pgn → 防歧义不挂载 analysis.jsonl
+  writeFileSync(join(multiDir, 'game.pgn'), Buffer.concat([pgn1, Buffer.from('\n\n'), pgn1]));
+  writeFileSync(join(multiDir, 'analysis.jsonl'), ana1);
+
+  // 6. 符号链接 analysis.jsonl → 即便目标匹配也一律拒绝不挂载
+  writeFileSync(join(symlinkDir, 'game.pgn'), pgn1);
+  symlinkSync(join(validDir, 'analysis.jsonl'), join(symlinkDir, 'analysis.jsonl'));
+
+  const built = rec.buildRecFiles([
+    join(validDir, 'game.pgn'),
+    join(renamedDir, 'match.pgn'),
+    join(mismatchDir, 'game.pgn'),
+    join(corruptDir, 'game.pgn'),
+    join(multiDir, 'game.pgn'),
+    join(symlinkDir, 'game.pgn'),
+  ]);
+
+  assert.deepEqual(built.pgnUrls, [
+    '/rec/1/game.pgn',
+    '/rec/2/game.pgn',
+    '/rec/3/game.pgn',
+    '/rec/4/game.pgn',
+    '/rec/5/game.pgn',
+    '/rec/6/game.pgn',
+  ]);
+  assert.equal(built.files['/rec/1/game.pgn'], join(validDir, 'game.pgn'));
+  assert.ok(Buffer.isBuffer(built.files['/rec/1/analysis.jsonl']?.buf));
+  assert.equal(built.files['/rec/1/analysis.jsonl'].buf.equals(ana1), true);
+  assert.equal('/rec/2/analysis.jsonl' in built.files, false);
+  assert.equal('/rec/3/analysis.jsonl' in built.files, false);
+  assert.equal('/rec/4/analysis.jsonl' in built.files, false);
+  assert.equal('/rec/5/analysis.jsonl' in built.files, false);
+  assert.equal('/rec/6/analysis.jsonl' in built.files, false);
+
+  // TOCTOU 防护：预检后篡改磁盘文件，HTTP 仍供应预检通过的内存快照
+  writeFileSync(join(validDir, 'analysis.jsonl'), 'TAMPERED-AFTER-PREFLIGHT\n');
+
+  // 通过 serve 实测：只开放白名单路径，同目录其他文件与软链一律 404
+  const s = await serve(www, { '/viewer/': join(ROOT, 'viewer') }, built.files);
+  try {
+    const status = async (p) => (await fetch(`http://127.0.0.1:${s.port}${p}`)).status;
+    assert.equal(await status('/rec/1/game.pgn'), 200);
+    const anaRes = await fetch(`http://127.0.0.1:${s.port}/rec/1/analysis.jsonl`);
+    assert.equal(anaRes.status, 200);
+    assert.equal(Buffer.from(await anaRes.arrayBuffer()).equals(ana1), true);
+    assert.equal(await status('/rec/2/game.pgn'), 200);
+    assert.equal(await status('/rec/2/analysis.jsonl'), 404);
+    assert.equal(await status('/rec/3/analysis.jsonl'), 404);
+    assert.equal(await status('/rec/6/analysis.jsonl'), 404);
+    assert.equal(await status('/rec/1/secret.txt'), 404);
+    assert.equal(await status('/secret.txt'), 404);
+    assert.equal(await status('/'), 404);
+  } finally {
+    await s.close();
+  }
+});
+
+test('shot.mjs 新增参数与 --measure 自动布局断言门禁', () => {
+  const parsed = parseShotCli(['/tmp/out', '--pieces', 'sculpted', '--no-eval', '--intro', '--measure', 'a=ply=0']);
+  assert.equal(parsed.pieces, 'sculpted');
+  assert.equal(parsed.noEval, true);
+  assert.equal(parsed.intro, true);
+  assert.equal(parsed.measure, true);
+  assert.equal(parseShotCli(['/tmp/out', '--pieces', 'modern', 'a=ply=0']).pieces, 'modern');
+  assert.throws(() => parseShotCli(['/tmp/out', '--theme', 'classic', 'a=ply=0']), /不认识的选项/);
+  assert.throws(() => parseShotCli(['/tmp/out', '--pieces', '3d', 'a=ply=0']), /--pieces/);
+  assert.throws(() => parseShotCli(['/tmp/out', '--pieces', 'invalid', 'a=ply=0']), /--pieces/);
+
+  assert.equal(buildShotQuery('files=/runs/x/game.pgn&ply=0', { pieces: 'sculpted', noEval: true, intro: true }),
+    'layout=compact&pieces=sculpted&eval=0&intro=1&files=/runs/x/game.pgn&ply=0');
+  // 网址参数中已显式指定的不重复追加
+  assert.equal(buildShotQuery('layout=wide&pieces=modern&eval=1&intro=0', { pieces: 'sculpted', noEval: true, intro: true }),
+    'layout=wide&pieces=modern&eval=1&intro=0');
+
+  // 合法 broadcast 国象（4 + 12 + 4 + 516 + 4 = 540，纵高 24 + 76 + 544 + 76 = 720）
+  const goodBroadcast = {
+    viewport: [540, 720],
+    compact: true,
+    theme: 'broadcast',
+    kind: 'chess',
+    vertical: { mode: 'board', strip: 24, barTop: 76, boardArea: 544, barBottom: 76, total: 720 },
+    horizontal: {
+      viewportWidth: 540,
+      evalSlot: { left: 4, width: 12, top: 114, height: 516 },
+      evalBarVisible: true,
+      evalBar: { left: 4, width: 12, top: 114, height: 516 },
+      board: { left: 20, width: 516, top: 114, height: 516 },
+      gap: 4,
+      overflowX: false,
+      overflowY: false,
+    },
+    boardGeometry: {
+      boardWidth: 516,
+      boardHeight: 516,
+      boardAspect: 1,
+      squareCount: 64,
+      squareWidth: 64,
+      squareHeight: 64,
+      squareAspect: 1,
+      phone390SquareWidth: (64 / 540) * 390,
+    },
+    overflow: { x: false, y: false },
+  };
+  assert.equal(assertMeasure(goodBroadcast).ok, true);
+  // eval=0 / 缺分析隐藏条体但槽位与棋盘尺寸保持不变 → 通过
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    horizontal: { ...goodBroadcast.horizontal, evalBarVisible: false, evalBar: null },
+  }).ok, true);
+
+  // 纵向总高偏差报错
+  assert.equal(assertMeasure({ ...goodBroadcast, vertical: { ...goodBroadcast.vertical, total: 722 } }).ok, false);
+  // 棋盘宽超出 516±1 报错
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    horizontal: { ...goodBroadcast.horizontal, board: { left: 20, width: 510, top: 114, height: 510 } },
+    boardGeometry: { ...goodBroadcast.boardGeometry, boardWidth: 510 },
+  }).ok, false);
+  // 单格变形报错
+  assert.equal(assertMeasure({ ...goodBroadcast, boardGeometry: { ...goodBroadcast.boardGeometry, squareAspect: 1.02 } }).ok, false);
+  // 390px 等效单格 < 46px 报错
+  assert.equal(assertMeasure({ ...goodBroadcast, boardGeometry: { ...goodBroadcast.boardGeometry, phone390SquareWidth: 45.2 } }).ok, false);
+  // Eval Bar 与棋盘重叠报错
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    horizontal: {
+      ...goodBroadcast.horizontal,
+      evalSlot: { left: 10, width: 12, top: 114, height: 516 },
+      evalBar: { left: 10, width: 12, top: 114, height: 516 },
+    },
+  }).ok, false);
+
+  // Astra 冷审 3 个关键负例：
+  // 负例 1：Eval Bar 缩成 1×200px，棋盘仍为 516×516px → 必拦
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    horizontal: {
+      ...goodBroadcast.horizontal,
+      evalSlot: { left: 4, width: 1, top: 114, height: 200 },
+      evalBar: { left: 4, width: 1, top: 114, height: 200 },
+    },
+  }).ok, false);
+  // 负例 2：棋盘完全缺失（kind/boardGeometry 均为 null）→ 必拦
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    kind: null,
+    horizontal: null,
+    boardGeometry: null,
+  }).ok, false);
+  // 负例 3：eval=0 隐藏后棋盘缩至 420px → 必拦
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    horizontal: {
+      ...goodBroadcast.horizontal,
+      evalBarVisible: false,
+      evalBar: null,
+      board: { left: 20, width: 420, top: 162, height: 420 },
+    },
+    boardGeometry: {
+      ...goodBroadcast.boardGeometry,
+      boardWidth: 420,
+      boardHeight: 420,
+      squareWidth: 52,
+      squareHeight: 52,
+      phone390SquareWidth: (52 / 540) * 390,
+    },
+  }).ok, false);
+  // 缺真实棋格 rect[data-square] → 必拦
+  assert.equal(assertMeasure({
+    ...goodBroadcast,
+    boardGeometry: { ...goodBroadcast.boardGeometry, squareCount: 0, squareWidth: null, squareHeight: null, squareAspect: null, phone390SquareWidth: null },
+  }).ok, false);
+  // #summary 内部纵向裁切 → 必拦
+  assert.equal(assertMeasure({
+    viewport: [540, 720],
+    compact: true,
+    theme: 'broadcast',
+    kind: null,
+    vertical: { mode: 'summary', strip: 0, summary: 720, scrollHeight: 820, clientHeight: 720, total: 720 },
+    horizontal: null,
+    boardGeometry: null,
+    overflow: { x: false, y: false },
+  }).ok, false);
+
+  // 非 compact 模式不套用 720px 窄版契约
+  assert.equal(assertMeasure({ ...goodBroadcast, compact: false, vertical: { mode: 'board', total: 900 } }).ok, true);
+});
+
 // ---------------------------------------------------------------- 真出片
 const FFMPEG = resolveFfmpeg();
 const FFPROBE = resolveFfprobe(FFMPEG);
@@ -270,31 +502,31 @@ test('出片：两种棋 3:4、编码与时长对，换 gap 时长跟着变', { 
   const b = await make('xq-b', ['xq-sample.pgn'], { ...H, gap: '0.2' });
   checkSpec(b.p, b.out, 0.2 + nx * 0.2 + 0.3);
   assert.ok(Math.abs(b.p.duration - a.p.duration - nx * 0.1) < 1 / 30);
-  const c = await make('chess', ['chess-sample.pgn'], { ...H, gap: '0.1' });
+  const c = await make('chess', ['chess-sample.pgn'], { ...H, intro: '0', gap: '0.1' });
   checkSpec(c.p, c.out, 0.2 + nc * 0.1 + 0.3);
 });
 
 test('出片：两个文件连播、不要标题，末尾总比分停 summaryhold', { skip }, async () => {
   const counts = ['chess-sample.pgn', 'xq-sample.pgn'].flatMap(plies);
-  const m = await make('match', ['chess-sample.pgn', 'xq-sample.pgn'], { gap: '0.05', resulthold: '0.2', summaryhold: '0.5' });
+  const m = await make('match', ['chess-sample.pgn', 'xq-sample.pgn'], { intro: '0', gap: '0.05', resulthold: '0.2', summaryhold: '0.5' });
   // 默认无标题：每盘开局一格 move（停 gap）+ N 步 + result；最后一格总比分。
   const want = counts.reduce((s, n) => s + (n + 1) * 0.05 + 0.2, 0) + 0.5;
   checkSpec(m.p, m.out, want);
   assert.equal(m.r.cells.at(-1).kind, 'end');
   assert.equal(m.r.cells.at(-1).hold, 0.5);
   // --openhold：每盘开局局面那格改停 0.3，别的格不变——两盘共长 2 × (0.3 − 0.05) 秒
-  const o = await make('match-open', ['chess-sample.pgn', 'xq-sample.pgn'], { gap: '0.05', resulthold: '0.2', summaryhold: '0.5', openhold: '0.3' });
+  const o = await make('match-open', ['chess-sample.pgn', 'xq-sample.pgn'], { intro: '0', gap: '0.05', resulthold: '0.2', summaryhold: '0.5', openhold: '0.3' });
   checkSpec(o.p, o.out, want + 2 * (0.3 - 0.05));
   assert.equal(o.r.cells.filter((c) => c.kind === 'move' && c.anim === 0 && c.hold === 0.3).length, 2);
 });
 
 test('出片：走子动画算在 gap 之内——时长不变，每步多出 round(anim×30) 张动画帧', { skip }, async () => {
   const [n] = plies('anim-special.pgn');
-  const a = await make('anim', ['anim-special.pgn'], { ...H, gap: '0.5', anim: '0.3' });
+  const a = await make('anim', ['anim-special.pgn'], { ...H, intro: '0', gap: '0.5', anim: '0.3' });
   checkSpec(a.p, a.out, 0.2 + n * 0.5);                      // 这盘没结果：title + n 步，没有 result 格
   assert.ok(a.r.cells.filter((c) => c.kind === 'move').every((c) => c.anim === 0.3 && Math.abs(c.hold - 0.2) < 1e-9));
   assert.equal(a.r.shots, 1 + n * (9 + 1));                  // 标题 1 张；每步 9 张动画帧 + 1 张静止
-  const b = await make('anim0', ['anim-special.pgn'], { ...H, gap: '0.5', anim: '0' });
+  const b = await make('anim0', ['anim-special.pgn'], { ...H, intro: '0', gap: '0.5', anim: '0' });
   checkSpec(b.p, b.out, 0.2 + n * 0.5);
   assert.equal(b.r.shots, 1 + n);
 });

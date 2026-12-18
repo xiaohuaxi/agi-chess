@@ -1,7 +1,7 @@
 // 全部 197 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
 import { T, langOf } from './lib/i18n.js';
 import { cleanReason } from './lib/match.js';
-import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref } from './lib/nav.js';
+import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref, withAssetVer } from './lib/nav.js';
 
 const DATA_URL = new URL('./lib/catalog-data.json', VIEWER_DIR).href;
 const params = new URLSearchParams(location.search);
@@ -377,7 +377,7 @@ function buildShell() {
 async function init() {
   document.documentElement.lang = L.htmlLang;
   document.title = P.catalogTitle;
-  const res = await fetch(DATA_URL);
+  const res = await fetch(withAssetVer(DATA_URL));
   if (!res.ok) throw new Error(`Failed to load catalog-data.json: ${res.status}`);
   catalog = await res.json();
   renderHeader(catalog.counts.total);

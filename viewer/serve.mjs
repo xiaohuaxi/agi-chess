@@ -12,7 +12,7 @@ export { findExecutable, isExecutableFile, resolveBrowser, resolveChromium, reso
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.jsonl': 'text/plain; charset=utf-8',
-  '.png': 'image/png', '.pgn': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg',
+  '.png': 'image/png', '.webp': 'image/webp', '.pgn': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.mp3': 'audio/mpeg',
 };
 
 const REDIRECT_PAGES = new Set(['catalog', 'series']);
@@ -38,8 +38,13 @@ export async function serve(root, mounts = {}, files = {}, port = 0, host = '127
       let rel = decodeURIComponent(urlObj.pathname);
       if (rel === '/favicon.ico') { res.writeHead(204).end(); return; }
       if (Object.hasOwn(files, rel)) {
-        const body = await readFile(files[rel]);
-        res.writeHead(200, { 'content-type': TYPES[path.extname(files[rel])] || 'application/octet-stream' }).end(body);
+        const entry = files[rel];
+        if (entry && typeof entry === 'object' && Buffer.isBuffer(entry.buf)) {
+          res.writeHead(200, { 'content-type': entry.type || TYPES[path.extname(rel)] || 'application/octet-stream' }).end(entry.buf);
+          return;
+        }
+        const body = await readFile(entry);
+        res.writeHead(200, { 'content-type': TYPES[path.extname(entry)] || 'application/octet-stream' }).end(body);
         return;
       }
       const origRel = rel;

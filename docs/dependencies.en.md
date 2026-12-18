@@ -2,7 +2,7 @@
 
 # Dependencies & Third-Party Provenance
 
-Verified: 2026-11-05; licensing finalized: 2026-11-08. For distribution implications and combined-work boundaries, see [License Review](license-review.en.md).
+Verified: 2026-11-05; licensing finalized: 2026-11-08; incremental verification of `viewer/vendor/broadcast-theme/` visual assets: 2026-12-18. For distribution implications and combined-work boundaries, see [License Review](license-review.en.md).
 
 ## Python Packages & Chess Engines
 
@@ -22,14 +22,18 @@ The rule libraries required to run matches and unit tests are pinned in the root
 | Component | Bundling / Provenance | License & Scope |
 |---|---|---|
 | `chess.js 1.4.0` | Vendored; npm tarball hash recorded in [SOURCE](../viewer/vendor/chess.js/SOURCE.md) | BSD-2-Clause (`LICENSE` included) |
-| `cm-chessboard 8.15.1` | Vendored; upstream commit and one local patch recorded in [SOURCE](../viewer/vendor/cm-chessboard/SOURCE.md) | MIT (`LICENSE` included); upstream non-permissive piece SVGs were excluded |
-| Cburnett 12 piece SVGs & generated sprite | Vendored; per-file provenance, revisions, and hashes recorded in [SOURCE](../viewer/vendor/cburnett-pieces/SOURCE.md) | BSD-3-Clause selected from upstream multi-licensing (`LICENSE` included); not bound to GPL |
+| `cm-chessboard 8.15.1` | Vendored; upstream commit and one local patch (default piece sprite points to first-party MIT `pieces-modern.svg`) recorded in [SOURCE](../viewer/vendor/cm-chessboard/SOURCE.md) | MIT (`LICENSE` included); upstream non-permissive piece SVGs were excluded |
+| `broadcast-theme` original 2.5D Staunton dual piece skins & generators | Vendored (first-party: default Modern `pieces-modern.svg`, optional Sculpted `pieces-staunton.svg`, and offline generators `build_pieces_modern.py` / `build_pieces.py`); specs & SHA-256 in [SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) | MIT (first-party original, zero third-party artwork or font dependencies; [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) included) |
+| `broadcast-theme` continuous walnut board texture (`walnut-board.webp`) | Vendored (derived from Poly Haven `european_walnut_veneer_04`); upstream URLs, hashes & processing recorded in [SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) | CC0 1.0 Universal (Public Domain derivative; [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) included) |
+| `broadcast-theme` offline 3D dark-stage backdrops & render script | Vendored (`stage-intro.webp`, `stage-summary.webp`, `render_stage_3d.py`); pinned commit, SHA-256 & repro command in [SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) | MIT: `stage-intro.webp` is a first-party Gemini image-generated studio backdrop (MIT); `stage-summary.webp` is an offline Blender render from `clarkerubber/Staunton-Pieces` (MIT, pinned commit `cef2c79445380c5bffec461a80c7c91caf89b3b2`, `King.STL` only; [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) included). No GPL, AGPL, or CC BY-NC-SA assets were introduced |
 | `el_boss` 3 MP3 sound effects | Vendored; per-file provenance and hashes recorded in [SOURCE](../viewer/vendor/sounds/SOURCE.md) | CC0 1.0 |
 | `Node.js >= 22` | External runtime, not bundled (tested with 24.20.0 on 2026-11-05) | Runs `viewer/` tests and recorder; quoted globbing in `node --test 'viewer/test/*.test.js'` requires Node 22+ (on Node 18/20, omit single quotes and run `node --test viewer/test/*.test.js`) |
 | `playwright-core 1.58.2` | Not bundled; version pinned in `viewer/package-lock.json` | Apache-2.0, dev/recording dependency; the archived recording experiment directory separately declares `^1.61.1`, which is not the production viewer version |
 | Chromium, FFmpeg | External recording executables, not bundled (tested with local FFmpeg 9.0.2) | Chromium includes multiple licenses; FFmpeg may be LGPL or GPL depending on build flags. Invoking local tools does not constitute distributing them; verify build flags before bundling |
 | `.agents/skills/llm-chat/` | First-party in-repo scripts (`llm_chat.py`, `agy_core.py`), checked into the repository | MIT (covered by root [LICENSE](../LICENSE)) |
 | `agy`, model CLIs (`claude`, `codex`) | External executables/processes, not bundled | Governed by their respective vendor terms; this repository grants no redistribution rights for external CLIs |
+
+> Note: The previously vendored BSD-3-Clause `cburnett-pieces` set (12 piece SVGs and `cburnett.svg`) was removed alongside the retired legacy `classic` International Chess theme. The experimental Blender 3D piece skin (`pieces-3d.svg` and `build_pieces_3d.py`) was also removed; `clarkerubber/Staunton-Pieces` (MIT) is now used solely for offline rendering of `stage-summary.webp` (`King.STL`).
 
 ## Research Datasets & Game Records
 

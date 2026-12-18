@@ -242,12 +242,12 @@ test('英文界面：窄版各格画面（中局、将军、终局横幅、总�
       '１９２８３７４６５５６４７３８２９１');   // 每路上下各一个：黑方 1–9、红方 9–1
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.xq-glyph')].some((e) => e.textContent === '帥')));
   });
-  // 录制模式：标题画面（每盘开头）、走子格的着法文字
-  await withPage(`rec=1&title=1&lang=en&${BOTH}`, NARROW, async (page) => {
+  // 录制模式（intro=0）：标题画面（每盘开头）、走子格的着法文字
+  await withPage(`rec=1&intro=0&title=1&lang=en&${BOTH}`, NARROW, async (page) => {
     assert.equal((await page.evaluate(() => window.viewer.next())).kind, 'title');
     noCjk(await visible(page), 'title');
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#title > div')].map((e) => e.textContent)),
-      ['Game 1 of 2', 'Claude opus+high', 'vs', 'engine:maia-1100']);
+      ['Game 1 of 2', 'Claude Opus+high', 'vs', 'Maia 1100']);
   });
 });
 
@@ -280,7 +280,7 @@ test('默认（不给 lang）仍是中文界面；names= 覆盖棋手条、横�
     assert.equal(await page.evaluate(() => document.querySelectorAll('.xq-river').length), 4);
   });
   const names = encodeURIComponent('claude:opus=Claude Opus 4.x,engine:maia-1100=Maia 1100');
-  await withPage(`rec=1&title=1&lang=en&names=${names}&${BOTH}`, NARROW, async (page) => {
+  await withPage(`rec=1&intro=0&title=1&lang=en&names=${names}&${BOTH}`, NARROW, async (page) => {
     await page.evaluate(() => window.viewer.next());
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#title .t-row .name')].map((e) => e.textContent)),
       ['Claude Opus 4.x', 'Maia 1100']);
@@ -290,7 +290,7 @@ test('默认（不给 lang）仍是中文界面；names= 覆盖棋手条、横�
     do r = await page.evaluate(() => window.viewer.next()); while (r.kind !== 'result');
     assert.equal(await page.evaluate(() => document.querySelector('#banner .b-name .name').textContent), 'Claude Opus 4.x');
     do r = await page.evaluate(() => window.viewer.next()); while (r.kind !== 'end');
-    const rows = await page.evaluate(() => [...document.querySelectorAll('#summary .s-row')].map((e) => e.textContent));
+    const rows = await page.evaluate(() => [...document.querySelectorAll('#summary .bc-sum-mrow')].map((e) => e.textContent));
     assert.ok(rows.includes('Claude Opus 4.x+high1') && rows.includes('Maia 11000'), rows.join(' | '));
   });
 });

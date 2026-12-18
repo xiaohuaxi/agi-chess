@@ -1,0 +1,1006 @@
+<?xml version="1.0" encoding="UTF-8"?><!--
+Original Sculpted 2.5D Staunton Chess Sprite (MIT License).
+Default broadcast-grade sculptural Staunton set authored from scratch for
+agi-chess with porcelain-ivory & gunmetal-copper studio lighting, coordinate-safe
+inset margins, and baked multi-ellipse contact shadows (zero SVG <filter>).
+Compatible with cm-chessboard 40x40 sprite (#wk..#bp).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" version="1.1">
+  <defs>
+    <linearGradient id="as-w-porcelain">
+      <stop offset="0%" stop-color="#94A4B7" />
+      <stop offset="5%" stop-color="#DCE5EF" />
+      <stop offset="17%" stop-color="#FFFFFF" />
+      <stop offset="29%" stop-color="#FFFFFF" />
+      <stop offset="46%" stop-color="#E9EEF3" />
+      <stop offset="60%" stop-color="#DDE4EC" />
+      <stop offset="79%" stop-color="#A5B3C4" />
+      <stop offset="88%" stop-color="#99A6B6" />
+      <stop offset="98%" stop-color="#D6E0EA" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+    <linearGradient id="as-w-turn">
+      <stop offset="0%" stop-color="#8F9DAF" />
+      <stop offset="4%" stop-color="#CAD5E1" />
+      <stop offset="12%" stop-color="#F4F9FF" />
+      <stop offset="23%" stop-color="#FFFFFF" />
+      <stop offset="35%" stop-color="#F4F7FA" />
+      <stop offset="54%" stop-color="#E6EAEE" />
+      <stop offset="74%" stop-color="#B2BDCB" />
+      <stop offset="86%" stop-color="#919EB0" />
+      <stop offset="94%" stop-color="#B8C4D1" />
+      <stop offset="100%" stop-color="#F5FAFF" />
+    </linearGradient>
+    <linearGradient id="as-w-flange">
+      <stop offset="0%" stop-color="#69788B" />
+      <stop offset="9%" stop-color="#A3B1C0" />
+      <stop offset="22%" stop-color="#E8F0F7" />
+      <stop offset="39%" stop-color="#D2DDE8" />
+      <stop offset="66%" stop-color="#98A6B7" />
+      <stop offset="85%" stop-color="#667486" />
+      <stop offset="100%" stop-color="#A4B3C3" />
+    </linearGradient>
+    <linearGradient id="as-w-line">
+      <stop offset="0%" stop-color="#8394A5" />
+      <stop offset="15%" stop-color="#FFFFFF" />
+      <stop offset="36%" stop-color="#FFFFFF" />
+      <stop offset="65%" stop-color="#D8E3EE" />
+      <stop offset="91%" stop-color="#AABBCE" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+    <radialGradient id="as-w-orb" cx=".33" cy=".255" r=".76" fx=".305" fy=".23">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="16%" stop-color="#FFFFFF" />
+      <stop offset="37%" stop-color="#EFF4F9" />
+      <stop offset="57%" stop-color="#DCE4ED" />
+      <stop offset="76%" stop-color="#B2BDCB" />
+      <stop offset="89%" stop-color="#91A0B4" />
+      <stop offset="100%" stop-color="#C2CBD7" />
+    </radialGradient>
+    <linearGradient id="as-w-crest">
+      <stop offset="0%" stop-color="#E4EDF6" />
+      <stop offset="18%" stop-color="#FFFFFF" />
+      <stop offset="34%" stop-color="#F1F6FB" />
+      <stop offset="56%" stop-color="#D2DCEA" />
+      <stop offset="77%" stop-color="#99A6B6" />
+      <stop offset="94%" stop-color="#BAC5D2" />
+      <stop offset="100%" stop-color="#FFFFFF" />
+    </linearGradient>
+    <linearGradient id="as-w-cut" x1="0" x2=".72" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="40%" stop-color="#E6EAEE" />
+      <stop offset="76%" stop-color="#9CABBE" />
+      <stop offset="100%" stop-color="#768599" />
+    </linearGradient>
+    <linearGradient id="as-w-facet" x1="0" x2=".72" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="46%" stop-color="#F6FAFF" />
+      <stop offset="80%" stop-color="#C4D0DC" />
+      <stop offset="100%" stop-color="#AAB7C8" />
+    </linearGradient>
+    <linearGradient id="as-w-bevel" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="23%" stop-color="#FFFFFF" />
+      <stop offset="50%" stop-color="#E1E7EE" />
+      <stop offset="100%" stop-color="#9CABBE" />
+    </linearGradient>
+    <linearGradient id="as-w-soft" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#354259" stop-opacity=".67" />
+      <stop offset="55%" stop-color="#556881" stop-opacity=".22" />
+      <stop offset="100%" stop-color="#536883" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="as-w-round" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity=".58" />
+      <stop offset="24%" stop-color="#FFFFFF" stop-opacity=".07" />
+      <stop offset="53%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="85%" stop-color="#38465E" stop-opacity=".21" />
+      <stop offset="100%" stop-color="#1D242E" stop-opacity=".47" />
+    </linearGradient>
+    <linearGradient id="as-w-beam">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="25%" stop-color="#FFFFFF" stop-opacity=".98" />
+      <stop offset="62%" stop-color="#FFFFFF" stop-opacity=".88" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="as-w-ember">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="60%" stop-color="#F7FCFF" stop-opacity=".95" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity=".46" />
+    </linearGradient>
+    <radialGradient id="as-w-glint" cx=".5" cy=".5" r=".5">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="24%" stop-color="#FFFFFF" stop-opacity=".9" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="as-b-porcelain">
+      <stop offset="0%" stop-color="#95AEC5" />
+      <stop offset="5%" stop-color="#4A5563" />
+      <stop offset="14%" stop-color="#4D5663" />
+      <stop offset="23%" stop-color="#454F5D" />
+      <stop offset="40%" stop-color="#2C333E" />
+      <stop offset="55%" stop-color="#252B33" />
+      <stop offset="74%" stop-color="#13171D" />
+      <stop offset="85%" stop-color="#14181F" />
+      <stop offset="94%" stop-color="#302827" />
+      <stop offset="100%" stop-color="#B7774C" />
+    </linearGradient>
+    <linearGradient id="as-b-turn">
+      <stop offset="0%" stop-color="#B0C2D2" />
+      <stop offset="5%" stop-color="#515C69" />
+      <stop offset="12%" stop-color="#5E6B7C" />
+      <stop offset="22%" stop-color="#4D5663" />
+      <stop offset="40%" stop-color="#353E4B" />
+      <stop offset="55%" stop-color="#252B33" />
+      <stop offset="73%" stop-color="#151920" />
+      <stop offset="84%" stop-color="#13171D" />
+      <stop offset="93%" stop-color="#41312D" />
+      <stop offset="100%" stop-color="#BA7A52" />
+    </linearGradient>
+    <linearGradient id="as-b-flange">
+      <stop offset="0%" stop-color="#424D5B" />
+      <stop offset="8%" stop-color="#252B33" />
+      <stop offset="22%" stop-color="#353D49" />
+      <stop offset="45%" stop-color="#1E232B" />
+      <stop offset="70%" stop-color="#0F1117" />
+      <stop offset="89%" stop-color="#16191F" />
+      <stop offset="100%" stop-color="#774831" />
+    </linearGradient>
+    <linearGradient id="as-b-line">
+      <stop offset="0%" stop-color="#6F4F42" />
+      <stop offset="12%" stop-color="#D99A6A" />
+      <stop offset="26%" stop-color="#E9B285" />
+      <stop offset="52%" stop-color="#AD6D48" />
+      <stop offset="73%" stop-color="#66402E" />
+      <stop offset="93%" stop-color="#CE8E60" />
+      <stop offset="100%" stop-color="#875133" />
+    </linearGradient>
+    <radialGradient id="as-b-orb" cx=".33" cy=".255" r=".76" fx=".305" fy=".23">
+      <stop offset="0%" stop-color="#78899D" />
+      <stop offset="18%" stop-color="#566373" />
+      <stop offset="42%" stop-color="#394350" />
+      <stop offset="61%" stop-color="#252B33" />
+      <stop offset="80%" stop-color="#13171D" />
+      <stop offset="92%" stop-color="#12151B" />
+      <stop offset="100%" stop-color="#3E302D" />
+    </radialGradient>
+    <linearGradient id="as-b-crest">
+      <stop offset="0%" stop-color="#8596AC" />
+      <stop offset="15%" stop-color="#526071" />
+      <stop offset="36%" stop-color="#303948" />
+      <stop offset="60%" stop-color="#212933" />
+      <stop offset="81%" stop-color="#13171D" />
+      <stop offset="96%" stop-color="#473732" />
+      <stop offset="100%" stop-color="#AD6E49" />
+    </linearGradient>
+    <linearGradient id="as-b-cut" x1="0" x2=".72" y1="0" y2="1">
+      <stop offset="0%" stop-color="#708090" />
+      <stop offset="39%" stop-color="#414D5C" />
+      <stop offset="78%" stop-color="#1A2029" />
+      <stop offset="100%" stop-color="#11141B" />
+    </linearGradient>
+    <linearGradient id="as-b-facet" x1="0" x2=".72" y1="0" y2="1">
+      <stop offset="0%" stop-color="#8A9AAE" />
+      <stop offset="26%" stop-color="#566372" />
+      <stop offset="65%" stop-color="#303844" />
+      <stop offset="100%" stop-color="#1A2029" />
+    </linearGradient>
+    <linearGradient id="as-b-bevel" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#93A7BB" />
+      <stop offset="21%" stop-color="#556373" />
+      <stop offset="49%" stop-color="#303947" />
+      <stop offset="100%" stop-color="#14181E" />
+    </linearGradient>
+    <linearGradient id="as-b-soft" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#060910" stop-opacity=".95" />
+      <stop offset="55%" stop-color="#0A0D14" stop-opacity=".52" />
+      <stop offset="100%" stop-color="#0B0E14" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="as-b-round" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#B5C7D8" stop-opacity=".28" />
+      <stop offset="25%" stop-color="#AFC6DB" stop-opacity=".04" />
+      <stop offset="50%" stop-color="#1D222C" stop-opacity="0" />
+      <stop offset="85%" stop-color="#06080D" stop-opacity=".31" />
+      <stop offset="100%" stop-color="#05060B" stop-opacity=".78" />
+    </linearGradient>
+    <linearGradient id="as-b-beam">
+      <stop offset="0%" stop-color="#BFD4E8" stop-opacity="0" />
+      <stop offset="25%" stop-color="#C3D6E9" stop-opacity=".83" />
+      <stop offset="62%" stop-color="#99AFC5" stop-opacity=".55" />
+      <stop offset="100%" stop-color="#7288A3" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="as-b-ember">
+      <stop offset="0%" stop-color="#AC603C" stop-opacity="0" />
+      <stop offset="65%" stop-color="#CE8E60" />
+      <stop offset="100%" stop-color="#B7774C" stop-opacity=".4" />
+    </linearGradient>
+    <radialGradient id="as-b-glint" cx=".5" cy=".5" r=".5">
+      <stop offset="0%" stop-color="#E1EFFF" stop-opacity=".92" />
+      <stop offset="20%" stop-color="#C3D2E5" stop-opacity=".53" />
+      <stop offset="100%" stop-color="#D2DDEE" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <g id="wk" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-w-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-w-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#FFFFFF" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-w-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-w-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-w-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-w-line)" stroke-width="0.41" />
+      <path d="M14.46 16.55 C14.88 21.79 12.53 24.28 10.01 26.14 C8.27 27.87 31.73 27.87 29.99 26.14 C27.47 24.28 25.12 21.79 25.54 16.55Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.03" />
+      <path d="M16 19.28 Q16.09 23.9 11.03 26.13 Q17.18 24.58 16 19.28Z" fill="url(#as-w-beam)" opacity="0.83" />
+      <path d="M24.15 19.69 Q23.24 24.2 29.07 26.32 Q25.08 23.7 24.15 19.69Z" fill="url(#as-w-ember)" />
+      <path d="M14.94 18 H25.06 Q25.07 20.5 26.31 22.72 Q19 23.36 13.69 22.72 Q14.94 20.5 14.94 18Z" fill="url(#as-w-soft)" />
+      <g transform="translate(20 17.94) scale(1 1)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-w-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-w-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-w-line)" stroke-width="0.32" />
+      </g>
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.77" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-w-round)" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="none" stroke="#1D242E" stroke-width="0.77" />
+      <path d="M12.43 15.54 C14.25 17.13 25.75 17.13 27.57 15.54" fill="none" stroke="url(#as-w-line)" stroke-width="0.58" />
+      <path d="M18.21 1.78 H21.79 L21.59 3.94 L24.34 3.7 V6.59 L21.55 6.35 L21.8 9.25 H18.2 L18.45 6.35 L15.66 6.59 V3.7 L18.41 3.94Z" fill="url(#as-w-cut)" stroke="#1D242E" stroke-width="1.06" />
+      <path d="M18.71 2.34 H21.21 L20.68 3.04 H19.35 L19.25 4.65 L16.17 4.99 V4.22 L18.9 4.46Z" fill="#FFFFFF" opacity="0.87" />
+      <path d="M20.63 3.02 L21.21 2.34 L21.06 4.54 L23.77 4.25 L23.08 5.01 L20.65 4.79Z" fill="url(#as-w-ember)" />
+      <path d="M23.78 6.04 L21.01 5.78 L21.28 8.53 L20.52 7.9 L20.56 5.36 L23.09 5.41Z" fill="#5B6A7D" opacity="0.76" />
+      <path d="M11.7 15.05 C10.6 13.37 7.78 11.83 8.18 9.84 C8.73 7.1 13.48 7.62 16.51 8.85 H23.49 C26.52 7.62 31.27 7.1 31.82 9.84 C32.22 11.83 29.4 13.37 28.3 15.05 Q20 16.31 11.7 15.05Z" fill="url(#as-w-crest)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M8.95 10.51 Q8.85 7.69 15.48 9.07 L12.87 9.76 Q9.95 9.08 8.95 10.51Z" fill="#FFFFFF" opacity="0.91" />
+      <path d="M9.62 10.65 Q12.42 10.44 14.52 14.22 Q10.97 11.14 9.62 10.65Z" fill="url(#as-w-cut)" />
+      <path d="M24.73 9.12 Q29.74 7.26 31.06 9.86 Q29.18 8.61 25.57 9.92Z" fill="url(#as-w-beam)" />
+      <path d="M31.18 9.85 Q31.46 11.26 27.38 14.49 Q30.24 10.71 31.18 9.85Z" fill="url(#as-w-ember)" />
+      <path d="M30.23 10.36 Q27.63 10.12 25.45 14.23 Q27.07 10.02 30.23 10.36Z" fill="url(#as-w-flange)" />
+      <path d="M11.85 14.19 Q10.69 12.61 9.71 11.95 Q11.32 12.09 13.6 14.36Z" fill="url(#as-w-flange)" opacity="0.68" />
+      <path d="M16.85 14.59 C13.25 9.96 14.83 7.72 20 7.72 C25.17 7.72 26.75 9.96 23.15 14.59Z" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.88" />
+      <path d="M15.87 10.86 Q16.02 8.16 21.01 8.52 Q17.49 9.03 15.87 10.86Z" fill="url(#as-w-beam)" />
+      <path d="M24.21 10.45 Q24.42 12.14 22.43 14.01 Q23.7 11.57 24.21 10.45Z" fill="url(#as-w-ember)" />
+      <path d="M11.78 15.01 Q20 12.89 28.22 15.01 Q20 16.64 11.78 15.01Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="0.71" />
+      <path d="M13.22 14.96 Q20 13.77 26.78 14.96" fill="none" stroke="url(#as-w-line)" stroke-width="0.39" />
+    </g>
+  </g>
+  <g id="wq" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-w-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-w-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#FFFFFF" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-w-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-w-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-w-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-w-line)" stroke-width="0.41" />
+      <path d="M14.46 16.55 C14.88 21.79 12.53 24.28 10.01 26.14 C8.27 27.87 31.73 27.87 29.99 26.14 C27.47 24.28 25.12 21.79 25.54 16.55Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.03" />
+      <path d="M16 19.28 Q16.09 23.9 11.03 26.13 Q17.18 24.58 16 19.28Z" fill="url(#as-w-beam)" opacity="0.83" />
+      <path d="M24.15 19.69 Q23.24 24.2 29.07 26.32 Q25.08 23.7 24.15 19.69Z" fill="url(#as-w-ember)" />
+      <path d="M14.94 18 H25.06 Q25.07 20.5 26.31 22.72 Q19 23.36 13.69 22.72 Q14.94 20.5 14.94 18Z" fill="url(#as-w-soft)" />
+      <g transform="translate(20 17.94) scale(1 1)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-w-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-w-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-w-line)" stroke-width="0.32" />
+      </g>
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.77" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-w-round)" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="none" stroke="#1D242E" stroke-width="0.77" />
+      <path d="M12.43 15.54 C14.25 17.13 25.75 17.13 27.57 15.54" fill="none" stroke="url(#as-w-line)" stroke-width="0.58" />
+      <path d="M6.94 7.14 Q7.78 10.59 11.57 14.87 Q20 16.31 28.43 14.87 Q32.22 10.59 33.06 7.14 Q24.79 13.92 26.89 5.08 Q22.91 14.22 20 3.71 Q17.09 14.22 13.11 5.08 Q15.21 13.92 6.94 7.14Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="1.01" />
+      <path d="M10.99 10.61 Q12.37 11.65 13.41 10.52 L15.35 14.09Z" fill="#5B6A7D" opacity="0.82" />
+      <path d="M15.69 10.08 Q17.08 10.76 18.23 9.5 L19.36 13.89Z" fill="#5B6A7D" opacity="0.79" />
+      <path d="M21.77 9.5 Q22.92 10.76 24.31 10.08 L20.64 13.89Z" fill="#5B6A7D" opacity="0.89" />
+      <path d="M26.59 10.52 Q27.63 11.65 29.01 10.61 L24.65 14.09Z" fill="url(#as-w-ember)" />
+      <path d="M14.01 8.72 L15.8 11.84 L18.51 13.89 L16 13.62Z" fill="url(#as-w-facet)" />
+      <path d="M20 6.59 L21.34 9.11 L20 13.36 L18.66 9.11Z" fill="url(#as-w-facet)" />
+      <path d="M25.99 8.72 L24.2 11.84 L21.49 13.89 L24 13.62Z" fill="url(#as-w-cut)" />
+      <path d="M12.28 14.51 Q20 12.65 27.72 14.51" fill="none" stroke="#1D242E" stroke-width="0.63" />
+      <path d="M12.71 14.74 Q20 13.17 27.29 14.74" fill="none" stroke="url(#as-w-line)" stroke-width="0.45" />
+      <path d="M8.48 9.12 Q9.97 12.01 11.89 14.36" fill="none" stroke="#FFFFFF" stroke-width="0.44" opacity="0.87" />
+      <path d="M31.52 9.12 Q30.03 12.01 28.11 14.36" fill="none" stroke="#F8FDFF" stroke-width="0.44" opacity="0.87" />
+      <ellipse cx="6.92" cy="6.94" rx="1.85" ry="1.85" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.92" />
+      <path d="M8.622 6.681 Q8.77 8.272 6.846 8.642 Q8.2335 8.0685 8.622 6.681Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M5.2365 6.866 Q5.4955 5.312 6.957 5.2565 Q5.773 5.5895 5.2365 6.866Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="6.1985" cy="6.0335" rx="0.703" ry="0.4625" transform="rotate(-33 6.1985 6.0335)" fill="url(#as-w-glint)" />
+      <ellipse cx="6.1985" cy="5.991" rx="0.296" ry="0.1536" transform="rotate(-33 6.1985 5.990950000000001)" fill="#FFFFFF" opacity="0.93" />
+      <ellipse cx="13.06" cy="5.01" rx="1.94" ry="1.94" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.92" />
+      <path d="M14.8448 4.7384 Q15 6.4068 12.9824 6.7948 Q14.4374 6.1934 14.8448 4.7384Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M11.2946 4.9324 Q11.5662 3.3028 13.0988 3.2446 Q11.8572 3.5938 11.2946 4.9324Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="12.3034" cy="4.0594" rx="0.7372" ry="0.485" transform="rotate(-33 12.3034 4.0594)" fill="url(#as-w-glint)" />
+      <ellipse cx="12.3034" cy="4.0148" rx="0.3104" ry="0.161" transform="rotate(-33 12.3034 4.01478)" fill="#FFFFFF" opacity="0.93" />
+      <ellipse cx="20" cy="4.08" rx="2" ry="2" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.92" />
+      <path d="M21.84 3.8 Q22 5.52 19.92 5.92 Q21.42 5.3 21.84 3.8Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M18.18 4 Q18.46 2.32 20.04 2.26 Q18.76 2.62 18.18 4Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="19.22" cy="3.1" rx="0.76" ry="0.5" transform="rotate(-33 19.22 3.1)" fill="url(#as-w-glint)" />
+      <ellipse cx="19.22" cy="3.054" rx="0.32" ry="0.166" transform="rotate(-33 19.22 3.0540000000000003)" fill="#FFFFFF" opacity="0.93" />
+      <ellipse cx="26.94" cy="5.01" rx="1.94" ry="1.94" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.92" />
+      <path d="M28.7248 4.7384 Q28.88 6.4068 26.8624 6.7948 Q28.3174 6.1934 28.7248 4.7384Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M25.1746 4.9324 Q25.4462 3.3028 26.9788 3.2446 Q25.7372 3.5938 25.1746 4.9324Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="26.1834" cy="4.0594" rx="0.7372" ry="0.485" transform="rotate(-33 26.183400000000002 4.0594)" fill="url(#as-w-glint)" />
+      <ellipse cx="26.1834" cy="4.0148" rx="0.3104" ry="0.161" transform="rotate(-33 26.183400000000002 4.01478)" fill="#FFFFFF" opacity="0.93" />
+      <ellipse cx="33.08" cy="6.94" rx="1.85" ry="1.85" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.92" />
+      <path d="M34.782 6.681 Q34.93 8.272 33.006 8.642 Q34.3935 8.0685 34.782 6.681Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M31.3965 6.866 Q31.6555 5.312 33.117 5.2565 Q31.933 5.5895 31.3965 6.866Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="32.3585" cy="6.0335" rx="0.703" ry="0.4625" transform="rotate(-33 32.3585 6.0335)" fill="url(#as-w-glint)" />
+      <ellipse cx="32.3585" cy="5.991" rx="0.296" ry="0.1536" transform="rotate(-33 32.3585 5.990950000000001)" fill="#FFFFFF" opacity="0.93" />
+    </g>
+  </g>
+  <g id="wr" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-w-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-w-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#FFFFFF" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-w-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-w-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-w-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-w-line)" stroke-width="0.41" />
+      <path d="M10.97 13.77 C11.66 19.56 11.12 23.15 9.42 26.19 C8.86 27.92 31.14 27.92 30.58 26.19 C28.88 23.15 28.34 19.56 29.03 13.77Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M11.64 15.34 H28.36 V20.28 H11.64Z" fill="url(#as-w-soft)" />
+      <path d="M12.43 16.31 Q13.13 22.12 11.07 24.89 Q14.06 23.28 12.43 16.31Z" fill="url(#as-w-beam)" />
+      <path d="M27.7 16.17 Q26.28 23.18 29.07 25.07 Q27.84 21.7 27.7 16.17Z" fill="url(#as-w-ember)" />
+      <path d="M10.28 25.77 Q20 24.12 29.72 25.77" fill="none" stroke="#1D242E" stroke-width="0.73" />
+      <path d="M10.49 26.18 Q20 24.87 29.51 26.18" fill="none" stroke="url(#as-w-line)" stroke-width="0.57" />
+      <path d="M8.02 11.27 L10.65 15.48 Q20 17.02 29.35 15.48 L31.98 11.27Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M8.02 11.27 L10.65 15.48 Q20 17.02 29.35 15.48 L31.98 11.27Z" fill="url(#as-w-round)" />
+      <path d="M8.02 11.27 L10.65 15.48 Q20 17.02 29.35 15.48 L31.98 11.27Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M10.76 14.53 Q20 15.98 29.24 14.53" fill="none" stroke="url(#as-w-line)" stroke-width="0.59" />
+      <path d="M6.22 3.38 H12.99 V7.87 H16.61 V3.38 H23.39 V7.87 H27.01 V3.38 H33.78 V11.94 Q20 14.04 6.22 11.94Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="1.08" />
+      <path d="M6.77 3.98 h5.68 l-.95 1.13 h-3.8Z" fill="url(#as-w-bevel)" />
+      <path d="M6.77 3.98 l.93 1.13 v4.55 l-.93 -.87Z" fill="#FFFFFF" opacity="0.65" />
+      <path d="M12.45 3.98 l-.95 1.13 v4.6 l.95 -.85Z" fill="#5B6A7D" opacity="0.61" />
+      <path d="M17.16 3.98 h5.68 l-.95 1.13 h-3.8Z" fill="url(#as-w-bevel)" />
+      <path d="M17.16 3.98 l.93 1.13 v4.55 l-.93 -.87Z" fill="#FFFFFF" opacity="0.65" />
+      <path d="M22.84 3.98 l-.95 1.13 v4.6 l.95 -.85Z" fill="#5B6A7D" opacity="0.61" />
+      <path d="M27.56 3.98 h5.68 l-.95 1.13 h-3.8Z" fill="url(#as-w-bevel)" />
+      <path d="M27.56 3.98 l.93 1.13 v4.55 l-.93 -.87Z" fill="#FFFFFF" opacity="0.65" />
+      <path d="M33.24 3.98 l-.95 1.13 v4.6 l.95 -.85Z" fill="#5B6A7D" opacity="0.61" />
+      <path d="M6.81 10.05 Q20 11.73 33.19 10.05 V11.46 Q20 13.41 6.81 11.46Z" fill="url(#as-w-soft)" />
+      <path d="M6.86 10.13 Q20 11.87 33.14 10.13" fill="none" stroke="#1D242E" stroke-width="0.61" />
+      <path d="M7.16 10.61 Q20 12.29 32.84 10.61" fill="none" stroke="url(#as-w-line)" stroke-width="0.48" />
+      <path d="M33 4.88 V9.59" fill="none" stroke="#F8FDFF" stroke-width="0.39" opacity="0.76" />
+    </g>
+  </g>
+  <g id="wb" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-w-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-w-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#FFFFFF" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-w-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-w-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-w-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-w-line)" stroke-width="0.41" />
+      <path d="M14.46 16.55 C14.88 21.79 12.53 24.28 10.01 26.14 C8.27 27.87 31.73 27.87 29.99 26.14 C27.47 24.28 25.12 21.79 25.54 16.55Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.03" />
+      <path d="M16 19.28 Q16.09 23.9 11.03 26.13 Q17.18 24.58 16 19.28Z" fill="url(#as-w-beam)" opacity="0.83" />
+      <path d="M24.15 19.69 Q23.24 24.2 29.07 26.32 Q25.08 23.7 24.15 19.69Z" fill="url(#as-w-ember)" />
+      <path d="M14.94 18 H25.06 Q25.07 20.5 26.31 22.72 Q19 23.36 13.69 22.72 Q14.94 20.5 14.94 18Z" fill="url(#as-w-soft)" />
+      <g transform="translate(20 18.88) scale(1 1)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-w-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-w-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-w-line)" stroke-width="0.32" />
+      </g>
+      <ellipse cx="20" cy="4.75" rx="2.23" ry="2.23" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="0.95" />
+      <path d="M22.0516 4.4378 Q22.23 6.3556 19.9108 6.8016 Q21.5833 6.1103 22.0516 4.4378Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M17.9707 4.6608 Q18.2829 2.7876 20.0446 2.7207 Q18.6174 3.1221 17.9707 4.6608Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="19.1303" cy="3.6573" rx="0.8474" ry="0.5575" transform="rotate(-33 19.1303 3.6573)" fill="url(#as-w-glint)" />
+      <ellipse cx="19.1303" cy="3.606" rx="0.3568" ry="0.1851" transform="rotate(-33 19.1303 3.60601)" fill="#FFFFFF" opacity="0.93" />
+      <path d="M20 6.04 C17.11 7.83 11.46 10.39 11.46 14.79 Q11.46 17.47 14.48 18.33 Q20 19.41 25.52 18.33 Q28.54 17.47 28.54 14.79 Q28.54 12.28 26.08 10.02 L20.52 14.85 Q19.66 15.47 18.94 14.73 Q18.26 14.06 18.97 13.25 L23.59 8.17 Q22.01 7.26 20 6.04Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.03" />
+      <path d="M12.26 15.84 Q11.33 11.63 19.58 7.22 Q14.38 11.02 12.26 15.84Z" fill="#FFFFFF" opacity="0.8" />
+      <path d="M13.42 15.76 Q14.36 11.5 19.95 8.01 Q15.56 12.22 15.41 15.52Z" fill="url(#as-w-beam)" opacity="0.51" />
+      <path d="M27.28 12.64 Q29.62 17.4 23.3 17.98 Q27.43 16.52 27.28 12.64Z" fill="url(#as-w-ember)" />
+      <path d="M18.56 15.08 Q17.38 14.3 18.57 12.95 L22.75 8.49 L18.16 12.54 Q16.68 14.63 18.56 15.08Z" fill="#5B6A7D" opacity="0.76" />
+      <path d="M19.12 15.56 Q19.96 16.21 21.14 15.24 L26.17 10.98" fill="none" stroke="#FFFFFF" stroke-width="0.63" opacity="0.93" />
+      <path d="M13.05 17.56 Q20 14.93 26.95 17.56" fill="none" stroke="#1D242E" stroke-width="0.79" />
+      <path d="M13.88 17.87 Q20 15.87 26.12 17.87" fill="none" stroke="url(#as-w-line)" stroke-width="0.53" />
+    </g>
+  </g>
+  <g id="wn" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-w-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-w-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#FFFFFF" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-w-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-w-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#1D242E" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-w-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-w-line)" stroke-width="0.41" />
+      <path d="M11.84 8.22 Q9.92 5.96 10.27 3.44 Q13.23 3.91 14.77 7.31Z" fill="url(#as-w-cut)" stroke="#1D242E" stroke-width="0.96" />
+      <path d="M10.92 4.35 Q12.65 5.55 13.07 6.74 L11.82 6.94Z" fill="#5B6A7D" />
+      <path d="M16.83 5.81 Q21.56 3.63 27.52 7.09 L25.78 7.38 Q31.3 9.64 32.89 13.64 L30.95 13.11 Q34.28 16.21 34.74 20.68 L33.2 19.78 Q34.64 23.3 33.78 27.06 L23.36 26.04Z" fill="url(#as-w-cut)" stroke="#1D242E" stroke-width="1" />
+      <path d="M19.3 5.6 Q22.6 4.93 25.35 6.56 Q22.27 5.82 19.3 5.6Z" fill="#FFFFFF" opacity="0.71" />
+      <path d="M22.63 6.68 Q29.28 8.24 31.57 12.5 Q26.58 8.11 22.63 6.68Z" fill="url(#as-w-facet)" />
+      <path d="M23.87 8 Q30.03 10.84 33.74 19.22 Q30.52 15.32 26.89 13.62Z" fill="url(#as-w-facet)" />
+      <path d="M27.93 14.57 Q34.09 18.72 33.61 25.28 Q31.46 20.21 28.44 19.29Z" fill="url(#as-w-bevel)" />
+      <path d="M29.4 20.08 Q32.81 22.93 33.11 26.27 L29.47 25.79Z" fill="url(#as-w-cut)" />
+      <path d="M24.59 7.47 Q28.48 8.68 31.57 12.46" fill="none" stroke="url(#as-w-ember)" stroke-width="0.51" />
+      <path d="M28.96 12.74 Q32.85 15.15 33.79 19.13" fill="none" stroke="url(#as-w-ember)" stroke-width="0.51" />
+      <path d="M30.93 18.26 Q33.85 21.11 33.42 25.23" fill="none" stroke="url(#as-w-ember)" stroke-width="0.51" />
+      <path d="M14.31 6.44 Q15.17 3.81 17.78 2.97 Q18.77 4.5 18.44 6.21 C26.39 6.56 30.27 14.16 30.01 21.47 Q29.88 24.67 31.32 26.64 Q20.34 27.77 9.57 26.55 C10.76 22.04 17.27 20.14 17.79 15.27 Q16.31 16.49 14.37 16.12 L10.64 18.23 Q9.43 20.91 7.31 19.72 L5.52 18.65 Q4.61 17.97 5.1 15.56 L10.26 9.73 Q10.64 8.47 11.68 7.9 L9.52 8.12 Q11.03 5.56 14.31 6.44Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.03" />
+      <path d="M17.12 19.15 Q19.77 15.9 19.21 9.39 C27.18 13.45 21.91 21.73 11.02 25.84Z" fill="url(#as-w-cut)" />
+      <path d="M11.17 25.94 C18.66 20.76 22.16 19.97 22.82 14.14 Q24.24 20.53 14.24 26.39Z" fill="url(#as-w-facet)" />
+      <path d="M15.03 26.48 Q24.51 19.95 23.32 13.2 Q28.85 20.35 19.93 26.71Z" fill="url(#as-w-porcelain)" opacity="0.66" />
+      <path d="M16.15 26.35 Q23.87 20.91 23.51 15.72 Q24.58 21.59 16.15 26.35Z" fill="url(#as-w-beam)" />
+      <path d="M19.32 7.06 Q29.46 10.27 28.4 25.79 Q25.66 10.6 19.32 7.06Z" fill="url(#as-w-cut)" />
+      <path d="M20.45 7.09 C28.54 9.8 29.33 17.81 29.5 24.43 Q28.48 11.91 20.45 7.09Z" fill="url(#as-w-ember)" />
+      <path d="M19.39 7.33 Q25.83 10.36 26.74 19.69 Q24.49 10.84 19.39 7.33Z" fill="url(#as-w-beam)" />
+      <path d="M9.17 18.15 L13.67 14.15 Q14.27 11.31 18.11 9.6 C22.97 9.26 21.08 16.29 17.91 16.14 Q16.62 16.55 14.36 15.62Z" fill="url(#as-w-cut)" />
+      <path d="M13.63 14.38 C14.88 12.23 17.35 9.66 19.26 10.34 C20.71 10.95 18.68 13.57 17.08 14.29 Q15.55 15.1 13.63 14.38Z" fill="url(#as-w-facet)" />
+      <path d="M14.42 13.74 Q16.24 10.21 18.6 10.48 Q16.76 11.02 14.42 13.74Z" fill="url(#as-w-beam)" />
+      <path d="M15.41 15.29 Q19.36 13.75 20.01 11.28 Q19.61 14.4 15.41 15.29Z" fill="url(#as-w-ember)" opacity="0.83" />
+      <path d="M13.39 14.94 Q16.53 17.84 20.85 12.8 Q18.59 17.99 13.39 14.94Z" fill="#1D242E" opacity="0.94" />
+      <path d="M9.99 16.99 L13.44 14.3 L13.92 15.42 L10.52 17.31Z" fill="url(#as-w-flange)" />
+      <path d="M5.28 16.36 L10.83 10.07 L14.03 9.71 L12.57 12.41 L8.65 15.54Z" fill="url(#as-w-facet)" />
+      <path d="M6.14 15.55 L10.88 10.25 L11.88 10.41Z" fill="#FFFFFF" opacity="0.78" />
+      <path d="M9.31 15.53 Q11.65 12.08 13.74 11.43 Q12.26 13.96 9.31 15.53Z" fill="#5B6A7D" opacity="0.62" />
+      <path d="M5.54 16.04 Q6.89 13.5 9.43 15.61 L10.13 17.93 Q9.14 20.23 7.46 19.21 L5.62 18.11Z" fill="url(#as-w-cut)" />
+      <path d="M5.99 17.31 Q6.07 14.74 8.56 15.63 Q7.14 16.11 6.83 17.41Z" fill="#1D242E" />
+      <path d="M6.15 15.9 Q7.16 14.48 8.61 15.36" fill="none" stroke="#FFFFFF" stroke-width="0.39" opacity="0.9" />
+      <path d="M6.44 18.52 Q8.26 17.97 9.67 16.97 Q9.29 18.34 7.38 19Z" fill="#1D242E" />
+      <path d="M7.98 19.04 L9.36 18.39" fill="none" stroke="url(#as-w-line)" stroke-width="0.33" />
+      <path d="M14.68 7.18 Q15.21 4.98 17.49 3.75 Q18.13 5.45 17.57 7.86Z" fill="url(#as-w-facet)" />
+      <path d="M15.31 7.26 Q15.95 5.56 17.21 4.67 Q16.74 5.63 16.94 7.77Z" fill="#1D242E" opacity="0.9" />
+      <path d="M10.94 9.59 Q12.13 7.32 15.22 8.21 L17.19 9.01 Q14.09 8.61 10.94 9.59Z" fill="url(#as-w-bevel)" />
+      <path d="M11.87 10.24 Q13.48 8.52 16.43 9.33 Q15.36 9.55 14.49 10.74 Q12.92 11.82 11.87 10.24Z" fill="#1D242E" />
+      <path d="M12.08 9.7 Q13.61 8.28 16.08 9.02" fill="none" stroke="#FFFFFF" stroke-width="0.44" opacity="0.86" />
+      <ellipse cx="13.38" cy="10.02" rx="0.53" ry="0.36" transform="rotate(-23 13.38 10.02)" fill="#FFFFFF" />
+      <path d="M12.96 11.39 Q14.12 11.85 15.5 10.24" fill="none" stroke="url(#as-w-line)" stroke-width="0.34" />
+      <path d="M9.59 25.47 Q20 24.23 30.42 25.47 Q31.67 25.93 31.03 26.81 C29.27 28.16 10.73 28.16 8.97 26.81 Q8.33 25.93 9.59 25.47Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.78" />
+      <path d="M9.59 25.47 Q20 24.23 30.42 25.47 Q31.67 25.93 31.03 26.81 C29.27 28.16 10.73 28.16 8.97 26.81 Q8.33 25.93 9.59 25.47Z" fill="url(#as-w-round)" />
+      <path d="M9.59 25.47 Q20 24.23 30.42 25.47 Q31.67 25.93 31.03 26.81 C29.27 28.16 10.73 28.16 8.97 26.81 Q8.33 25.93 9.59 25.47Z" fill="none" stroke="#1D242E" stroke-width="0.78" />
+      <path d="M9.61 26.18 Q20 25.23 30.39 26.18" fill="none" stroke="url(#as-w-line)" stroke-width="0.46" />
+    </g>
+  </g>
+  <g id="wp" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="14.25" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="13.9577" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="13.6654" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="13.3731" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="13.0808" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="12.7885" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="12.4962" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="12.2038" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="11.9115" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="11.6192" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="11.3269" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="11.0346" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="10.7423" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="10.45" ry="1.04" fill="#180F10" opacity="0.13" />
+      <g transform="translate(4.8 3.475) scale(.76 .9)">
+        <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="1.04" />
+        <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-w-line)" stroke-width="0.55" />
+        <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.91" />
+        <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-w-round)" />
+        <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#1D242E" stroke-width="0.91" />
+        <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-w-beam)" />
+        <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#FFFFFF" opacity="0.57" />
+        <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-w-ember)" />
+        <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-w-line)" stroke-width="0.28" opacity="0.8" />
+        <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-flange)" stroke="#1D242E" stroke-width="0.8" />
+        <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-w-round)" />
+        <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#1D242E" stroke-width="0.8" />
+        <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-w-beam)" />
+        <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-w-line)" stroke-width="0.41" />
+      </g>
+      <path d="M16 18.72 C16.54 23.17 14.74 25.35 12.53 27.12 C11.42 28.54 28.58 28.54 27.47 27.12 C25.26 25.35 23.46 23.17 24 18.72Z" fill="url(#as-w-porcelain)" stroke="#1D242E" stroke-width="1.03" />
+      <path d="M17.31 21.13 Q17.43 25 13.4 27.19 Q18.39 25.73 17.31 21.13Z" fill="url(#as-w-beam)" opacity="0.83" />
+      <path d="M23.26 21.38 Q22.56 25.66 26.77 27.2 Q23.84 24.91 23.26 21.38Z" fill="url(#as-w-ember)" />
+      <path d="M16.43 20.07 L23.57 20.07 Q23.34 22.29 24.57 24.48 Q19.59 25.27 15.41 24.49 Q16.66 21.97 16.43 20.07Z" fill="url(#as-w-soft)" />
+      <g transform="translate(20 19.27) scale(.785 .87)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-turn)" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-w-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#1D242E" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-w-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-w-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-w-line)" stroke-width="0.32" />
+      </g>
+      <ellipse cx="20" cy="12.53" rx="6.38" ry="6.38" fill="url(#as-w-orb)" stroke="#1D242E" stroke-width="1.04" />
+      <path d="M25.8696 11.6368 Q26.38 17.1236 19.7448 18.3996 Q24.5298 16.4218 25.8696 11.6368Z" fill="url(#as-w-ember)" opacity="0.93" />
+      <path d="M14.1942 12.2748 Q15.0874 6.9156 20.1276 6.7242 Q16.0444 7.8726 14.1942 12.2748Z" fill="#FFFFFF" opacity="0.76" />
+      <ellipse cx="17.5118" cy="9.4038" rx="2.4244" ry="1.595" transform="rotate(-33 17.5118 9.4038)" fill="url(#as-w-glint)" />
+      <ellipse cx="17.5118" cy="9.2571" rx="1.0208" ry="0.5295" transform="rotate(-33 17.5118 9.25706)" fill="#FFFFFF" opacity="0.93" />
+      <path d="M14.62 11.44 A5.56 5.56 0 0 1 21.72 7.32 C17.82 7.52 18.72 10.53 14.62 11.44Z" fill="#C2D3E5" opacity="0.86" />
+      <ellipse cx="17.16" cy="9.14" rx="1.65" ry="0.77" transform="rotate(-38 17.16 9.14)" fill="#FFFFFF" />
+      <ellipse cx="15.54" cy="10.98" rx="0.34" ry="0.33" fill="#FFFFFF" />
+      <path d="M15.54 15.02 Q19.87 18.99 25.26 13.83 Q22.17 20.71 15.54 15.02Z" fill="#F5FAFF" opacity="0.48" />
+    </g>
+  </g>
+  <g id="bk" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-b-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-b-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#D3E3F2" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-b-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-b-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-b-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-b-line)" stroke-width="0.41" />
+      <path d="M14.46 16.55 C14.88 21.79 12.53 24.28 10.01 26.14 C8.27 27.87 31.73 27.87 29.99 26.14 C27.47 24.28 25.12 21.79 25.54 16.55Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.03" />
+      <path d="M16 19.28 Q16.09 23.9 11.03 26.13 Q17.18 24.58 16 19.28Z" fill="url(#as-b-beam)" opacity="0.83" />
+      <path d="M24.15 19.69 Q23.24 24.2 29.07 26.32 Q25.08 23.7 24.15 19.69Z" fill="url(#as-b-ember)" />
+      <path d="M14.94 18 H25.06 Q25.07 20.5 26.31 22.72 Q19 23.36 13.69 22.72 Q14.94 20.5 14.94 18Z" fill="url(#as-b-soft)" />
+      <g transform="translate(20 17.94) scale(1 1)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-b-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-b-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-b-line)" stroke-width="0.32" />
+      </g>
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.77" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-b-round)" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="none" stroke="#0B0E13" stroke-width="0.77" />
+      <path d="M12.43 15.54 C14.25 17.13 25.75 17.13 27.57 15.54" fill="none" stroke="url(#as-b-line)" stroke-width="0.58" />
+      <path d="M18.21 1.78 H21.79 L21.59 3.94 L24.34 3.7 V6.59 L21.55 6.35 L21.8 9.25 H18.2 L18.45 6.35 L15.66 6.59 V3.7 L18.41 3.94Z" fill="url(#as-b-cut)" stroke="#0B0E13" stroke-width="1.06" />
+      <path d="M18.71 2.34 H21.21 L20.68 3.04 H19.35 L19.25 4.65 L16.17 4.99 V4.22 L18.9 4.46Z" fill="#D3E3F2" opacity="0.87" />
+      <path d="M20.63 3.02 L21.21 2.34 L21.06 4.54 L23.77 4.25 L23.08 5.01 L20.65 4.79Z" fill="url(#as-b-ember)" />
+      <path d="M23.78 6.04 L21.01 5.78 L21.28 8.53 L20.52 7.9 L20.56 5.36 L23.09 5.41Z" fill="#10151D" opacity="0.76" />
+      <path d="M11.7 15.05 C10.6 13.37 7.78 11.83 8.18 9.84 C8.73 7.1 13.48 7.62 16.51 8.85 H23.49 C26.52 7.62 31.27 7.1 31.82 9.84 C32.22 11.83 29.4 13.37 28.3 15.05 Q20 16.31 11.7 15.05Z" fill="url(#as-b-crest)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M8.95 10.51 Q8.85 7.69 15.48 9.07 L12.87 9.76 Q9.95 9.08 8.95 10.51Z" fill="#D3E3F2" opacity="0.91" />
+      <path d="M9.62 10.65 Q12.42 10.44 14.52 14.22 Q10.97 11.14 9.62 10.65Z" fill="url(#as-b-cut)" />
+      <path d="M24.73 9.12 Q29.74 7.26 31.06 9.86 Q29.18 8.61 25.57 9.92Z" fill="url(#as-b-beam)" />
+      <path d="M31.18 9.85 Q31.46 11.26 27.38 14.49 Q30.24 10.71 31.18 9.85Z" fill="url(#as-b-ember)" />
+      <path d="M30.23 10.36 Q27.63 10.12 25.45 14.23 Q27.07 10.02 30.23 10.36Z" fill="url(#as-b-flange)" />
+      <path d="M11.85 14.19 Q10.69 12.61 9.71 11.95 Q11.32 12.09 13.6 14.36Z" fill="url(#as-b-flange)" opacity="0.68" />
+      <path d="M16.85 14.59 C13.25 9.96 14.83 7.72 20 7.72 C25.17 7.72 26.75 9.96 23.15 14.59Z" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.88" />
+      <path d="M15.87 10.86 Q16.02 8.16 21.01 8.52 Q17.49 9.03 15.87 10.86Z" fill="url(#as-b-beam)" />
+      <path d="M24.21 10.45 Q24.42 12.14 22.43 14.01 Q23.7 11.57 24.21 10.45Z" fill="url(#as-b-ember)" />
+      <path d="M11.78 15.01 Q20 12.89 28.22 15.01 Q20 16.64 11.78 15.01Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="0.71" />
+      <path d="M13.22 14.96 Q20 13.77 26.78 14.96" fill="none" stroke="url(#as-b-line)" stroke-width="0.39" />
+    </g>
+  </g>
+  <g id="bq" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-b-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-b-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#D3E3F2" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-b-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-b-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-b-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-b-line)" stroke-width="0.41" />
+      <path d="M14.46 16.55 C14.88 21.79 12.53 24.28 10.01 26.14 C8.27 27.87 31.73 27.87 29.99 26.14 C27.47 24.28 25.12 21.79 25.54 16.55Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.03" />
+      <path d="M16 19.28 Q16.09 23.9 11.03 26.13 Q17.18 24.58 16 19.28Z" fill="url(#as-b-beam)" opacity="0.83" />
+      <path d="M24.15 19.69 Q23.24 24.2 29.07 26.32 Q25.08 23.7 24.15 19.69Z" fill="url(#as-b-ember)" />
+      <path d="M14.94 18 H25.06 Q25.07 20.5 26.31 22.72 Q19 23.36 13.69 22.72 Q14.94 20.5 14.94 18Z" fill="url(#as-b-soft)" />
+      <g transform="translate(20 17.94) scale(1 1)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-b-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-b-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-b-line)" stroke-width="0.32" />
+      </g>
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.77" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="url(#as-b-round)" />
+      <path d="M11.47 14.42 Q11.31 16.38 13.24 17.03 C16.15 17.93 23.85 17.93 26.76 17.03 Q28.69 16.38 28.53 14.42Z" fill="none" stroke="#0B0E13" stroke-width="0.77" />
+      <path d="M12.43 15.54 C14.25 17.13 25.75 17.13 27.57 15.54" fill="none" stroke="url(#as-b-line)" stroke-width="0.58" />
+      <path d="M6.94 7.14 Q7.78 10.59 11.57 14.87 Q20 16.31 28.43 14.87 Q32.22 10.59 33.06 7.14 Q24.79 13.92 26.89 5.08 Q22.91 14.22 20 3.71 Q17.09 14.22 13.11 5.08 Q15.21 13.92 6.94 7.14Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="1.01" />
+      <path d="M10.99 10.61 Q12.37 11.65 13.41 10.52 L15.35 14.09Z" fill="#10151D" opacity="0.82" />
+      <path d="M15.69 10.08 Q17.08 10.76 18.23 9.5 L19.36 13.89Z" fill="#10151D" opacity="0.79" />
+      <path d="M21.77 9.5 Q22.92 10.76 24.31 10.08 L20.64 13.89Z" fill="#10151D" opacity="0.89" />
+      <path d="M26.59 10.52 Q27.63 11.65 29.01 10.61 L24.65 14.09Z" fill="url(#as-b-ember)" />
+      <path d="M14.01 8.72 L15.8 11.84 L18.51 13.89 L16 13.62Z" fill="url(#as-b-facet)" />
+      <path d="M20 6.59 L21.34 9.11 L20 13.36 L18.66 9.11Z" fill="url(#as-b-facet)" />
+      <path d="M25.99 8.72 L24.2 11.84 L21.49 13.89 L24 13.62Z" fill="url(#as-b-cut)" />
+      <path d="M12.28 14.51 Q20 12.65 27.72 14.51" fill="none" stroke="#0B0E13" stroke-width="0.63" />
+      <path d="M12.71 14.74 Q20 13.17 27.29 14.74" fill="none" stroke="url(#as-b-line)" stroke-width="0.45" />
+      <path d="M8.48 9.12 Q9.97 12.01 11.89 14.36" fill="none" stroke="#D3E3F2" stroke-width="0.44" opacity="0.87" />
+      <path d="M31.52 9.12 Q30.03 12.01 28.11 14.36" fill="none" stroke="#CE8E60" stroke-width="0.44" opacity="0.87" />
+      <ellipse cx="6.92" cy="6.94" rx="1.85" ry="1.85" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.92" />
+      <path d="M8.622 6.681 Q8.77 8.272 6.846 8.642 Q8.2335 8.0685 8.622 6.681Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M5.2365 6.866 Q5.4955 5.312 6.957 5.2565 Q5.773 5.5895 5.2365 6.866Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="6.1985" cy="6.0335" rx="0.703" ry="0.4625" transform="rotate(-33 6.1985 6.0335)" fill="url(#as-b-glint)" />
+      <ellipse cx="6.1985" cy="5.991" rx="0.296" ry="0.1536" transform="rotate(-33 6.1985 5.990950000000001)" fill="#D3E3F2" opacity="0.93" />
+      <ellipse cx="13.06" cy="5.01" rx="1.94" ry="1.94" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.92" />
+      <path d="M14.8448 4.7384 Q15 6.4068 12.9824 6.7948 Q14.4374 6.1934 14.8448 4.7384Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M11.2946 4.9324 Q11.5662 3.3028 13.0988 3.2446 Q11.8572 3.5938 11.2946 4.9324Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="12.3034" cy="4.0594" rx="0.7372" ry="0.485" transform="rotate(-33 12.3034 4.0594)" fill="url(#as-b-glint)" />
+      <ellipse cx="12.3034" cy="4.0148" rx="0.3104" ry="0.161" transform="rotate(-33 12.3034 4.01478)" fill="#D3E3F2" opacity="0.93" />
+      <ellipse cx="20" cy="4.08" rx="2" ry="2" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.92" />
+      <path d="M21.84 3.8 Q22 5.52 19.92 5.92 Q21.42 5.3 21.84 3.8Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M18.18 4 Q18.46 2.32 20.04 2.26 Q18.76 2.62 18.18 4Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="19.22" cy="3.1" rx="0.76" ry="0.5" transform="rotate(-33 19.22 3.1)" fill="url(#as-b-glint)" />
+      <ellipse cx="19.22" cy="3.054" rx="0.32" ry="0.166" transform="rotate(-33 19.22 3.0540000000000003)" fill="#D3E3F2" opacity="0.93" />
+      <ellipse cx="26.94" cy="5.01" rx="1.94" ry="1.94" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.92" />
+      <path d="M28.7248 4.7384 Q28.88 6.4068 26.8624 6.7948 Q28.3174 6.1934 28.7248 4.7384Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M25.1746 4.9324 Q25.4462 3.3028 26.9788 3.2446 Q25.7372 3.5938 25.1746 4.9324Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="26.1834" cy="4.0594" rx="0.7372" ry="0.485" transform="rotate(-33 26.183400000000002 4.0594)" fill="url(#as-b-glint)" />
+      <ellipse cx="26.1834" cy="4.0148" rx="0.3104" ry="0.161" transform="rotate(-33 26.183400000000002 4.01478)" fill="#D3E3F2" opacity="0.93" />
+      <ellipse cx="33.08" cy="6.94" rx="1.85" ry="1.85" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.92" />
+      <path d="M34.782 6.681 Q34.93 8.272 33.006 8.642 Q34.3935 8.0685 34.782 6.681Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M31.3965 6.866 Q31.6555 5.312 33.117 5.2565 Q31.933 5.5895 31.3965 6.866Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="32.3585" cy="6.0335" rx="0.703" ry="0.4625" transform="rotate(-33 32.3585 6.0335)" fill="url(#as-b-glint)" />
+      <ellipse cx="32.3585" cy="5.991" rx="0.296" ry="0.1536" transform="rotate(-33 32.3585 5.990950000000001)" fill="#D3E3F2" opacity="0.93" />
+    </g>
+  </g>
+  <g id="br" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-b-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-b-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#D3E3F2" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-b-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-b-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-b-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-b-line)" stroke-width="0.41" />
+      <path d="M10.97 13.77 C11.66 19.56 11.12 23.15 9.42 26.19 C8.86 27.92 31.14 27.92 30.58 26.19 C28.88 23.15 28.34 19.56 29.03 13.77Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M11.64 15.34 H28.36 V20.28 H11.64Z" fill="url(#as-b-soft)" />
+      <path d="M12.43 16.31 Q13.13 22.12 11.07 24.89 Q14.06 23.28 12.43 16.31Z" fill="url(#as-b-beam)" />
+      <path d="M27.7 16.17 Q26.28 23.18 29.07 25.07 Q27.84 21.7 27.7 16.17Z" fill="url(#as-b-ember)" />
+      <path d="M10.28 25.77 Q20 24.12 29.72 25.77" fill="none" stroke="#0B0E13" stroke-width="0.73" />
+      <path d="M10.49 26.18 Q20 24.87 29.51 26.18" fill="none" stroke="url(#as-b-line)" stroke-width="0.57" />
+      <path d="M8.02 11.27 L10.65 15.48 Q20 17.02 29.35 15.48 L31.98 11.27Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M8.02 11.27 L10.65 15.48 Q20 17.02 29.35 15.48 L31.98 11.27Z" fill="url(#as-b-round)" />
+      <path d="M8.02 11.27 L10.65 15.48 Q20 17.02 29.35 15.48 L31.98 11.27Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M10.76 14.53 Q20 15.98 29.24 14.53" fill="none" stroke="url(#as-b-line)" stroke-width="0.59" />
+      <path d="M6.22 3.38 H12.99 V7.87 H16.61 V3.38 H23.39 V7.87 H27.01 V3.38 H33.78 V11.94 Q20 14.04 6.22 11.94Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="1.08" />
+      <path d="M6.77 3.98 h5.68 l-.95 1.13 h-3.8Z" fill="url(#as-b-bevel)" />
+      <path d="M6.77 3.98 l.93 1.13 v4.55 l-.93 -.87Z" fill="#D3E3F2" opacity="0.65" />
+      <path d="M12.45 3.98 l-.95 1.13 v4.6 l.95 -.85Z" fill="#10151D" opacity="0.61" />
+      <path d="M17.16 3.98 h5.68 l-.95 1.13 h-3.8Z" fill="url(#as-b-bevel)" />
+      <path d="M17.16 3.98 l.93 1.13 v4.55 l-.93 -.87Z" fill="#D3E3F2" opacity="0.65" />
+      <path d="M22.84 3.98 l-.95 1.13 v4.6 l.95 -.85Z" fill="#10151D" opacity="0.61" />
+      <path d="M27.56 3.98 h5.68 l-.95 1.13 h-3.8Z" fill="url(#as-b-bevel)" />
+      <path d="M27.56 3.98 l.93 1.13 v4.55 l-.93 -.87Z" fill="#D3E3F2" opacity="0.65" />
+      <path d="M33.24 3.98 l-.95 1.13 v4.6 l.95 -.85Z" fill="#10151D" opacity="0.61" />
+      <path d="M6.81 10.05 Q20 11.73 33.19 10.05 V11.46 Q20 13.41 6.81 11.46Z" fill="url(#as-b-soft)" />
+      <path d="M6.86 10.13 Q20 11.87 33.14 10.13" fill="none" stroke="#0B0E13" stroke-width="0.61" />
+      <path d="M7.16 10.61 Q20 12.29 32.84 10.61" fill="none" stroke="url(#as-b-line)" stroke-width="0.48" />
+      <path d="M33 4.88 V9.59" fill="none" stroke="#CE8E60" stroke-width="0.39" opacity="0.76" />
+    </g>
+  </g>
+  <g id="bb" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-b-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-b-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#D3E3F2" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-b-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-b-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-b-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-b-line)" stroke-width="0.41" />
+      <path d="M14.46 16.55 C14.88 21.79 12.53 24.28 10.01 26.14 C8.27 27.87 31.73 27.87 29.99 26.14 C27.47 24.28 25.12 21.79 25.54 16.55Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.03" />
+      <path d="M16 19.28 Q16.09 23.9 11.03 26.13 Q17.18 24.58 16 19.28Z" fill="url(#as-b-beam)" opacity="0.83" />
+      <path d="M24.15 19.69 Q23.24 24.2 29.07 26.32 Q25.08 23.7 24.15 19.69Z" fill="url(#as-b-ember)" />
+      <path d="M14.94 18 H25.06 Q25.07 20.5 26.31 22.72 Q19 23.36 13.69 22.72 Q14.94 20.5 14.94 18Z" fill="url(#as-b-soft)" />
+      <g transform="translate(20 18.88) scale(1 1)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-b-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-b-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-b-line)" stroke-width="0.32" />
+      </g>
+      <ellipse cx="20" cy="4.75" rx="2.23" ry="2.23" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="0.95" />
+      <path d="M22.0516 4.4378 Q22.23 6.3556 19.9108 6.8016 Q21.5833 6.1103 22.0516 4.4378Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M17.9707 4.6608 Q18.2829 2.7876 20.0446 2.7207 Q18.6174 3.1221 17.9707 4.6608Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="19.1303" cy="3.6573" rx="0.8474" ry="0.5575" transform="rotate(-33 19.1303 3.6573)" fill="url(#as-b-glint)" />
+      <ellipse cx="19.1303" cy="3.606" rx="0.3568" ry="0.1851" transform="rotate(-33 19.1303 3.60601)" fill="#D3E3F2" opacity="0.93" />
+      <path d="M20 6.04 C17.11 7.83 11.46 10.39 11.46 14.79 Q11.46 17.47 14.48 18.33 Q20 19.41 25.52 18.33 Q28.54 17.47 28.54 14.79 Q28.54 12.28 26.08 10.02 L20.52 14.85 Q19.66 15.47 18.94 14.73 Q18.26 14.06 18.97 13.25 L23.59 8.17 Q22.01 7.26 20 6.04Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.03" />
+      <path d="M12.26 15.84 Q11.33 11.63 19.58 7.22 Q14.38 11.02 12.26 15.84Z" fill="#D3E3F2" opacity="0.8" />
+      <path d="M13.42 15.76 Q14.36 11.5 19.95 8.01 Q15.56 12.22 15.41 15.52Z" fill="url(#as-b-beam)" opacity="0.51" />
+      <path d="M27.28 12.64 Q29.62 17.4 23.3 17.98 Q27.43 16.52 27.28 12.64Z" fill="url(#as-b-ember)" />
+      <path d="M18.56 15.08 Q17.38 14.3 18.57 12.95 L22.75 8.49 L18.16 12.54 Q16.68 14.63 18.56 15.08Z" fill="#10151D" opacity="0.76" />
+      <path d="M19.12 15.56 Q19.96 16.21 21.14 15.24 L26.17 10.98" fill="none" stroke="#D3E3F2" stroke-width="0.63" opacity="0.93" />
+      <path d="M13.05 17.56 Q20 14.93 26.95 17.56" fill="none" stroke="#0B0E13" stroke-width="0.79" />
+      <path d="M13.88 17.87 Q20 15.87 26.12 17.87" fill="none" stroke="url(#as-b-line)" stroke-width="0.53" />
+    </g>
+  </g>
+  <g id="bn" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="17.9" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="17.6077" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="17.3154" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="17.0231" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="16.7308" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="16.4385" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="16.1462" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="15.8538" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="15.5615" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="15.2692" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="14.9769" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="14.6846" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="14.3923" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="14.1" ry="1.04" fill="#180F10" opacity="0.13" />
+      <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-b-line)" stroke-width="0.55" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-round)" />
+      <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+      <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-b-beam)" />
+      <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#D3E3F2" opacity="0.57" />
+      <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-b-ember)" />
+      <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-b-line)" stroke-width="0.28" opacity="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-round)" />
+      <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#0B0E13" stroke-width="0.8" />
+      <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-b-beam)" />
+      <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-b-line)" stroke-width="0.41" />
+      <path d="M11.84 8.22 Q9.92 5.96 10.27 3.44 Q13.23 3.91 14.77 7.31Z" fill="url(#as-b-cut)" stroke="#0B0E13" stroke-width="0.96" />
+      <path d="M10.92 4.35 Q12.65 5.55 13.07 6.74 L11.82 6.94Z" fill="#10151D" />
+      <path d="M16.83 5.81 Q21.56 3.63 27.52 7.09 L25.78 7.38 Q31.3 9.64 32.89 13.64 L30.95 13.11 Q34.28 16.21 34.74 20.68 L33.2 19.78 Q34.64 23.3 33.78 27.06 L23.36 26.04Z" fill="url(#as-b-cut)" stroke="#0B0E13" stroke-width="1" />
+      <path d="M19.3 5.6 Q22.6 4.93 25.35 6.56 Q22.27 5.82 19.3 5.6Z" fill="#D3E3F2" opacity="0.71" />
+      <path d="M22.63 6.68 Q29.28 8.24 31.57 12.5 Q26.58 8.11 22.63 6.68Z" fill="url(#as-b-facet)" />
+      <path d="M23.87 8 Q30.03 10.84 33.74 19.22 Q30.52 15.32 26.89 13.62Z" fill="url(#as-b-facet)" />
+      <path d="M27.93 14.57 Q34.09 18.72 33.61 25.28 Q31.46 20.21 28.44 19.29Z" fill="url(#as-b-bevel)" />
+      <path d="M29.4 20.08 Q32.81 22.93 33.11 26.27 L29.47 25.79Z" fill="url(#as-b-cut)" />
+      <path d="M24.59 7.47 Q28.48 8.68 31.57 12.46" fill="none" stroke="url(#as-b-ember)" stroke-width="0.51" />
+      <path d="M28.96 12.74 Q32.85 15.15 33.79 19.13" fill="none" stroke="url(#as-b-ember)" stroke-width="0.51" />
+      <path d="M30.93 18.26 Q33.85 21.11 33.42 25.23" fill="none" stroke="url(#as-b-ember)" stroke-width="0.51" />
+      <path d="M14.31 6.44 Q15.17 3.81 17.78 2.97 Q18.77 4.5 18.44 6.21 C26.39 6.56 30.27 14.16 30.01 21.47 Q29.88 24.67 31.32 26.64 Q20.34 27.77 9.57 26.55 C10.76 22.04 17.27 20.14 17.79 15.27 Q16.31 16.49 14.37 16.12 L10.64 18.23 Q9.43 20.91 7.31 19.72 L5.52 18.65 Q4.61 17.97 5.1 15.56 L10.26 9.73 Q10.64 8.47 11.68 7.9 L9.52 8.12 Q11.03 5.56 14.31 6.44Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.03" />
+      <path d="M17.12 19.15 Q19.77 15.9 19.21 9.39 C27.18 13.45 21.91 21.73 11.02 25.84Z" fill="url(#as-b-cut)" />
+      <path d="M11.17 25.94 C18.66 20.76 22.16 19.97 22.82 14.14 Q24.24 20.53 14.24 26.39Z" fill="url(#as-b-facet)" />
+      <path d="M15.03 26.48 Q24.51 19.95 23.32 13.2 Q28.85 20.35 19.93 26.71Z" fill="url(#as-b-porcelain)" opacity="0.66" />
+      <path d="M16.15 26.35 Q23.87 20.91 23.51 15.72 Q24.58 21.59 16.15 26.35Z" fill="url(#as-b-beam)" />
+      <path d="M19.32 7.06 Q29.46 10.27 28.4 25.79 Q25.66 10.6 19.32 7.06Z" fill="url(#as-b-cut)" />
+      <path d="M20.45 7.09 C28.54 9.8 29.33 17.81 29.5 24.43 Q28.48 11.91 20.45 7.09Z" fill="url(#as-b-ember)" />
+      <path d="M19.39 7.33 Q25.83 10.36 26.74 19.69 Q24.49 10.84 19.39 7.33Z" fill="url(#as-b-beam)" />
+      <path d="M9.17 18.15 L13.67 14.15 Q14.27 11.31 18.11 9.6 C22.97 9.26 21.08 16.29 17.91 16.14 Q16.62 16.55 14.36 15.62Z" fill="url(#as-b-cut)" />
+      <path d="M13.63 14.38 C14.88 12.23 17.35 9.66 19.26 10.34 C20.71 10.95 18.68 13.57 17.08 14.29 Q15.55 15.1 13.63 14.38Z" fill="url(#as-b-facet)" />
+      <path d="M14.42 13.74 Q16.24 10.21 18.6 10.48 Q16.76 11.02 14.42 13.74Z" fill="url(#as-b-beam)" />
+      <path d="M15.41 15.29 Q19.36 13.75 20.01 11.28 Q19.61 14.4 15.41 15.29Z" fill="url(#as-b-ember)" opacity="0.83" />
+      <path d="M13.39 14.94 Q16.53 17.84 20.85 12.8 Q18.59 17.99 13.39 14.94Z" fill="#0B0E13" opacity="0.94" />
+      <path d="M9.99 16.99 L13.44 14.3 L13.92 15.42 L10.52 17.31Z" fill="url(#as-b-flange)" />
+      <path d="M5.28 16.36 L10.83 10.07 L14.03 9.71 L12.57 12.41 L8.65 15.54Z" fill="url(#as-b-facet)" />
+      <path d="M6.14 15.55 L10.88 10.25 L11.88 10.41Z" fill="#D3E3F2" opacity="0.78" />
+      <path d="M9.31 15.53 Q11.65 12.08 13.74 11.43 Q12.26 13.96 9.31 15.53Z" fill="#10151D" opacity="0.62" />
+      <path d="M5.54 16.04 Q6.89 13.5 9.43 15.61 L10.13 17.93 Q9.14 20.23 7.46 19.21 L5.62 18.11Z" fill="url(#as-b-cut)" />
+      <path d="M5.99 17.31 Q6.07 14.74 8.56 15.63 Q7.14 16.11 6.83 17.41Z" fill="#0B0E13" />
+      <path d="M6.15 15.9 Q7.16 14.48 8.61 15.36" fill="none" stroke="#D3E3F2" stroke-width="0.39" opacity="0.9" />
+      <path d="M6.44 18.52 Q8.26 17.97 9.67 16.97 Q9.29 18.34 7.38 19Z" fill="#0B0E13" />
+      <path d="M7.98 19.04 L9.36 18.39" fill="none" stroke="url(#as-b-line)" stroke-width="0.33" />
+      <path d="M14.68 7.18 Q15.21 4.98 17.49 3.75 Q18.13 5.45 17.57 7.86Z" fill="url(#as-b-facet)" />
+      <path d="M15.31 7.26 Q15.95 5.56 17.21 4.67 Q16.74 5.63 16.94 7.77Z" fill="#0B0E13" opacity="0.9" />
+      <path d="M10.94 9.59 Q12.13 7.32 15.22 8.21 L17.19 9.01 Q14.09 8.61 10.94 9.59Z" fill="url(#as-b-bevel)" />
+      <path d="M11.87 10.24 Q13.48 8.52 16.43 9.33 Q15.36 9.55 14.49 10.74 Q12.92 11.82 11.87 10.24Z" fill="#0B0E13" />
+      <path d="M12.08 9.7 Q13.61 8.28 16.08 9.02" fill="none" stroke="#D3E3F2" stroke-width="0.44" opacity="0.86" />
+      <ellipse cx="13.38" cy="10.02" rx="0.53" ry="0.36" transform="rotate(-23 13.38 10.02)" fill="#FFFFFF" />
+      <path d="M12.96 11.39 Q14.12 11.85 15.5 10.24" fill="none" stroke="url(#as-b-line)" stroke-width="0.34" />
+      <path d="M9.59 25.47 Q20 24.23 30.42 25.47 Q31.67 25.93 31.03 26.81 C29.27 28.16 10.73 28.16 8.97 26.81 Q8.33 25.93 9.59 25.47Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.78" />
+      <path d="M9.59 25.47 Q20 24.23 30.42 25.47 Q31.67 25.93 31.03 26.81 C29.27 28.16 10.73 28.16 8.97 26.81 Q8.33 25.93 9.59 25.47Z" fill="url(#as-b-round)" />
+      <path d="M9.59 25.47 Q20 24.23 30.42 25.47 Q31.67 25.93 31.03 26.81 C29.27 28.16 10.73 28.16 8.97 26.81 Q8.33 25.93 9.59 25.47Z" fill="none" stroke="#0B0E13" stroke-width="0.78" />
+      <path d="M9.61 26.18 Q20 25.23 30.39 26.18" fill="none" stroke="url(#as-b-line)" stroke-width="0.46" />
+    </g>
+  </g>
+  <g id="bp" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(1.04 1.36) scale(0.948)">
+      <ellipse cx="21.48" cy="35.14" rx="14.25" ry="3.01" fill="#180F10" opacity="0.021" />
+      <ellipse cx="21.4008" cy="35.0815" rx="13.9577" ry="2.8585" fill="#180F10" opacity="0.0216" />
+      <ellipse cx="21.3215" cy="35.0231" rx="13.6654" ry="2.7069" fill="#180F10" opacity="0.0236" />
+      <ellipse cx="21.2423" cy="34.9646" rx="13.3731" ry="2.5554" fill="#180F10" opacity="0.0268" />
+      <ellipse cx="21.1631" cy="34.9062" rx="13.0808" ry="2.4038" fill="#180F10" opacity="0.0313" />
+      <ellipse cx="21.0838" cy="34.8477" rx="12.7885" ry="2.2523" fill="#180F10" opacity="0.0371" />
+      <ellipse cx="21.0046" cy="34.7892" rx="12.4962" ry="2.1008" fill="#180F10" opacity="0.0442" />
+      <ellipse cx="20.9254" cy="34.7308" rx="12.2038" ry="1.9492" fill="#180F10" opacity="0.0526" />
+      <ellipse cx="20.8462" cy="34.6723" rx="11.9115" ry="1.7977" fill="#180F10" opacity="0.0623" />
+      <ellipse cx="20.7669" cy="34.6138" rx="11.6192" ry="1.6462" fill="#180F10" opacity="0.0732" />
+      <ellipse cx="20.6877" cy="34.5554" rx="11.3269" ry="1.4946" fill="#180F10" opacity="0.0855" />
+      <ellipse cx="20.6085" cy="34.4969" rx="11.0346" ry="1.3431" fill="#180F10" opacity="0.099" />
+      <ellipse cx="20.5292" cy="34.4385" rx="10.7423" ry="1.1915" fill="#180F10" opacity="0.1139" />
+      <ellipse cx="20.45" cy="34.38" rx="10.45" ry="1.04" fill="#180F10" opacity="0.13" />
+      <g transform="translate(4.8 3.475) scale(.76 .9)">
+        <path d="M5.75 30.63 Q4.7 31.29 4.7 32.72 C4.7 35.41 35.3 35.41 35.3 32.72 Q35.3 31.29 34.25 30.63 Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="1.04" />
+        <path d="M5.49 32.48 C6.4 34.51 33.6 34.51 34.51 32.48" fill="none" stroke="url(#as-b-line)" stroke-width="0.55" />
+        <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.91" />
+        <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="url(#as-b-round)" />
+        <path d="M10.04 26.5 C7.84 26.95 5.49 28.79 5.49 30.87 C5.49 33.53 34.51 33.53 34.51 30.87 C34.51 28.79 32.16 26.95 29.96 26.5 Z" fill="none" stroke="#0B0E13" stroke-width="0.91" />
+        <path d="M6.16 30.95 Q8.5 29.04 18.9 29.3 Q8.04 27.73 6.16 30.95Z" fill="url(#as-b-beam)" />
+        <path d="M6.64 31.02 Q8.73 29.62 13.32 29.89 Q8.96 29.94 6.64 31.02Z" fill="#D3E3F2" opacity="0.57" />
+        <path d="M28.26 28.12 Q33.1 28.79 33.83 31.07 Q33.37 28.46 28.26 28.12Z" fill="url(#as-b-ember)" />
+        <path d="M6.37 31.12 C9.41 32.8 30.65 32.8 33.63 31.12" fill="none" stroke="url(#as-b-line)" stroke-width="0.28" opacity="0.8" />
+        <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-flange)" stroke="#0B0E13" stroke-width="0.8" />
+        <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="url(#as-b-round)" />
+        <path d="M10.1 25.89 C8.64 26.21 8.06 26.78 8.06 27.5 C8.06 29.53 31.94 29.53 31.94 27.5 Q31.94 26.31 29.9 25.89Z" fill="none" stroke="#0B0E13" stroke-width="0.8" />
+        <path d="M8.82 27.01 Q10.09 27.74 16.94 27.99 Q11.01 27.4 10.11 26.88Z" fill="url(#as-b-beam)" />
+        <path d="M8.75 27.34 C10.2 28.82 29.8 28.82 31.25 27.34" fill="none" stroke="url(#as-b-line)" stroke-width="0.41" />
+      </g>
+      <path d="M16 18.72 C16.54 23.17 14.74 25.35 12.53 27.12 C11.42 28.54 28.58 28.54 27.47 27.12 C25.26 25.35 23.46 23.17 24 18.72Z" fill="url(#as-b-porcelain)" stroke="#0B0E13" stroke-width="1.03" />
+      <path d="M17.31 21.13 Q17.43 25 13.4 27.19 Q18.39 25.73 17.31 21.13Z" fill="url(#as-b-beam)" opacity="0.83" />
+      <path d="M23.26 21.38 Q22.56 25.66 26.77 27.2 Q23.84 24.91 23.26 21.38Z" fill="url(#as-b-ember)" />
+      <path d="M16.43 20.07 L23.57 20.07 Q23.34 22.29 24.57 24.48 Q19.59 25.27 15.41 24.49 Q16.66 21.97 16.43 20.07Z" fill="url(#as-b-soft)" />
+      <g transform="translate(20 19.27) scale(.785 .87)">
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-turn)" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="url(#as-b-round)" />
+        <path d="M-6.13 -1.15 Q-8.72 -.92 -8.72 .33 C-8.72 2.89 8.72 2.89 8.72 .33 Q8.72 -.92 6.13 -1.15Z" fill="none" stroke="#0B0E13" stroke-width="0.94" />
+        <path d="M-7.95 .36 Q-6.26 -.7 -.07 .14 Q-5.08 -.07 -7.95 .36Z" fill="url(#as-b-beam)" />
+        <path d="M5.14 -.28 Q7.63 -.26 8 .33" fill="none" stroke="url(#as-b-ember)" stroke-width="0.43" />
+        <path d="M-7.48 1.03 C-4.57 2.15 4.57 2.15 7.48 1.03" fill="none" stroke="url(#as-b-line)" stroke-width="0.32" />
+      </g>
+      <ellipse cx="20" cy="12.53" rx="6.38" ry="6.38" fill="url(#as-b-orb)" stroke="#0B0E13" stroke-width="1.04" />
+      <path d="M25.8696 11.6368 Q26.38 17.1236 19.7448 18.3996 Q24.5298 16.4218 25.8696 11.6368Z" fill="url(#as-b-ember)" opacity="0.93" />
+      <path d="M14.1942 12.2748 Q15.0874 6.9156 20.1276 6.7242 Q16.0444 7.8726 14.1942 12.2748Z" fill="#D3E3F2" opacity="0.76" />
+      <ellipse cx="17.5118" cy="9.4038" rx="2.4244" ry="1.595" transform="rotate(-33 17.5118 9.4038)" fill="url(#as-b-glint)" />
+      <ellipse cx="17.5118" cy="9.2571" rx="1.0208" ry="0.5295" transform="rotate(-33 17.5118 9.25706)" fill="#D3E3F2" opacity="0.93" />
+      <path d="M14.44 12.05 Q16.49 13.28 18.92 11.42 Q16.41 14.14 14.44 12.05Z" fill="#8799AF" opacity="0.32" />
+      <ellipse cx="15.68" cy="10.77" rx="0.3" ry="0.29" fill="#D3E3F2" />
+    </g>
+  </g>
+</svg>

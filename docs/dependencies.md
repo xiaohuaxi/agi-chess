@@ -2,7 +2,7 @@
 
 # 依赖与第三方材料
 
-核对日期：2026-11-05，2026-11-08 许可方案落定；发布影响与组合边界见 [许可复核](license-review.md)。
+核对日期：2026-11-05，2026-11-08 许可方案落定，2026-12-18 增量核对 `viewer/vendor/broadcast-theme/` 视觉资产；发布影响与组合边界见 [许可复核](license-review.md)。
 
 ## Python 与引擎
 
@@ -22,14 +22,18 @@
 | 组件 | 入库 / 版本来源 | 许可与范围 |
 |---|---|---|
 | chess.js 1.4.0 | vendored；[SOURCE](../viewer/vendor/chess.js/SOURCE.md) 有 npm 哈希 | BSD-2-Clause，已附 LICENSE |
-| cm-chessboard 8.15.1 | vendored；[SOURCE](../viewer/vendor/cm-chessboard/SOURCE.md) 有 commit 与一处本地改动 | MIT，已附 LICENSE；未采用其自带非宽松许可棋子 |
-| Cburnett 12 个 SVG 与生成精灵图 | vendored；[SOURCE](../viewer/vendor/cburnett-pieces/SOURCE.md) 有逐图来源、版本、哈希 | 多重授权中选择 BSD-3-Clause，已附 LICENSE；不是被迫选择 GPL |
+| cm-chessboard 8.15.1 | vendored；[SOURCE](../viewer/vendor/cm-chessboard/SOURCE.md) 有 commit 与一处本地改动（默认棋子指向本仓原创 MIT `pieces-modern.svg`） | MIT，已附 LICENSE；未采用其自带非宽松许可棋子 |
+| `broadcast-theme` 原创 2.5D Staunton 棋子双皮肤与生成脚本 | vendored（本仓原创：`pieces-modern.svg` Modern 默认、`pieces-staunton.svg` Sculpted 可选及 `build_pieces_modern.py` / `build_pieces.py`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有规格与 SHA-256 | MIT（本仓原创，无第三方图形或字体依赖），已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) |
+| `broadcast-theme` 连续胡桃木棋盘纹理（`walnut-board.webp`） | vendored（派生自 Poly Haven `european_walnut_veneer_04`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有原图 URL、哈希与加工参数 | CC0 1.0 Universal（Public Domain 派生），已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) |
+| `broadcast-theme` 离线 3D 暗场舞台底图与渲染脚本 | vendored（`stage-intro.webp`、`stage-summary.webp`、`render_stage_3d.py`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有上游 commit、SHA-256 与复现命令 | MIT：`stage-intro.webp` 为 Gemini 图像生成本仓原创（MIT）；`stage-summary.webp` 基于 `clarkerubber/Staunton-Pieces`（MIT，锁定 commit `cef2c79445380c5bffec461a80c7c91caf89b3b2`，仅引 `King.STL`）经 Blender 离线渲染，已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE)；整目录未引入任何 GPL / AGPL / CC BY-NC-SA 资产 |
 | el_boss 三个 MP3 | vendored；[SOURCE](../viewer/vendor/sounds/SOURCE.md) 有逐音来源、哈希 | CC0 1.0；本轮沿用仓库既有逐项来源核验 |
 | Node.js >= 22 | 外部运行环境，不入库（2026-11-05 实测 24.20.0） | 跑 `viewer/` 测试与录制脚本；`node --test 'viewer/test/*.test.js'` 的引号通配需 Node 22+（若使用 Node 18/20 可去掉单引号运行 `node --test viewer/test/*.test.js`） |
 | playwright-core 1.58.2 | 本体不入库；`viewer/package-lock.json` 固定版本 | Apache-2.0，录制/测试开发依赖；旧实验目录另声明 `^1.61.1`，不是正式阅读器版本 |
 | Chromium、FFmpeg | 外部录制工具，不入库；FFmpeg 本机 9.0.2 | Chromium 含多方许可；FFmpeg 依构建选项可能 LGPL/GPL。当前调用工具不等于分发工具；将来随包附带须另核构建与声明 |
 | `.agents/skills/llm-chat/` | 仓内自研脚本（`llm_chat.py`、`agy_core.py`），已随仓入库 | MIT（属本仓自有代码） |
 | agy、模型 CLI（`claude`、`codex`） | 外部进程，不入库 | 安装与服务使用条件独立核对；本清单不授予其再分发权 |
+
+> 注：原 BSD-3-Clause 许可的 `cburnett-pieces`（12 个 SVG 与 `cburnett.svg` 精灵图）已随国际象棋旧版 `classic` 下线一并移出仓库；早期试看版 Blender 3D 棋子皮肤（`pieces-3d.svg` 与 `build_pieces_3d.py`）亦已移出，`clarkerubber/Staunton-Pieces`（MIT）目前仅用于离线渲染 `stage-summary.webp`（`King.STL`）。
 
 ## 研究数据
 

@@ -1,8 +1,8 @@
 # 棋谱阅读器与视频画面视觉升级方案（路线 C）
 
-- 状态：已拍板定案，待分期实施（当前未改动源码）
+- 状态：国际象棋 Phase 1–3 已全量上线为唯一默认体验（2026-12-18，彻底下线国际象棋旧版 `classic` 与 `cburnett-pieces`，移出试看版 Blender `3d` 棋子，锁定原创纯矢量双皮肤 `modern` 默认 + `sculpted` 可选、护眼柔光暗场调色与 GitHub Pages 确定性内容哈希防缓存）；中国象棋保持原貌，暗场棋盘与评估条适配留待下一独立批次
 - 关联文档：[棋谱阅读器实现方案](viewer.md)、[依赖与许可边界](dependencies.md)、[项目路线图](../ROADMAP.md)
-- 适用范围：`viewer/` 网页阅读器与 `viewer/record.mjs` 逐帧录屏管线（国际象棋与中国象棋双棋种、中英双语、`3:4` 竖屏主场景及桌面/手机浏览）
+- 适用范围：`viewer/` 网页阅读器与 `viewer/record.mjs` 逐帧录屏管线（目标覆盖国际象棋与中国象棋双棋种、中英双语、`3:4` 竖屏主场景及桌面/手机浏览；本批已交付国际象棋全链路并设为唯一默认，中国象棋保持原貌）
 
 ---
 
@@ -80,22 +80,19 @@
   - 棋盘区垂直高仍为 `544px`，上下各留 `14px` 展示倒角外框与微妙投影呼吸感。
   - 在 `390px` 手机宽下，国象单格仍达 **`~46.6px`**（较现行 `48.75px` 仅缩 4.4%）；Eval Bar 呈现约 `8.7px` 宽、圆角 `≤ 3px`，中线带固定均势刻度。
   - **数字不硬塞进 `12px` 细条内**：如需数值读数（`+1.3` / `-2.1` / `M3`），置于棋手条第二行预留等宽位。
-  - **开关约定**：`broadcast` 主题下默认开启 Eval Bar，同时提供 `--no-eval`（网址参数 `eval=0`）开关；关闭时隐藏条体并保持 `720px` 总高契约不变。
+  - **开关约定（终版定稿）**：`broadcast` 主题下 `.compact` 与桌面宽版默认开启左侧 `12px` Eval Bar（`--no-eval` / `eval=0` 可关闭）；普通手机窄屏浏览（非 `.compact` 且视口 `≤ 520px`）默认隐藏 Eval Bar 不挤占棋盘，显式传 `eval=1` 可开启且 `390px` 宽下国象单格实测 `46.5px ≥ 46px`。关闭或无分析时隐藏条体并保持 `720px` 总高契约不变。
 - **中象横向复用**：中象现行棋盘宽约 `482px`，两侧已有约 `29px` 留白，直接嵌入同宽 `12px` 左侧 Eval Bar，**棋盘尺寸零缩小**。
 
 ### 3.4 棋子几何红线与 3 套 Phase 1 候选样稿
 
 - **几何红线**：常规棋子可见宽占格宽 `74%–84%`，高占 `82%–91%`，确保相邻棋子边缘清晰分离、无拥挤粘连。
 - **接触影规范**：采用静态烘焙接触影（位移约 `1.5–2.5px`、模糊 `2–4px`），不使用运行时昂贵的实时 SVG `<filter>`。
-- **Phase 1 同屏盲选的 3 套合规样稿**（全部封装为兼容 `cm-chessboard` `40×40` ID 的 SVG Sprite）：
-  1. **样稿 ①（精雕 2.5D SVG 改良版）**：基于仓内 `viewer/vendor/cburnett-pieces/`（BSD-3-Clause）叠加立体受光/背光渐变、厚底座倒角与烘焙接触影，零新增外部依赖、矢量无限锐利。
-  2. **样稿 ②（原创高定 2.5D Staunton SVG，本仓 MIT）**：重绘冷银/枪灰雕塑感 Staunton 轮廓，针对手机小屏强化王冠十字、后冠多齿、象斜槽、马头剪影与车垛识别特征。
-  3. **样稿 ③（MIT 3D 模型离线预渲染 PNG-in-SVG）**：基于 `clarkerubber/Staunton-Pieces`（MIT）离线统一打光渲染 `256×256` 透明 PNG 并强化小屏轮廓，经 SVG `<image>` 嵌入 Sprite（同步实测解码与截图性能开销）。
+- **最终定稿（2026-12-18 拍板落地）**：经多轮实图比选定稿，国际象棋锁定本仓原创双纯矢量 2.5D Staunton 皮肤 —— **`pieces-modern.svg`（`Modern` 现代默认）+ `pieces-staunton.svg`（`Sculpted` 雕塑可选）**（均为本仓 MIT、严格兼容 `40×40` `viewBox`、零 `<filter>`）；早期试看版 Blender 离线渲染的 `3d` 棋子皮肤与旧版 `cburnett-pieces` 均已移出仓库（后续如需探索去塑料感高定 3D 棋子已登记至 `ROADMAP.md` 中远期可选候选）。非 `.compact` 网页端侧栏提供「现代 | 雕塑」二项分段切换控件（参数 `pieces=modern|sculpted`，默认省略 `modern`）。为彻底消除底排与 `a8`/`a1` 角落坐标粘连，矢量皮肤收束至大子占格宽 `71.8%–75.5%`、统一底座基线 `y = 34.80`（详测与 SHA-256 见 `viewer/vendor/broadcast-theme/SOURCE.md`）。暗场 HUD 与总比分页同步收敛为护眼柔光亮度上限（主文字 `#D4DBE5`、次级 `#95A1B2`、弱化 `#6C7889`、哑光冷银 Eval Bar `#C4CCD6`）并放大网页端字号层次。
 
-### 3.5 离线预渲染 3D 品牌镜头（Phase 3）
+### 3.5 离线预渲染 3D 品牌镜头（Phase 3，国际象棋已落地）
 
-- **首局品牌开场（1.5–2.5s）**：仅在多局首局或单局片头触发（不在连播每局重复），底层使用离线预渲染的 3D 冷钢 × 红铜棋王暗场图（或极短确定性预渲染帧序列），上层以纯 HTML/CSS 动态叠印双方模型名、effort 与局数，再干净切入 2.5D 主棋盘。
-- **终局总比分页（`#summary` 重做）**：替换现行黑底双灰条；底图使用离线预渲染 3D 暗石板/双王对峙暗场图，中央放大总比分（`76–92px` 暖金/冷银对比），下方新增 **逐局胜负轨迹胶囊**（直观标出每局先后手执色与胜负和），胜方以克制琥珀金微光突出。全部文字与比分纯 HTML 渲染，中英双语零重复出图。
+- **首局品牌开场（2.0s，静止帧复用）**：在 `broadcast` 主题下由 `rec=1` 默认开启或显式 `intro=1` 触发（`intro=0` / `--no-intro` 跳过，仅首局前插入 1 格、不在连播后续各局重复）。最终定稿采用 **NanoBanana 3（Gemini 图像生成）棚拍 3D 暗场底图** `stage-intro.webp`（本仓 MIT，`1080×1440` 3:4 WebP），上层纯 HTML/CSS 动态叠印双方模型名、effort 与局数，再干净切入 2.5D 主棋盘。
+- **终局总比分页（`#summary` 重做）**：替换现行黑底双灰条；最终定稿底图采用基于 `clarkerubber/Staunton-Pieces`（MIT，commit `cef2c79445380c5bffec461a80c7c91caf89b3b2`，仅引 `King.STL`）经 **Blender 离线渲染的暗场双王角柱图** `stage-summary.webp`（`1080×1440` 3:4 WebP）。排版上去掉多余外层套盒、中央放大总比分对比并附逐局执色与胜负和轨迹胶囊，同时支持自弈/多人对局回退展示与长连播紧凑多列排版；全部文字与比分纯 HTML 渲染，中英双语零重复出图。
 
 ---
 
@@ -105,9 +102,9 @@
 
 ### 约束 1：录屏链路分析文件白名单路径（`/rec/<i>/game.pgn` + `analysis.jsonl`）
 
-- **现状根因**：`viewer/app.js` 仅在输入路径以 `game.pgn` 结尾时自动伴随请求同目录 `analysis.jsonl`；而 `viewer/record.mjs`（第 228 行）当前把对局映射为 `/rec/1.pgn`、`/rec/2.pgn`，且内建静态服务只开放命令行白名单文件，导致录屏模式下永远加载不到 `analysis.jsonl`。
-- **硬要求**：
-  - 将 `viewer/record.mjs` 的映射升级为 `/rec/<i>/game.pgn`，若该对局同目录存在 `analysis.jsonl`，同步加入静态白名单 `/rec/<i>/analysis.jsonl`（不存在则不暴露，前端收到 404 时静默降级）。
+- **历史根因（已修复）**：`viewer/app.js` 仅在输入路径以 `game.pgn` 结尾时自动伴随请求同目录 `analysis.jsonl`；升级前 `viewer/record.mjs` 曾把对局映射为 `/rec/1.pgn`、`/rec/2.pgn`，且内建静态服务只开放命令行白名单文件，导致旧录屏模式下加载不到 `analysis.jsonl`。
+- **硬要求（已落地）**：
+  - `viewer/record.mjs` 已升级为 `/rec/<i>/game.pgn` 映射；仅当原文件名为 `game.pgn`、单盘且同目录存在**非软链普通文件** `analysis.jsonl` 并经 `replay.js` 预检匹配时，才将预检通过的字节内容以**内存快照**形式挂入 `/rec/<i>/analysis.jsonl` 精确白名单（拒绝现存软链并在 HTTP 供应阶段固定内存快照，降低软链外泄与后续替换风险；不存在、损坏或不匹配时静默降级）。
   - 保持「站点根为空目录、不外露输入目录其他文件」的原有安全隔离契约。
 
 ### 约束 2：国象与中象分析数据字段不对称及先手视角统一换算
@@ -116,11 +113,11 @@
   - 国际象棋 113 盘（12,911 半回合）：100% 含 `wp_after`（胜率）字段；
   - 中国象棋 84 盘中 83 盘带分析（7,595 条）：**`wp_after` 全部为空**，仅有厘兵（centipawn）或杀棋评分；
   - 两种棋的原始 `analysis.jsonl` 评分字段均以「刚走棋一方」为视角，而非固定先手视角。
-- **硬要求**：
-  - 从 `viewer/lib/panel.js` 抽出独立共享纯函数模块（如 `viewer/lib/eval.js`），供阅读器侧栏面板与 Eval Bar 共用，确保换算口径单一事实源。
-  - **国际象棋**：将 `wp_after` 翻转为固定白方视角，直接驱动上黑下白高度。
-  - **中国象棋**：将评分翻转为固定红方视角，用红方厘兵/杀棋值经独立单调饱和函数映射驱动上黑下红高度，**严禁伪造或显示胜率百分比**。
-  - **终局与缺失边界**：终局格严格服从棋谱实际结果（胜方拉满、和棋居中）；无 `analysis.jsonl` 或单步缺分析时，**隐藏 Eval Bar 条体并保持棋盘位置不动**，严禁假装 50% 均势。
+- **硬要求（`viewer/lib/eval.js` 已抽出落地）**：
+  - 已从 `viewer/lib/panel.js` 抽出共享纯函数模块 `viewer/lib/eval.js`，供阅读器侧栏面板与 Eval Bar 共用单一事实源。
+  - **国际象棋**：开局（`ply = 0`）读取第 1 步真实 `wp_before` 按走子方翻转，后续每步将 `wp_after` 翻转为固定白方视角，直接驱动上黑下白高度。
+  - **中国象棋**（纯函数口径已就绪，UI 接入留待中象批次）：将评分翻转为固定红方视角，用红方厘兵/杀棋值经独立单调饱和函数映射驱动上黑下红高度，**严禁伪造或显示胜率百分比**。
+  - **终局与缺失边界**：终局格在末步本身存在有效分析时按棋谱 `Result` 覆盖驱动评估条（胜方拉满、和棋居中）；侧栏评注区在将死/绝杀终局步（`after="end …"`）隐藏引擎评分与胜率，仅非绝杀终局（如子力不足、三次重复判和等）保留引擎原始末步胜率供与评估条赛果区分对照；无 `analysis.jsonl` 或单步缺分析时，**隐藏 Eval Bar 条体并保持棋盘位置不动**，严禁假装 50% 均势。
 
 ### 约束 3：静止帧复用与 4,649 PNG 性能红线（严禁持续循环动效）
 
@@ -136,9 +133,8 @@
   - Lichess 常见 2.5D 棋子套组 `staunty`、`maestro`、`fresca`、`cardinal`、`tatiana`、`california`、`caliente`（经核 `lila/COPYING.md` 均为 **CC BY-NC-SA 4.0**）；
   - `merida`（**GPLv2+**）。
 - **已核实合规资产源池**：
-  - `clarkerubber/Staunton-Pieces`（**MIT**，Lichess 官方 3D Staunton 源仓，入库前须锁定确切 commit 并逐项核验贴图文件许可）；
-  - 仓内既有 `viewer/vendor/cburnett-pieces/`（**BSD-3-Clause**）；
-  - 本仓原创高定 SVG / 静态模板（**MIT**）；
+  - `clarkerubber/Staunton-Pieces`（**MIT**，Lichess 官方 3D Staunton 源仓，已锁定 commit `cef2c79445380c5bffec461a80c7c91caf89b3b2`，仅用于离线渲染 `stage-summary.webp` 的 `King.STL`）；
+  - 本仓原创高定 SVG / 静态模板（**MIT**，含默认 `pieces-modern.svg`、可选 `pieces-staunton.svg` 与 `stage-intro.webp`；原 `cburnett-pieces` 已随国际象棋旧版一同退场）；
   - Poly Haven（如 *European Walnut Veneer*、*Marble*、*Marble Chess Set*）、ambientCG 深胡桃木/石板 PBR 贴图（**CC0**）；
   - Polyy.AI Free 3D Chess Pieces Pack（**CC0** `.glb`）。
 - **溯源入库门禁**：任何新增外部素材须沿用 `viewer/vendor/*/SOURCE.md` 规范，完整登记原始 URL、版本/commit、下载文件 SHA-256 与许可全文/摘要，并同步更新 `docs/dependencies.md`（及 `.en.md`）。
@@ -146,29 +142,29 @@
 ### 约束 5：`cm-chessboard` `40×40` Sprite 契约与 `build-pages.mjs` / `shot.mjs` 同步
 
 - **`cm-chessboard 8.15.1` Sprite 兼容**：棋盘通过 `<use href="#wk">` 等 ID 引用棋子，坐标与标记缩放绑定 `tileSize: 40`；`viewer/lib/chessboard.js` 与 `viewer/lib/anim.js` 在终局棋盘上叠加临时棋子以支持易位、升变、吃过路兵定格动画。因此新棋子必须保持完全兼容的 ID（`wk`～`bp`）与 `40×40` 用户坐标系，并在 `window.viewer.ready` 兑现前确保 Sprite 及内嵌位图完成 `decode()`，避免首帧闪烁或白板。
-- **GitHub Pages 发布白名单同步**：`viewer/build-pages.mjs` 仅打包 `VIEWER_FILES` 与 `VIEWER_DIRS`（现为 `['lib', 'vendor']`）。新增材质、棋子 Sprite 或 3D 背景模板目录要么归入 `viewer/vendor/`（附 `SOURCE.md`），要么同步加入 `VIEWER_DIRS` 白名单，并通过打包产物核验。
-- **`shot.mjs --measure` 自动断言门禁**：现行 `viewer/shot.mjs --measure` 仅输出尺寸 JSON，升级时须补齐自动断言（校验 `.compact` 纵向加总精确 `720px`、棋盘宽高比无变形、Eval Bar 与棋盘横向加总精确 `540px`），纳入自动化回归。
+- **GitHub Pages 发布白名单与确定性内容哈希防缓存（已落地）**：`viewer/build-pages.mjs` 仅打包 `VIEWER_FILES` 与 `VIEWER_DIRS`（现为 `['lib', 'vendor']`，过滤 `*.mjs`/`*.py`/`package*.json`）。打包时对 `_site/` 内前端静态资产计算确定性 SHA-256 前 10 位 `assetVer`，注入 `<meta name="viewer-asset-version">` 并为 HTML/CSS/ES 模块导入与 `withAssetVer()` 运行时静态资源自动追加 `?v=<assetVer>`，保证线上发布原子更新、不破坏本机 `serve.mjs` 零构建开发体验。
+- **`shot.mjs --measure` 自动断言门禁（已落地）**：升级前 `viewer/shot.mjs --measure` 仅输出尺寸 JSON；现已补齐自动断言（校验 `.compact` 纵向加总精确 `720px`、棋盘宽高比无变形、Eval Bar 与棋盘横向加总精确 `540px`、`390px` 手机等效单格宽 `≥ 46px` 及总比分页零纵向裁切），纳入自动化回归。
 
 ---
 
-## 五、代码改动边界与主题共存策略
+## 五、代码改动边界与最终上线形态
 
-- **无侵入共存**：新视觉以可选主题交付（网址参数 `?theme=broadcast`、录屏脚本 `--theme broadcast`），**完整保留现行 `classic` 定稿基线与全部既有单测**，经真片验收满意后再评估是否切换默认主题。
+- **最终上线形态**：国际象棋现已全面统一为广播暗场主题并彻底下线旧版 `classic` 与 `cburnett-pieces`（任何遗留 `?theme=classic` 书签优雅忽略不报错、URL 永不输出多余 `theme=`，默认 `pieces=modern` 亦从 URL 省略）；中国象棋在适配完成前保持原貌零回归。
 - **涉及模块清单**：
   - `viewer/app.css`：新增 `broadcast` 主题变量、暗场棚拍背景、连续胡桃木棋盘与倒角边框、Eval Bar、广播级 HUD、轻量化将死横幅及重做版 `#summary` 总比分页样式。
-  - `viewer/lib/chessboard.js` + 新增/扩展 Sprite 资产目录：支持按主题加载棋子 Sprite 与连续木纹底图，并在 `ready` 前等待图片/SVG 预解码就绪。
-  - `viewer/lib/xqboard.js`：适配暗场胡桃木配色、边框与左侧 `12px` Eval Bar 几何（保持中象棋盘宽度不缩）。
+  - `viewer/lib/chessboard.js` + `viewer/vendor/broadcast-theme/`：加载本仓原创双纯矢量棋子 Sprite（`modern` 默认 / `sculpted` 可选）与连续木纹底图，经 `withAssetVer()` 自动附加构建期版本号，并在 `ready` 前等待图片/SVG 预解码就绪。
+  - `viewer/lib/xqboard.js`：保持中象原貌，后续适配暗场胡桃木配色、边框与左侧 `12px` Eval Bar 几何（保持中象棋盘宽度不缩）。
   - `viewer/lib/eval.js`（新抽共享模块）与 `viewer/lib/panel.js`：统一先手视角换算、国象 `wp_after` 与中象厘兵独立饱和映射、终局/缺失边界处理。
-  - `viewer/app.js`（及 `viewer/lib/play.js` 必要扩展）：接入 Eval Bar 渲染与 `300ms` WAAPI 同步过渡、首局可选离线 3D 品牌片头、带逐局胜负轨迹胶囊的总比分页，以及 `theme` / `eval` 参数解析。
-  - `viewer/record.mjs`：升级 `/rec/<i>/{game.pgn,analysis.jsonl}` 映射，透传 `--theme` / `--no-eval`，按需支持首局品牌片头帧序列。
-  - `viewer/build-pages.mjs` & `viewer/shot.mjs`：同步静态资产白名单，给 `--measure` 补齐布局尺寸断言门禁。
-  - `viewer/test/*.test.js`：保留全部 110 项既有测试全绿，补齐 `eval.js` 换算单测、全仓 197 盘方向回归、`/rec/<i>/analysis.jsonl` 录屏回归、`broadcast` 布局测量与音画/性能回归测试。
+  - `viewer/app.js`、`viewer/lib/nav.js`（及 `viewer/lib/play.js` 必要扩展）：接入 Eval Bar 渲染与 `300ms` WAAPI 同步过渡、首局可选离线 3D 品牌片头、带逐局胜负轨迹胶囊的总比分页、`withAssetVer()` 版本串拼接，以及 `pieces` / `eval` / `intro` 参数解析。
+  - `viewer/record.mjs`：升级 `/rec/<i>/{game.pgn,analysis.jsonl}` 映射，支持 `--pieces` / `--no-eval` / `--no-intro`（移除已废弃 `--theme`），按需支持首局品牌片头帧序列。
+  - `viewer/build-pages.mjs` & `viewer/shot.mjs`：同步静态资产白名单与确定性内容哈希防缓存注入，给 `--measure` 补齐布局尺寸断言门禁。
+  - `viewer/test/*.test.js`：扩充至 **128 项**（125 项 JS/浏览器/录屏测试 + 3 项需 Python 规则库的往返测试），覆盖 `eval.js` 换算单测、全仓 197 盘方向回归、`/rec/<i>/analysis.jsonl` 白名单与软链拒绝回归、广播暗场布局测量、双皮肤切换竞态与失败回滚、Pages 确定性缓存哈希真浏览器回归及音画/性能回归。
 
 ---
 
 ## 六、分 3 期推进计划与硬性验收标准
 
-每阶段独立交付与签收，绝不跳过静帧验证直接盲写全量代码。
+每阶段独立交付与签收，绝不跳过静帧验证直接盲写全量代码。**2026-12-18 进度：国际象棋已完成 Phase 1–3 全链路落地与验收；中国象棋暗场棋盘与 Eval Bar 适配留待下一独立批次推进（当前中国象棋保持原貌）。**
 
 ### Phase 1：静帧审美 PK（硬门禁，先验定型）
 
@@ -187,7 +183,7 @@
 - **交付物**：
   - 完成 `viewer/record.mjs` `/rec/<i>/{game.pgn,analysis.jsonl}` 映射改造；
   - 落地共享 `viewer/lib/eval.js` 与双棋种默认左侧 `12px` Eval Bar（配 `--no-eval` / `eval=0` 开关）；
-  - 集成 Phase 1 胜出的 2.5D 棋子 Sprite、连续胡桃木棋盘、广播级暗场 HUD 与轻量化将死横幅（`?theme=broadcast` / `--theme broadcast`）；
+  - 集成 Phase 1 胜出的 2.5D 棋子 Sprite、连续胡桃木棋盘、广播级暗场 HUD 与轻量化将死横幅（国际象棋现已统一默认启用，支持 `?pieces=modern|sculpted` / `--pieces modern|sculpted`）；
   - 完成 `viewer/build-pages.mjs` 白名单同步与 `viewer/shot.mjs --measure` 自动断言门禁；
   - 通过既有 110 项及新增阅读器测试、50 半回合切片性能压测与 1 组完整对局试录。
 - **阶段里程碑**：完成 Phase 2 即具备直接录制高质量赛事视频的投产能力，不阻塞发片。

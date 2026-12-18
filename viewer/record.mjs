@@ -2,14 +2,14 @@
 // 默认带走子音效：按 next() 给的 sound 在棋子落地那一刻混一声，作为 AAC 音轨（docs/viewer.md「走子音效」）。
 // 用法见 HELP（node viewer/record.mjs --help）。也可 import { record } 在测试里直接调。
 import { spawn } from 'node:child_process';
-import { accessSync, constants, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, existsSync, fstatSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { isExecutableFile, resolveChromium, resolveFfmpeg, serve } from './serve.mjs';
 import { decodeText, parsePgn } from './lib/pgn.js';
-import { replay } from './lib/replay.js';
+import { analysisMatchesRep, parseAnalysisJsonl, replay } from './lib/replay.js';
 import { SOUNDS, linear } from './lib/sound.js';
 
 export const FPS = 30;
@@ -18,6 +18,7 @@ export const RATE = 48000;   // 音轨采样率
 export const ASPECTS = { '3:4': [540, 720], '9:16': [540, 960], '16:9': [960, 540] };
 const VIEWER = path.dirname(fileURLToPath(import.meta.url));
 const HOLDS = ['gap', 'openhold', 'titlehold', 'resulthold', 'summaryhold', 'anim'];   // 秒数选项，原样透传成同名网址参数
+const PIECE_SKINS = new Set(['modern', 'sculpted']);
 const STEP_TIMEOUT = 30_000;   // 页面画一格的上限；超了多半是页面卡住
 
 const HELP = `用法：node viewer/record.mjs [选项] <棋谱> [<棋谱> …] -o <输出.mp4>
@@ -42,6 +43,9 @@ const HELP = `用法：node viewer/record.mjs [选项] <棋谱> [<棋谱> …] -
   --no-sound               不要音效，出无声视频（没有音轨）
   --title                  加标题画面（网址参数 title=1）；默认不加
   --no-title               不加标题画面（默认就是这样，留着兼容旧命令）
+  --pieces <风格>          国际象棋棋子皮肤：modern（默认，现代清晰）或 sculpted（立体雕塑）
+  --no-eval                隐藏 Eval Bar（网址参数 eval=0）
+  --no-intro               跳过品牌开场（网址参数 intro=0）
   --aspect <比例>          3:4（默认，1080×1440）、9:16（1080×1920）、16:9（1920×1080）
   --scale <倍数>           像素倍数，默认 2（视口 540×720 出 1080×1440）
   --set <名=值>            再透传一个网址参数给页面（可多次），如 --set layout=compact；
@@ -66,6 +70,7 @@ export function parseCli(argv) {
     options: {
       out: { type: 'string', short: 'o' }, force: { type: 'boolean', short: 'f' },
       help: { type: 'boolean', short: 'h' }, title: { type: 'boolean' }, 'no-title': { type: 'boolean' },
+      pieces: { type: 'string' }, 'no-eval': { type: 'boolean' }, 'no-intro': { type: 'boolean' },
       aspect: { type: 'string' }, scale: { type: 'string' }, set: { type: 'string', multiple: true },
       chromium: { type: 'string' }, ffmpeg: { type: 'string' }, vol: { type: 'string' }, 'no-sound': { type: 'boolean' },
       ...Object.fromEntries(HOLDS.map((k) => [k, { type: 'string' }])),
@@ -80,6 +85,13 @@ export function parseCli(argv) {
     params[k] = values[k];
   }
   if (values.title) params.title = '1';   // 默认不加标题；--no-title 等同默认，不传参数
+  if (values.pieces !== undefined) {
+    const pieces = values.pieces.trim();
+    if (!PIECE_SKINS.has(pieces)) throw new RecordError(`--pieces 只支持 modern 或 sculpted，收到「${values.pieces}」`);
+    if (pieces !== 'modern') params.pieces = pieces;
+  }
+  if (values['no-eval']) params.eval = '0';
+  if (values['no-intro']) params.intro = '0';
   for (const kv of values.set || []) {
     const i = kv.indexOf('=');
     if (i <= 0) throw new RecordError(`--set 要写成 名=值，收到「${kv}」`);
@@ -117,12 +129,14 @@ function preflight(o) {
       if (!existsSync(f)) throw new RecordError(`目录里没有 game.pgn：${p}`);
     }
     // 解析宽松，给个不是棋谱的文件也会读出一盘空棋、照样出一段只有标题和终局的片：这里先挡掉。
-    let moves = 0;
+    let games = [], reps = [], moves = 0;
     try {
-      moves = parsePgn(decodeText(readFileSync(f))).reduce((m, g) => Math.max(m, replay(g).steps.length), 0);
+      games = parsePgn(decodeText(readFileSync(f)));
+      reps = games.map((g) => replay(g));
+      moves = reps.reduce((m, r) => Math.max(m, r.steps.length), 0);
     } catch { /* 读不了或解析炸了，都按没读到着法报 */ }
     if (!moves) throw new RecordError(`棋谱里没读到任何一盘有着法的棋（不是棋谱文件？）：${p}`);
-    return f;
+    return { pgnPath: f, games, reps };
   });
   let ffmpeg;
   try {
@@ -186,6 +200,48 @@ export function mixTrack(times, seconds, pcm, vol = 1) {
   return out;
 }
 
+// 构造录制态静态白名单（约束 1）：
+//   - 每盘输入映射为 /rec/<i>/game.pgn（1-based）；
+//   - 仅当原路径文件名匹配 /^game\.pgn$/i、单盘棋且同目录存在非软链普通文件 analysis.jsonl 并经 replay.js 预检匹配时，
+//     才将预检通过的字节内容快照存入 /rec/<i>/analysis.jsonl 只读白名单，彻底消除 TOCTOU；同目录其余文件一概不暴露。
+export function buildRecFiles(inputs) {
+  const files = {};
+  const pgnUrls = [];
+  inputs.forEach((entry, i) => {
+    const idx = i + 1;
+    const pgnPath = typeof entry === 'string' ? path.resolve(entry) : entry.pgnPath;
+    const pgnUrl = `/rec/${idx}/game.pgn`;
+    files[pgnUrl] = pgnPath;
+    pgnUrls.push(pgnUrl);
+    if (!/^game\.pgn$/i.test(path.basename(pgnPath))) return;
+    const anaPath = path.join(path.dirname(pgnPath), 'analysis.jsonl');
+    try {
+      const fd = openSync(anaPath, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+      let anaBuf;
+      try {
+        if (!fstatSync(fd).isFile()) return;
+        anaBuf = readFileSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+      let reps = typeof entry === 'string' ? null : entry.reps;
+      if (!reps) {
+        const games = parsePgn(decodeText(readFileSync(pgnPath)));
+        reps = games.map((g) => replay(g));
+      }
+      if (reps.length !== 1) return;
+      const rows = parseAnalysisJsonl(decodeText(anaBuf), anaPath);
+      if (analysisMatchesRep(rows, reps[0])) {
+        files[`/rec/${idx}/analysis.jsonl`] = {
+          buf: anaBuf,
+          type: 'text/plain; charset=utf-8',
+        };
+      }
+    } catch { /* 同目录无 analysis.jsonl、为软链、损坏或不匹配时静默降级，不阻断录屏 */ }
+  });
+  return { files, pgnUrls };
+}
+
 // 正在跑的子资源（浏览器、服务、ffmpeg、临时目录），收到中断信号时由 main 统一收掉。
 const live = new Set();
 
@@ -224,8 +280,8 @@ export async function record(o, log = (s) => process.stderr.write(s + '\n')) {
   let server = null, browser = null;
   const closeServer = () => server?.close(), closeBrowser = () => browser?.close();
   try {
-    // 站点根是空目录：只供给 /viewer/ 和命令行点名的棋谱，别的一概 404。
-    const files = Object.fromEntries(cfg.inputs.map((f, i) => [`/rec/${i + 1}.pgn`, f]));
+    // 站点根是空目录：只供给 /viewer/、命令行点名的棋谱（/rec/<i>/game.pgn）及通过预检的同目录 analysis.jsonl，别的一概 404。
+    const { files, pgnUrls } = buildRecFiles(cfg.inputs);
     server = await serve(www, { '/viewer/': VIEWER }, files);
     live.add(closeServer);
     let chromium;
@@ -248,7 +304,7 @@ export async function record(o, log = (s) => process.stderr.write(s + '\n')) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const query = new URLSearchParams({ ...o.params, rec: '1' });
-    const url = `http://127.0.0.1:${server.port}/viewer/?${query}&files=${Object.keys(files).join(',')}`;
+    const url = `http://127.0.0.1:${server.port}/viewer/?${query}&files=${pgnUrls.join(',')}`;
     await page.goto(url);
     try {
       await withTimeout(page.evaluate(() => window.viewer.ready), STEP_TIMEOUT, '页面加载');

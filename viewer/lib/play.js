@@ -6,6 +6,7 @@
 // openhold：每盘开局局面（第一步之前那格）停多久，默认跟 gap 一样（所以不在 DEFAULTS 里）；
 // 视频开头停太久读者会以为卡住，出片时可以单独调短。标题画面那格不受它管（停 titlehold）。
 export const DEFAULTS = { gap: 1.8, titlehold: 3, resulthold: 4, summaryhold: 5, anim: 0.3 };
+export const INTRO_HOLD = 2;   // 广播主题首局 3D 品牌开场默认停留秒数（静止帧复用）
 
 export function playOptions(params) {
   const sec = (k, dflt = DEFAULTS[k]) => {
@@ -23,6 +24,7 @@ export function playOptions(params) {
 // games[i] = { plies: 走得通的半回合数, over: 这盘有结果（或读到一半读不懂、要在结果格报错），
 //              captures: 第 1 … N 步各是不是吃子（可不给，按都不是吃子算） }。
 // → [{ kind, game, ply, hold, anim, sound }]，kind 依次是：
+//   首局前（仅 opt.intro === true 时插入 1 格，不在连播后续各局重复）：intro（3D 品牌开场，停 introhold，anim 0，sound null）；
 //   每盘：title（标题画面，盖在开局局面上，只在 title=1 时有；默认换成停 openhold 的开局局面，kind 记 move、ply 0；
 //        openhold 没给时按 gap）
 //        → move（第 1 … N 个半回合，各停 gap）→ result（终局横幅，这盘有结果才有）；
@@ -35,6 +37,9 @@ export function sequence(games, opt) {
   const out = [];
   const a = Math.min(opt.anim ?? 0, opt.gap);
   const cell = (kind, game, ply, hold, anim = 0, sound = null) => ({ kind, game, ply, hold, anim, sound });
+  if (opt.intro && games.length > 0) {
+    out.push(cell('intro', 0, 0, opt.introhold ?? INTRO_HOLD, 0, null));
+  }
   games.forEach((g, gi) => {
     out.push(opt.title ? cell('title', gi, 0, opt.titlehold) : cell('move', gi, 0, opt.openhold ?? opt.gap));
     for (let p = 1; p <= g.plies; p++) out.push(cell('move', gi, p, opt.gap - a, a, g.captures?.[p - 1] ? 'capture' : 'move'));

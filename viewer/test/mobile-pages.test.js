@@ -1,7 +1,7 @@
 // 手机端响应式布局、手动翻步深链接、语言切换、可见错误页，以及 GitHub Pages 子路径（/agi-chess/）打包产物端到端测试。
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -343,8 +343,13 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
 
   const tmp = mkdtempSync(join(tmpdir(), 'viewer-pages-fs-'));
   const siteDir = join(tmp, '_site');
+  const siteDir2 = join(tmp, '_site2');
   try {
     const built = buildPages(siteDir);
+    const built2 = buildPages(siteDir2);
+    assert.match(built.assetVersion, /^[0-9a-f]{10}$/);
+    assert.equal(built.assetVersion, built2.assetVersion, 'assetVersion 必须确定性一致');
+    const v = built.assetVersion;
     assert.equal(built.pgnCount, 197);
     assert.equal(built.analysisCount, 196);
     assert.equal(existsSync(join(siteDir, '.nojekyll')), true);
@@ -360,11 +365,61 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
     assert.equal(existsSync(join(siteDir, 'LICENSE')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'chess.js', 'LICENSE')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'cm-chessboard', 'LICENSE')), true);
-    assert.equal(existsSync(join(siteDir, 'vendor', 'cburnett-pieces', 'SOURCE.md')), true);
-    assert.equal(existsSync(join(siteDir, 'vendor', 'cburnett-pieces', 'build_sprite.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'cburnett-pieces')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'cm-chessboard', 'assets', 'pieces', 'cburnett.svg')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'pieces-staunton.svg')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'pieces-modern.svg')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'pieces-3d.svg')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'walnut-board.webp')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'stage-intro.webp')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'stage-summary.webp')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'SOURCE.md')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'LICENSE')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'build_pieces.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'build_pieces_modern.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'build_pieces_3d.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'render_stage_3d.py')), false);
     assert.equal(existsSync(join(siteDir, 'vendor', 'sounds', 'SOURCE.md')), true);
     assert.equal(existsSync(join(siteDir, 'node_modules')), false);
     assert.equal(existsSync(join(siteDir, 'test')), false);
+
+    // 校验 4 个 HTML 的 meta 版本号与本地 CSS/JS ?v=<assetVer> 注入
+    for (const html of ['index.html', 'series.html', 'catalog.html', '404.html']) {
+      const text = readFileSync(join(siteDir, html), 'utf8');
+      assert.ok(text.includes(`<meta name="viewer-asset-version" content="${v}">`), `${html} 缺少 viewer-asset-version meta`);
+      for (const m of text.matchAll(/<link\b[^>]*\bhref=(['"])([^'"]+\.(?:css|js)(?:[?#][^'"]*)?)\1/gi)) {
+        if (!/^(?:https?:|\/\/)/i.test(m[2])) assert.ok(m[2].includes(`?v=${v}`), `${html} link 缺 ?v=: ${m[2]}`);
+      }
+      for (const m of text.matchAll(/<script\b[^>]*\bsrc=(['"])([^'"]+\.js(?:[?#][^'"]*)?)\1/gi)) {
+        if (!/^(?:https?:|\/\/)/i.test(m[2])) assert.ok(m[2].includes(`?v=${v}`), `${html} script 缺 ?v=: ${m[2]}`);
+      }
+    }
+
+    // 校验 app/series/catalog.js 与 lib/*.js 的相对 ES 模块导入全部带 ?v=<assetVer>
+    const jsCheckList = [
+      'app.js', 'series.js', 'catalog.js',
+      ...readdirSync(join(siteDir, 'lib')).filter((f) => f.endsWith('.js')).map((f) => join('lib', f)),
+    ];
+    let importCount = 0;
+    for (const rel of jsCheckList) {
+      const lines = readFileSync(join(siteDir, rel), 'utf8').split('\n');
+      for (const line of lines) {
+        const trimmed = line.trimStart();
+        if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) continue;
+        for (const m of line.matchAll(/\b(?:from\s*|import\s*\(\s*)(['"])(\.\.?\/[^'"\n]+)\1/g)) {
+          importCount++;
+          assert.ok(m[2].endsWith(`.js?v=${v}`), `${rel} 相对导入未带 ?v=${v}: ${m[2]}`);
+        }
+      }
+    }
+    assert.ok(importCount >= 20, `importCount=${importCount}`);
+
+    // 校验 app.css 本地 vendor/broadcast-theme URL 带 ?v=<assetVer>，且不污染 SVG 片段 url(#cb-check)
+    const cssText = readFileSync(join(siteDir, 'app.css'), 'utf8');
+    assert.ok(cssText.includes(`vendor/broadcast-theme/stage-intro.webp?v=${v}`), 'app.css stage-intro.webp 缺 ?v=');
+    assert.ok(cssText.includes(`vendor/broadcast-theme/stage-summary.webp?v=${v}`), 'app.css stage-summary.webp 缺 ?v=');
+    assert.ok(cssText.includes('url(#cb-check)'), 'app.css 不应改写 #cb-check');
+    assert.equal(cssText.includes('#cb-check?v='), false);
 
     // 递归确认不含任何 .mjs、.py、package*.json、quiz-*、summary.*、judged.jsonl
     const bad = [];
@@ -377,7 +432,7 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
         } else if (
           /\.(mjs|py)$/i.test(e.name)
           || /^package.*\.json$/i.test(e.name)
-          || /summary\./i.test(e.name)
+          || /^summary\./i.test(e.name)
           || e.name === 'judged.jsonl'
         ) {
           bad.push(p);
@@ -477,6 +532,60 @@ test('/agi-chess/ 子路径端到端加载（空根 /runs/ 404）', { skip }, as
       { root: emptyRoot, mounts: { '/agi-chess/': siteDir }, prefix: '/agi-chess/' },
     );
   } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Pages 打包确定性缓存哈希真浏览器回归：全部 CSS/JS/模块/SVG/WebP/目录 JSON 均带 ?v=<assetVer> 返回 200', { skip }, async () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'viewer-pages-ver-'));
+  const emptyRoot = join(tmp, 'empty-root');
+  const siteDir = join(tmp, '_site');
+  mkdirSync(emptyRoot, { recursive: true });
+  const server = await serve(emptyRoot, { '/agi-chess/': siteDir });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors = [];
+  const seen = new Map();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('response', (res) => {
+    const u = new URL(res.url());
+    seen.set(u.pathname + u.search, res.status());
+  });
+  try {
+    const { assetVersion: v } = buildPages(siteDir);
+    const base = `http://127.0.0.1:${server.port}/agi-chess/`;
+
+    // 1) 国际象棋对局（默认 modern 皮肤）并点击切换到 sculpted 皮肤
+    await page.goto(`${base}?files=/runs/neon-xhigh-vs-carbon-high-20261119&ply=40`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.getElementById('cm-chessboard-sprite')?.dataset.pieces), 'modern');
+    await page.click('#s-pieces button[data-pieces="sculpted"]');
+    await page.waitForFunction(() => document.getElementById('cm-chessboard-sprite')?.dataset.pieces === 'sculpted', null, { timeout: 3000 });
+
+    // 2) series.html 与 catalog.html
+    await page.goto(`${base}series.html`);
+    await page.evaluate(() => window.pageReady);
+    await page.goto(`${base}catalog.html`);
+    await page.evaluate(() => window.pageReady);
+
+    assert.deepEqual(errors, []);
+    for (const rel of [
+      `app.css?v=${v}`,
+      `app.js?v=${v}`,
+      `lib/eval.js?v=${v}`,
+      `vendor/broadcast-theme/pieces-modern.svg?v=${v}`,
+      `vendor/broadcast-theme/pieces-staunton.svg?v=${v}`,
+      `vendor/broadcast-theme/walnut-board.webp?v=${v}`,
+      `lib/catalog-data.json?v=${v}`,
+      `pages.css?v=${v}`,
+      `series.js?v=${v}`,
+      `catalog.js?v=${v}`,
+    ]) {
+      assert.equal(seen.get(`/agi-chess/${rel}`), 200, `期望 /agi-chess/${rel} 返回 200，已观测请求: ${[...seen.keys()].join(', ')}`);
+    }
+  } finally {
+    await ctx.close();
+    await server.close();
     rmSync(tmp, { recursive: true, force: true });
   }
 });

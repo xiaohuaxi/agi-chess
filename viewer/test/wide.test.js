@@ -188,7 +188,7 @@ test('评注面板：标注、将军、非法重选、不认识的命令', { ski
     assert.deepEqual(n1, { nags: ['! 好棋'], who: 'Claude Opus +xhigh', warn: ['2'], raw: '[%clk 0:01:00]', why: '走中心' });
     await page.keyboard.press('End');
     await at(page, 0, 7);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#s-note .nag')].map((e) => e.textContent)), ['将军']);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#s-note .nag')].map((e) => e.textContent)), ['将死']);
     assert.match(await page.evaluate(() => document.getElementById('s-note').textContent), /终局白方胜/);
   });
 });

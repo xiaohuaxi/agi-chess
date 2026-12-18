@@ -254,3 +254,73 @@ export function totals(games, names = null, opts = null) {
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .map(({ i, ...p }) => p);
 }
+
+// 逐局轨迹中的紧凑规范短名（仅用于空间紧凑的逐局列表，对称保留双方版本号与辨识度）。
+export function shortDisplayName(name) {
+  const s = String(name ?? '').trim();
+  if (!s) return '?';
+  return s
+    .replace(/^Gemini\s+(\d+(?:\.\d+)?[a-z]?)\s+(.+)$/i, '$2 $1')
+    .replace(/^Gemini\s+(.+)$/i, '$1')
+    .replace(/^Claude\s+/i, '')
+    .replace(/^GPT-(\d+(?:\.\d+)?[a-z]?)\s+(.+)$/i, '$2 $1')
+    .replace(/^GPT\s+(.+)$/i, '$1')
+    .replace(/^Fairy-Stockfish\s*·\s*/i, 'FSF ')
+    .replace(/^Stockfish\s*·\s*/i, 'SF ')
+    .trim();
+}
+
+function hasNameOverride(game, side, names) {
+  if (!names || !names.size) return false;
+  const t = game.tags, raw = side === 'w' ? (t.Red ?? t.White ?? '?') : (t.Black ?? '?');
+  return shownName(names, raw, playerOf(game, side).name) !== undefined;
+}
+
+function compactTermination(raw, result, lang = 'zh') {
+  const L = T(lang);
+  if (!points(result)) return L.shortOngoing;
+  const why = cleanReason(raw, lang);
+  if (!why) return L.shortFinished;
+  if (/不足|Insufficient material/i.test(why)) return L.shortInsuff;
+  if (/半回合|Move limit/i.test(why)) return L.shortMoveLimit;
+  if (/非法着法|illegal moves/i.test(why)) return L.shortIllegal;
+  if (/三次|Threefold/i.test(why)) return L.shortThreefold;
+  if (/五次|Fivefold/i.test(why)) return L.shortFivefold;
+  if (/五十回合|50-move/i.test(why)) return L.shortFiftyMove;
+  if (/七十五回合|75-move/i.test(why)) return L.shortSeventyFiveMove;
+  if (/逼和|Stalemate/i.test(why)) return L.shortStalemate;
+  return why;
+}
+
+function isXiangqiGame(g) {
+  if (g && 'xiangqi' in g && g.xiangqi !== undefined) return Boolean(g.xiangqi);
+  const tags = g?.tags || {};
+  if (/chinese/i.test(tags.Game || '')) return true;
+  if ('Red' in tags) return true;
+  return Array.isArray(g?.moves) && g.moves.length > 0 && /[\u4e00-\u9fff]/.test(g.moves[0].text || '');
+}
+
+// 逐局执色与胜负和轨迹（供广播主题终局总比分页展示）。
+export function matchTrail(games, names = null, opts = null) {
+  const useDisplay = opts?.display !== false;
+  const lang = opts?.lang || 'zh';
+  return games.map((g, idx) => {
+    const res = g.result ?? g.tags.Result ?? '*';
+    const pts = points(res);
+    const white = useDisplay ? displayPlayer(g, 'w', { lang, names }) : playerOf(g, 'w', names);
+    const black = useDisplay ? displayPlayer(g, 'b', { lang, names }) : playerOf(g, 'b', names);
+    const scoreText = res === '1/2-1/2' ? '½–½' : res.includes('-') ? res.replace('-', '–') : res;
+    const winner = pts ? (pts.w === 1 ? 'w' : pts.b === 1 ? 'b' : 'draw') : null;
+    return {
+      index: idx + 1,
+      xiangqi: isXiangqiGame(g),
+      result: res,
+      scoreText,
+      winner,
+      white: { ...white, short: hasNameOverride(g, 'w', names) ? white.name : shortDisplayName(white.name) },
+      black: { ...black, short: hasNameOverride(g, 'b', names) ? black.name : shortDisplayName(black.name) },
+      reason: cleanReason(g.tags.Termination, lang),
+      shortReason: compactTermination(g.tags.Termination, res, lang),
+    };
+  });
+}

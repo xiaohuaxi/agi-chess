@@ -2,7 +2,8 @@
 // 用法：node viewer/build-pages.mjs [输出目录]（默认输出到仓库根下 _site/）。
 // 把阅读器静态资源平铺到站点根，并仅从 git ls-files runs/ 拷入已跟踪的 game.pgn 与 analysis.jsonl。
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,7 +13,7 @@ const DEFAULT_OUT = path.join(ROOT, '_site');
 
 const VIEWER_FILES = ['index.html', 'series.html', 'catalog.html', '404.html', 'og-card.png', 'app.css', 'pages.css', 'app.js', 'series.js', 'catalog.js'];
 const VIEWER_DIRS = ['lib', 'vendor'];
-const FORBIDDEN_NAMES = new Set(['node_modules', 'test', 'package.json', 'package-lock.json']);
+const FORBIDDEN_NAMES = new Set(['node_modules', 'test', '__pycache__', '.tmp_render', 'package.json', 'package-lock.json']);
 const PAGES_BASE_URL = 'https://xiaohuaxi.github.io/agi-chess/';
 const REDIRECT_PAGES = [
   { dir: 'catalog', target: 'catalog.html', title: 'All Games Catalog · agi-chess', label: 'All Games Catalog (全部对局目录)' },
@@ -46,7 +47,7 @@ function makeRedirectHtml({ target, title, label }) {
 `;
 }
 
-function isForbiddenEntry(name) {
+export function isForbiddenEntry(name) {
   return FORBIDDEN_NAMES.has(name) || /\.mjs$/i.test(name) || /\.py$/i.test(name) || /^package.*\.json$/i.test(name);
 }
 
@@ -77,6 +78,104 @@ function measureDir(dir) {
   return { files, bytes };
 }
 
+function collectFilesSorted(baseDir, relPrefix, out) {
+  const dir = relPrefix ? path.join(baseDir, relPrefix) : baseDir;
+  for (const ent of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    const rel = relPrefix ? `${relPrefix}/${ent.name}` : ent.name;
+    if (ent.isDirectory()) collectFilesSorted(baseDir, rel, out);
+    else if (ent.isFile()) out.push(rel);
+  }
+}
+
+function computeAssetVersion(outDir) {
+  const files = [...VIEWER_FILES];
+  for (const d of VIEWER_DIRS) collectFilesSorted(outDir, d, files);
+  files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const hash = createHash('sha256');
+  for (const rel of files) {
+    hash.update(rel);
+    hash.update('\0');
+    hash.update(readFileSync(path.join(outDir, rel)));
+    hash.update('\0');
+  }
+  return hash.digest('hex').slice(0, 10);
+}
+
+function appendVerToUrl(url, ver) {
+  if (!url || /^(?:https?:|\/\/|data:|#)/i.test(url) || /[?&]v=/.test(url)) return url;
+  const hashIdx = url.indexOf('#');
+  const base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+  const hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+  return `${base}${base.includes('?') ? '&' : '?'}v=${ver}${hash}`;
+}
+
+function rewriteHtml(src, ver) {
+  let out = src;
+  if (!/<meta\s+name=["']viewer-asset-version["']/i.test(out)) {
+    out = out.replace(/<\/head>/i, `<meta name="viewer-asset-version" content="${ver}">\n</head>`);
+  }
+  out = out.replace(/<link\b[^>]*>/gi, (tag) => tag.replace(
+    /\bhref=(['"])([^'"]+\.(?:css|js)(?:[?#][^'"]*)?)\1/i,
+    (m, q, url) => `href=${q}${appendVerToUrl(url, ver)}${q}`,
+  ));
+  out = out.replace(/<script\b[^>]*>/gi, (tag) => tag.replace(
+    /\bsrc=(['"])([^'"]+\.js(?:[?#][^'"]*)?)\1/i,
+    (m, q, url) => `src=${q}${appendVerToUrl(url, ver)}${q}`,
+  ));
+  return out;
+}
+
+function rewriteJsImports(src, ver) {
+  return src.split('\n').map((line) => {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return line;
+    return line.replace(
+      /(\b(?:from\s*|import\s*\(\s*))(['"])(\.\.?\/[^'"?\n]+\.js)\2/g,
+      `$1$2$3?v=${ver}$2`,
+    );
+  }).join('\n');
+}
+
+function rewriteCssUrls(src, ver) {
+  return src.replace(
+    /url\(\s*(['"]?)([^)'"]+?)\1\s*\)/g,
+    (m, q, raw) => {
+      const target = raw.trim();
+      if (!target || /^(?:https?:|\/\/|data:|#)/i.test(target) || /[?&]v=/.test(target)) return m;
+      return `url(${q}${appendVerToUrl(target, ver)}${q})`;
+    },
+  );
+}
+
+function injectAssetVersion(outDir, ver) {
+  for (const html of ['index.html', 'series.html', 'catalog.html', '404.html']) {
+    const full = path.join(outDir, html);
+    writeFileSync(full, rewriteHtml(readFileSync(full, 'utf8'), ver), 'utf8');
+  }
+  const jsFiles = ['app.js', 'series.js', 'catalog.js'];
+  for (const rel of ['lib', path.join('vendor', 'cm-chessboard', 'src')]) {
+    const dir = path.join(outDir, rel);
+    if (!existsSync(dir)) continue;
+    const found = [];
+    collectFilesSorted(outDir, rel.split(path.sep).join('/'), found);
+    for (const f of found) {
+      if (f.endsWith('.js')) jsFiles.push(f);
+    }
+  }
+  for (const rel of jsFiles) {
+    const full = path.join(outDir, rel);
+    const before = readFileSync(full, 'utf8');
+    const after = rewriteJsImports(before, ver);
+    if (after !== before) writeFileSync(full, after, 'utf8');
+  }
+  for (const css of ['app.css', 'pages.css']) {
+    const full = path.join(outDir, css);
+    const before = readFileSync(full, 'utf8');
+    const after = rewriteCssUrls(before, ver);
+    if (after !== before) writeFileSync(full, after, 'utf8');
+  }
+}
+
 export function buildPages(targetDir = DEFAULT_OUT) {
   const outDir = path.resolve(targetDir);
   const inRepo = outDir === ROOT || outDir.startsWith(ROOT + path.sep);
@@ -96,6 +195,8 @@ export function buildPages(targetDir = DEFAULT_OUT) {
   for (const d of VIEWER_DIRS) {
     copyTreeFiltered(path.join(VIEWER, d), path.join(outDir, d));
   }
+  const assetVer = computeAssetVersion(outDir);
+  injectAssetVersion(outDir, assetVer);
   for (const spec of REDIRECT_PAGES) {
     const dir = path.join(outDir, spec.dir);
     mkdirSync(dir, { recursive: true });
@@ -123,12 +224,12 @@ export function buildPages(targetDir = DEFAULT_OUT) {
   }
 
   const { files: totalFiles, bytes: totalBytes } = measureDir(outDir);
-  return { outDir, pgnCount, analysisCount, totalFiles, totalBytes };
+  return { outDir, assetVersion: assetVer, pgnCount, analysisCount, totalFiles, totalBytes };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = process.argv[2];
   const res = buildPages(arg ? path.resolve(arg) : path.join(ROOT, '_site'));
   const mb = (res.totalBytes / (1024 * 1024)).toFixed(2);
-  console.log(`Built Pages site at ${res.outDir}: ${res.totalFiles} files (${mb} MiB), ${res.pgnCount} game.pgn, ${res.analysisCount} analysis.jsonl`);
+  console.log(`Built Pages site at ${res.outDir} (v=${res.assetVersion}): ${res.totalFiles} files (${mb} MiB), ${res.pgnCount} game.pgn, ${res.analysisCount} analysis.jsonl`);
 }

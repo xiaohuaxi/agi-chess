@@ -1,7 +1,7 @@
 // 无引擎对阵总览页（series.html）：国际象棋 / 中国象棋分栏、同赛程循环赛速览、标准对称番棋主榜、独立引擎等级分锚点、折叠探索局。
 import { T, langOf } from './lib/i18n.js';
 import { fmtScore } from './lib/match.js';
-import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref } from './lib/nav.js';
+import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref, withAssetVer } from './lib/nav.js';
 
 const DATA_URL = new URL('./lib/catalog-data.json', VIEWER_DIR).href;
 const params = new URLSearchParams(location.search);
@@ -366,7 +366,7 @@ function render() {
 async function init() {
   document.documentElement.lang = L.htmlLang;
   document.title = P.seriesTitle;
-  const res = await fetch(DATA_URL);
+  const res = await fetch(withAssetVer(DATA_URL));
   if (!res.ok) throw new Error(`Failed to load catalog-data.json: ${res.status}`);
   catalog = await res.json();
   renderHeader(catalog.counts.total);

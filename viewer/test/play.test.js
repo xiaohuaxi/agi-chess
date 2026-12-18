@@ -125,8 +125,8 @@ async function walk(page) {
   });
 }
 
-test('录制接口：单盘默认参数（默认没有标题画面）', { skip }, async () => {
-  await withPage(`rec=1&files=${FIX}chess-sample.pgn`, async (page) => {
+test('录制接口：单盘默认参数（intro=0 无开场无标题画面）', { skip }, async () => {
+  await withPage(`rec=1&intro=0&files=${FIX}chess-sample.pgn`, async (page) => {
     const res = await page.evaluate(() => ({
       sprite: !!document.getElementById('cm-chessboard-sprite'), fonts: document.fonts.status,
       done: window.viewer.done, title: !document.getElementById('title').hidden,
@@ -155,27 +155,27 @@ test('录制接口：单盘自定时长、title=1 有标题画面，result 那�
 
 test('录制接口：连播（一个文件多盘 + 多个文件、两种棋），title=0，end 画总比分', { skip }, async () => {
   const files = ['layout-extreme-chess.pgn', 'xq-sample.pgn'];
-  await withPage(`rec=1&title=0&gap=0.5&resulthold=1&summaryhold=7&files=${files.map((f) => FIX + f).join(',')}`, async (page) => {
+  await withPage(`rec=1&intro=0&title=0&gap=0.5&resulthold=1&summaryhold=7&files=${files.map((f) => FIX + f).join(',')}`, async (page) => {
     const counts = files.flatMap(plies);
     assert.equal(counts.length, 13);
     assert.deepEqual(await walk(page), expected(counts, { title: false, gap: 0.5, resulthold: 1, summaryhold: 7 }));
     const end = await page.evaluate(() => ({
       summary: document.getElementById('stage').classList.contains('summary'),
-      kind: document.querySelector('#summary .s-kind').textContent, done: window.viewer.done,
+      eyebrow: document.querySelector('#summary .bc-sum-eyebrow').textContent, done: window.viewer.done,
     }));
-    assert.deepEqual(end, { summary: true, kind: '国际象棋 / 中国象棋', done: true });
+    assert.deepEqual(end, { summary: true, eyebrow: '国际象棋 / 中国象棋 · 共 13 局', done: true });
   });
 });
 
 test('录制接口：连播 openhold=0.2，每盘开局局面那格都停 0.2，其余照 gap', { skip }, async () => {
   const files = ['chess-sample.pgn', 'xq-sample.pgn'];
-  await withPage(`rec=1&gap=0.5&openhold=0.2&files=${files.map((f) => FIX + f).join(',')}`, async (page) => {
+  await withPage(`rec=1&intro=0&gap=0.5&openhold=0.2&files=${files.map((f) => FIX + f).join(',')}`, async (page) => {
     assert.deepEqual(await walk(page), expected(files.flatMap(plies), { gap: 0.5, openhold: 0.2 }));
   });
 });
 
 test('拖文件进页面：换成拖进来的棋谱、从头播（title=1 时照样有标题）', { skip }, async () => {
-  await withPage(`rec=1&title=1&files=${FIX}chess-sample.pgn`, async (page) => {
+  await withPage(`rec=1&intro=0&title=1&files=${FIX}chess-sample.pgn`, async (page) => {
     await page.evaluate(() => window.viewer.next());
     const texts = ['xq-sample.pgn', 'chess-sample.pgn'].map((f) => readFileSync(join(ROOT, FIX, f), 'utf8'));
     const dt = await page.evaluateHandle(([a, b]) => {
@@ -191,7 +191,7 @@ test('拖文件进页面：换成拖进来的棋谱、从头播（title=1 时照
 });
 
 test('拖文件进页面：默认没有标题画面', { skip }, async () => {
-  await withPage(`rec=1&files=${FIX}chess-sample.pgn`, async (page) => {
+  await withPage(`rec=1&intro=0&files=${FIX}chess-sample.pgn`, async (page) => {
     await page.evaluate(() => window.viewer.next());
     const text = readFileSync(join(ROOT, FIX, 'xq-sample.pgn'), 'utf8');
     const dt = await page.evaluateHandle((a) => {
