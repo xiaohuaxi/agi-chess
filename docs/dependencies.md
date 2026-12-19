@@ -2,7 +2,7 @@
 
 # 依赖与第三方材料
 
-核对日期：2026-11-05，2026-11-08 许可方案落定，2026-12-18 增量核对 `viewer/vendor/broadcast-theme/` 视觉资产；发布影响与组合边界见 [许可复核](license-review.md)。
+核对日期：2026-11-05，2026-11-08 许可方案落定，2026-12-19 增量核对 `viewer/vendor/broadcast-theme/` 视觉资产；发布影响与组合边界见 [许可复核](license-review.md)。
 
 ## Python 与引擎
 
@@ -24,8 +24,9 @@
 | chess.js 1.4.0 | vendored；[SOURCE](../viewer/vendor/chess.js/SOURCE.md) 有 npm 哈希 | BSD-2-Clause，已附 LICENSE |
 | cm-chessboard 8.15.1 | vendored；[SOURCE](../viewer/vendor/cm-chessboard/SOURCE.md) 有 commit 与一处本地改动（默认棋子指向本仓原创 MIT `pieces-modern.svg`） | MIT，已附 LICENSE；未采用其自带非宽松许可棋子 |
 | `broadcast-theme` 原创 2.5D Staunton 棋子双皮肤与生成脚本 | vendored（本仓原创：`pieces-modern.svg` Modern 默认、`pieces-staunton.svg` Sculpted 可选及 `build_pieces_modern.py` / `build_pieces.py`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有规格与 SHA-256 | MIT（本仓原创，无第三方图形或字体依赖），已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) |
-| `broadcast-theme` 连续胡桃木棋盘纹理（`walnut-board.webp`） | vendored（派生自 Poly Haven `european_walnut_veneer_04`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有原图 URL、哈希与加工参数 | CC0 1.0 Universal（Public Domain 派生），已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) |
-| `broadcast-theme` 离线 3D 暗场舞台底图与渲染脚本 | vendored（`stage-intro.webp`、`stage-summary.webp`、`render_stage_3d.py`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有上游 commit、SHA-256 与复现命令 | MIT：`stage-intro.webp` 为 Gemini 图像生成本仓原创（MIT）；`stage-summary.webp` 基于 `clarkerubber/Staunton-Pieces`（MIT，锁定 commit `cef2c79445380c5bffec461a80c7c91caf89b3b2`，仅引 `King.STL`）经 Blender 离线渲染，已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE)；整目录未引入任何 GPL / AGPL / CC BY-NC-SA 资产 |
+| `broadcast-theme` 国际象棋连续胡桃木棋盘纹理（`walnut-board.webp`） | vendored（派生自 Poly Haven `european_walnut_veneer_04`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有原图 URL、哈希与加工参数 | CC0 1.0 Universal（Public Domain 派生），已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE) |
+| `broadcast-theme` 离线 3D / 暗场舞台底图、中象自然实木盘面与生成脚本 | vendored（`stage-intro.webp`、`stage-summary.webp`、`render_stage_3d.py`；中象 `xq-wood-board.webp`、`xq-stage-summary.webp` 与 `scripts/build_xq_assets.py`）；[SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) 有上游 commit、SHA-256 与复现命令 | MIT：`stage-intro.webp`（Gemini 图像生成）、`xq-wood-board.webp`（本仓原创程序化温润浅原木 `#D2B992` 中象实木盘面）、`xq-stage-summary.webp` 与 `scripts/build_xq_assets.py`（中象实木盘面与东方暗场底图独立可复现生成脚本）均为本仓原创 MIT；`stage-summary.webp` 基于 `clarkerubber/Staunton-Pieces`（MIT，锁定 commit `cef2c79445380c5bffec461a80c7c91caf89b3b2`，仅引 `King.STL`）经 Blender 离线渲染，已附 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE)；整目录未引入任何 GPL / AGPL / CC BY-NC-SA 资产 |
+| `broadcast-theme` 中象 36 字预烘焙居中楷体矢量轮廓（`xq-glyphs.js`）与提取脚本 | vendored（`xq-glyphs.js` 从 [LXGW WenKai TC](https://github.com/lxgw/LxgwWenkaiTC) `v1.530` `LXGWWenKaiTC-Medium.ttf` 离线提取，配 `scripts/extract_xq_glyphs.py`）；源 TTF SHA-256、36 字清单与产物哈希见 [SOURCE](../viewer/vendor/broadcast-theme/SOURCE.md) | **SIL Open Font License 1.1**（仅 `xq-glyphs.js` 单独适用，无 RFN：`xq-glyphs.js` 文件头保留 LXGW WenKai 与上游 [Klee One](https://github.com/fontworks-fonts/Klee) 双版权声明与 SIL OFL 1.1 许可指针，完整 OFL 1.1 许可全文及双版权声明附于同目录 [LICENSE](../viewer/vendor/broadcast-theme/LICENSE)，不影响宿主代码与其余素材许可）；`scripts/extract_xq_glyphs.py` 为本仓原创 MIT 且由 `build-pages.mjs` 过滤不打入 `_site/` |
 | el_boss 三个 MP3 | vendored；[SOURCE](../viewer/vendor/sounds/SOURCE.md) 有逐音来源、哈希 | CC0 1.0；本轮沿用仓库既有逐项来源核验 |
 | Node.js >= 22 | 外部运行环境，不入库（2026-11-05 实测 24.20.0） | 跑 `viewer/` 测试与录制脚本；`node --test 'viewer/test/*.test.js'` 的引号通配需 Node 22+（若使用 Node 18/20 可去掉单引号运行 `node --test viewer/test/*.test.js`） |
 | playwright-core 1.58.2 | 本体不入库；`viewer/package-lock.json` 固定版本 | Apache-2.0，录制/测试开发依赖；旧实验目录另声明 `^1.61.1`，不是正式阅读器版本 |
@@ -38,7 +39,7 @@
 ## 研究数据
 
 - [第一批国际象棋题库](../data/batch1/chess.jsonl)选自 [Lichess 公开谜题库](https://database.lichess.org/#puzzles)，上游按 CC0 提供。选取日期为 2026-09-25，筛选与抽样规则见[第一批选题脚本](../data/batch1/select_positions.py)；数据库会更新，已入库 JSONL 才是本批固定题目。第二批继承的 Lichess 谜题也保留该来源，筛选依据见[第二批选题脚本](../data/batch2/select_positions.py)。
-- 两批中国象棋题及第二批新增的国际象棋整盘局面来自本研究及其前序研究的历史对局，来源与选取条件记在对应 JSONL 和选题脚本中。`runs/` 已随仓入库全部 86 个正式模型对局目录（192 盘 `game.pgn` 与 191 份引擎分析 `analysis.jsonl`）及 9 批局面题判卷结果（50 份 `judged.jsonl` 与 9 份 `report.txt`）；仅底层过程事件流 `game.jsonl`、纯引擎互弈标定原始对局及录屏 `.mp4` 未入库。这里说明来源，不把 Lichess 之外的材料一并宣称为 CC0；本仓自有研究数据采用根目录 MIT 许可，证据边界见[研究索引](research.md)。
+- 两批中国象棋题及第二批新增的国际象棋整盘局面来自本研究及其前序研究的历史对局，来源与选取条件记在对应 JSONL 和选题脚本中。`runs/` 已随仓入库全部 91 个正式模型对局目录（197 盘 `game.pgn` 与 196 份引擎分析 `analysis.jsonl`）及 9 批局面题判卷结果（50 份 `judged.jsonl` 与 9 份 `report.txt`）；仅底层过程事件流 `game.jsonl`、纯引擎互弈标定原始对局及录屏 `.mp4` 未入库。这里说明来源，不把 Lichess 之外的材料一并宣称为 CC0；本仓自有研究数据采用根目录 MIT 许可，证据边界见[研究索引](research.md)。
 - [人类评级刻度数据](../analysis/rating/human-scale.json)含带出处的第三方统计数据；引用来源不等于获得任意再许可权，研究引用与重新打包数据分别判断。
 
 本清单不是完整二进制 SBOM，不覆盖未来容器基础镜像及传递依赖。

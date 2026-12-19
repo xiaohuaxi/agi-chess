@@ -43,22 +43,7 @@
   --title-bg: var(--banner-bg); --title-shadow: 0 3px 12px rgba(0, 0, 0, 0.35); --title-weak: #e6e1d8;
   /* 标题卡片第一行「第 N 局 · 共 M 局」：比名字 24 小、比「对」17 略大（用户 2026-09-30 要求放大，原来同顶部细条 13 / 20） */
   --title-head-size: 18px; --title-head-lh: 26px;
-  /* 总比分画面 */
-  --sum-kind-size: 24px; --sum-title-size: 20px; --sum-name-size: 26px; --sum-score-size: 56px;
-  /* 国际象棋棋盘：照 lichess 默认的 brown 主题（chessground.brown.css 与 lila 的 brown.png 取色） */
-  --cb-light: #f0d9b5; --cb-dark: #b58863;
-  --cb-last: rgba(155, 199, 0, 0.41);     /* lichess 上一步：起止两格盖黄绿色 */
-  /* 中国象棋：照象棋巫师 / 象棋小巫师（xqbase）取色 */
-  --xq-font: "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "Kaiti TC", "AR PL UKai CN", "AR PL UKai HK", "AR PL UKai TW", "AR PL KaitiM GB", "TW-Kai", "FandolKai-Regular", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", serif;  /* 棋子、河界、路数 */
   --sans: -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
-  --title-font: -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "WenQuanYi Micro Hei", sans-serif;
-  --xq-bg: #f6d49b; --xq-line: #3b2a17; --xq-file-color: #5a4126;
-  --xq-red-hi: #f7c8a0; --xq-red-lo: #d98d5a;       /* 红方棋子木面（偏橙红） */
-  --xq-black-hi: #fad9a0; --xq-black-lo: #e0a651;   /* 黑方棋子木面（偏金黄） */
-  --xq-mated-hi: #e4e4e4; --xq-mated-lo: #9a9a9a;   /* 被将死的将 / 帅变灰 */
-  --xq-red-ink: #b8200f; --xq-black-ink: #1c1a17;
-  --xq-last: #1f4fe0;                     /* 上一步：起点、落点的蓝色角框 */
-  --xq-check: rgba(230, 30, 20, 0.6);     /* 被将军的将 / 帅外圈红晕 */
 }
 
 html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -98,7 +83,6 @@ html[lang="en"], html[lang="en"] body { font-family: -apple-system, system-ui, "
 /* 非录屏阅读器（桌面宽版与手机态）在 +effort 前补 5px 细间距，与 Series Board / Catalog 一致；严禁影响 layout=compact 与 rec=1 */
 #stage:not(.compact) .bar .effort,
 #stage:not(.compact) #banner .b-name .effort,
-#stage:not(.compact) #summary .s-row .effort,
 #stage:not(.compact) #title .t-row .effort { margin-left: 5px; }
 .win { flex: none; margin-left: 10px; font-size: var(--tag-size); line-height: 1; padding: 4px 6px; border-radius: 4px;
   background: var(--win-bg); color: #fff; }
@@ -123,30 +107,6 @@ html[lang="en"], html[lang="en"] body { font-family: -apple-system, system-ui, "
 #stage.compact.xq > .bar { --row1-lh: var(--xq-row1-lh); --row2-lh: var(--xq-row2-lh); --row-gap: var(--xq-row-gap); }
 #board-xq svg { display: block; width: 100%; height: 100%; }
 
-.cm-chessboard.default .board .square.white { fill: var(--cb-light); }
-.cm-chessboard.default .board .square.black { fill: var(--cb-dark); }
-.cm-chessboard.default .coordinates .coordinate.white { fill: var(--cb-dark); }
-.cm-chessboard.default .coordinates .coordinate.black { fill: var(--cb-light); }
-.cm-chessboard .markers .marker.marker-last { fill: var(--cb-last); opacity: 1; }
-.cm-chessboard .markers .marker.marker-check { fill: url(#cb-check); opacity: 1; }
-
-.xq-bg { fill: var(--xq-bg); }
-.xq-lines line, .xq-lines polyline { stroke: var(--xq-line); stroke-width: 0.024; fill: none; }
-.xq-frame { fill: none; stroke: var(--xq-line); stroke-width: 0.05; }
-.xq-river { font-family: var(--xq-font); font-size: 0.36px; fill: var(--xq-line); text-anchor: middle; dominant-baseline: central; }
-.xq-file { font-family: var(--xq-font); font-size: 0.3px; fill: var(--xq-file-color); text-anchor: middle; dominant-baseline: central; }
-.xq-check { fill: var(--xq-check); }
-.xq-last { fill: none; stroke: var(--xq-last); stroke-width: 0.05; stroke-linecap: square; }
-.xq-shadow { fill: rgba(0, 0, 0, 0.35); }
-.xq-face { stroke: rgba(90, 50, 10, 0.55); stroke-width: 0.025; }
-.xq-face-hi.red { stop-color: var(--xq-red-hi); } .xq-face-lo.red { stop-color: var(--xq-red-lo); }
-.xq-face-hi.black { stop-color: var(--xq-black-hi); } .xq-face-lo.black { stop-color: var(--xq-black-lo); }
-.xq-face-hi.mated { stop-color: var(--xq-mated-hi); } .xq-face-lo.mated { stop-color: var(--xq-mated-lo); }
-.xq-ring { fill: none; stroke-width: 0.03; }
-.xq-glyph { font-family: var(--xq-font); font-weight: 700; font-size: 0.56px; text-anchor: middle; dominant-baseline: central; }
-.xq-piece.red .xq-ring { stroke: var(--xq-red-ink); } .xq-piece.red .xq-glyph { fill: var(--xq-red-ink); }
-.xq-piece.black .xq-ring { stroke: var(--xq-black-ink); } .xq-piece.black .xq-glyph { fill: var(--xq-black-ink); }
-
 /* ---- 终局横幅：第一行「黑方胜 · 将死」，第二行胜方名字（和棋没有这行） ---- */
 #banner { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); padding: 10px 24px;
   background: var(--banner-bg); color: #fff; text-align: center; text-shadow: var(--banner-shadow); }
@@ -161,13 +121,6 @@ html[lang="en"], html[lang="en"] body { font-family: -apple-system, system-ui, "
 /* ---- 总比分画面（多盘连播播完后的一格） ---- */
 #summary { flex: 1 1 0; display: flex; flex-direction: column; justify-content: center; padding: 0 var(--pad-x); gap: 18px; }
 #summary[hidden], #intro[hidden], #eval-bar[hidden] { display: none !important; }
-#summary .s-kind { text-align: center; font-size: var(--sum-kind-size); line-height: 32px; color: var(--text); margin-bottom: -10px; }
-#summary .s-title { text-align: center; font-size: var(--sum-title-size); line-height: 28px; color: var(--text-weak); }
-#summary .s-row { display: flex; align-items: center; height: 72px; padding: 0 20px; background: var(--bar-bg); border-radius: 8px; }
-#summary .s-row.top { background: var(--bar-active-bg); box-shadow: inset 4px 0 0 var(--accent); }
-#summary .s-row .name { font-size: var(--sum-name-size); flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
-#summary .s-row .effort { flex: none; font-size: var(--effort-size); color: var(--text-weak); white-space: nowrap; }
-#summary .s-row .score { font-size: var(--sum-score-size); line-height: 72px; }
 #stage.summary > .bar, #stage.summary > #board-area,
 #stage.intro > .bar, #stage.intro > #board-area, #stage.intro > #strip { display: none !important; }
 
@@ -338,7 +291,6 @@ html.mobile-scroll, html.mobile-scroll body {
   --disc: 11px;
   --banner-size: 20px; --banner-why-size: 15px; --banner-name-size: 17px;
   --title-head-size: 15px; --title-head-lh: 22px;
-  --sum-kind-size: 20px; --sum-title-size: 17px; --sum-name-size: 20px; --sum-score-size: 40px;
   width: 100%;
   max-width: 540px;
   min-height: 100vh;
@@ -366,19 +318,7 @@ html.mobile-scroll, html.mobile-scroll body {
   pointer-events: none;
 }
 #stage.mobile #board-xq {
-  width: calc(100% - 16px);
-  height: auto;
-  aspect-ratio: auto !important;
-  margin: 6px auto;
-  padding: 6px 8px;
-  background: var(--xq-bg);
-  border-radius: 4px;
-  box-sizing: border-box;
   pointer-events: none;
-}
-#stage.mobile #board-xq svg {
-  width: 100%;
-  height: auto;
 }
 #stage.mobile > #summary {
   flex: none;
@@ -513,25 +453,22 @@ html.mobile-scroll, html.mobile-scroll body {
   }
 }
 
-/* ================================================================ Broadcast 暗场 2.5D 主题（国际象棋唯一默认主题）
-   仅在 html.theme-broadcast 激活（国象对局、首局 3D 品牌开场与终局总比分页）；中国象棋保持原貌零影响。
+/* ================================================================ Broadcast 暗场 2.5D 主题（国际象棋与中国象棋统一默认主题）
+   在 html.theme-broadcast 激活（国象/中象对局、国象首局 3D 品牌开场与终局总比分页）。
    对齐 post-studio 护眼暗场标尺：全局零 #FFFFFF、主文字 <= 220（#DCDCDC）、弱注 >= 158（#ACACAC / #A0A0A0），
    面板边框与分隔线采用四级实色中性灰（控件 #4E4E4E / 主分隔 #3E3E3E / 面板外框 #383838 / 细分隔 #323232）。
-   严格遵守：无任何 CSS @keyframes 无限循环动效，保证 4,649 PNG 静止帧复用性能红线。
+   严格遵守：无任何 CSS @keyframes 无限循环动效与 SVG <filter>，保证静止帧复用性能红线。
    .compact 540×720 像素账：
-     纵向：24 (#strip) + 76 (#bar-top) + 544 (#board-area) + 76 (#bar-bottom) = 720px
-     横向：4 + 12 (#eval-bar, 高 516px) + 4 + 516 (#board-chess 含 2px 倒角框) + 4 = 540px（单格 64px，390px 等效 46.22px） */
+     国象：纵 24 + 76 + 544 + 76 = 720px；横 4 + 12 + 4 + 516 + 4 = 540px
+     中象：纵 24 + 62 + 572 + 62 = 720px；横 19 + 12 + 8 + 482 + 19 = 540px（零缩盘） */
 html.theme-broadcast {
   --bc-stage-bg: #101318;
   --bc-bar-bg: #161A20;
-  --bc-bar-active: #232A34;
   /* post-studio 四级实色中性灰线条（R==G==B） */
   --bc-border-control: #4E4E4E;
   --bc-border-divider: #3E3E3E;
   --bc-border-panel: #383838;
   --bc-border-hairline: #323232;
-  --bc-border-subtle: var(--bc-border-panel);
-  --bc-border-mid: var(--bc-border-control);
   /* post-studio 纯中性灰文字阶梯（R==G==B，上限 220，下限 160 >= 158） */
   --bc-text-primary: #DCDCDC;
   --bc-text-strong: #D2D2D2;
@@ -541,11 +478,6 @@ html.theme-broadcast {
   --bc-text-muted: #A0A0A0;
   --bc-amber: #E8A838;
   --bc-amber-bright: #DEB062;
-  --bc-copper: #B2754C;
-  --bc-check: #D14C44;
-  --bc-win: #2F7D4E;
-  --bc-eval-black: #2B323E;
-  --bc-eval-white: #C4CCD6;
 
   --bg: #101318;
   --bar-bg: #161A20;
@@ -568,9 +500,6 @@ html.theme-broadcast {
   --row-gap: 3px;
   --pad-x: 15px;
   --disc: 13px;
-  --cb-light: #C4AB89;
-  --cb-dark: #705343;
-  --cb-last: rgba(232, 168, 56, 0.24);
 }
 
 html.theme-broadcast,
@@ -618,7 +547,7 @@ html.theme-broadcast .nav-pill.back-link {
   border-color: var(--bc-border-control);
 }
 
-/* ---- 侧栏 3 项分段棋子风格控件（雕塑 | 现代 | 3D） ---- */
+/* ---- 侧栏 2 项分段风格控件（国象「现代 | 雕塑」/ 中象「新版 | 旧版」）与顶栏紧凑防 3 行挤压 ---- */
 html.theme-broadcast #s-head {
   flex-wrap: wrap;
   gap: 6px 8px;
@@ -630,6 +559,10 @@ html.theme-broadcast #s-head select {
   color: var(--bc-text-primary);
   background: #1B2028;
   border-color: var(--bc-border-control);
+}
+html.theme-broadcast #stage.wide #s-head select {
+  flex: 1 1 112px;
+  min-width: 112px;
 }
 html.theme-broadcast .pieces-seg {
   display: inline-flex;
@@ -711,9 +644,15 @@ html.theme-broadcast #s-players .p .disc.white {
   background: radial-gradient(circle at 35% 30%, #D2D2D2 0%, #B8B8B8 100%);
   box-shadow: 0 0 0 1px var(--bc-border-control);
 }
+html.theme-broadcast #s-players .p .disc.red {
+  background-color: var(--disc-red);
+  background-image: radial-gradient(circle at 35% 30%, #D95449 0%, #9E2922 100%);
+  box-shadow: 0 0 0 1px rgba(226, 152, 140, 0.45), 0 1px 3px rgba(0, 0, 0, 0.55);
+}
 html.theme-broadcast #s-players .p .disc.black {
-  background: radial-gradient(circle at 35% 30%, #262C36 0%, #12161D 100%);
-  box-shadow: 0 0 0 1.5px var(--bc-text-muted);
+  background-color: #161412;
+  background-image: radial-gradient(circle at 32% 28%, #585049 0%, #1F1B18 55%, #0B0A09 100%);
+  box-shadow: 0 0 0 1px #8E857B, inset 0 1px 1.5px rgba(226, 214, 196, 0.32), 0 1px 3px rgba(0, 0, 0, 0.72);
 }
 html.theme-broadcast #s-moves {
   font-size: 14.5px;
@@ -924,9 +863,15 @@ html.theme-broadcast .bar .disc.white {
   background: radial-gradient(circle at 35% 30%, #D2D2D2 0%, #B8B8B8 100%);
   box-shadow: 0 0 0 1px var(--bc-border-control), 0 1px 3px rgba(0, 0, 0, 0.5);
 }
+html.theme-broadcast .bar .disc.red {
+  background-color: var(--disc-red);
+  background-image: radial-gradient(circle at 35% 30%, #D95449 0%, #9E2922 100%);
+  box-shadow: 0 0 0 1px rgba(226, 152, 140, 0.45), 0 1px 3px rgba(0, 0, 0, 0.55);
+}
 html.theme-broadcast .bar .disc.black {
-  background: radial-gradient(circle at 35% 30%, #262C36 0%, #12161D 100%);
-  box-shadow: 0 0 0 1.5px var(--bc-text-muted), 0 1px 3px rgba(0, 0, 0, 0.65);
+  background-color: #161412;
+  background-image: radial-gradient(circle at 32% 28%, #585049 0%, #1F1B18 55%, #0B0A09 100%);
+  box-shadow: 0 0 0 1px #8E857B, inset 0 1px 1.5px rgba(226, 214, 196, 0.32), 0 1px 3px rgba(0, 0, 0, 0.72);
 }
 html.theme-broadcast .bar .name {
   font-weight: 600;
@@ -1673,6 +1618,22 @@ html.theme-broadcast .bc-sum-caps {
   flex-direction: column;
   gap: 7px;
 }
+html.theme-broadcast .bc-sum-caps[hidden] {
+  display: none;
+}
+html.theme-broadcast .bc-sum-more {
+  align-self: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--bc-amber-bright);
+  background: rgba(216, 162, 78, 0.14);
+  border: 1px solid rgba(216, 162, 78, 0.36);
+  text-align: center;
+  flex: none;
+}
 html.theme-broadcast .bc-sum-caps.grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1827,12 +1788,14 @@ html.theme-broadcast .bc-cap-disc.w {
   box-shadow: 0 0 0 1px var(--bc-border-control);
 }
 html.theme-broadcast .bc-cap-disc.disc-red {
-  background: var(--disc-red);
-  box-shadow: 0 0 0 1px var(--bc-border-control);
+  background-color: var(--disc-red);
+  background-image: radial-gradient(circle at 35% 30%, #D95449 0%, #9E2922 100%);
+  box-shadow: 0 0 0 1px rgba(226, 152, 140, 0.45);
 }
 html.theme-broadcast .bc-cap-disc.b {
-  background: #141820;
-  box-shadow: 0 0 0 1.5px var(--bc-text-muted);
+  background-color: #161412;
+  background-image: radial-gradient(circle at 32% 28%, #5E554D 0%, #1E1A17 58%, #0A0908 100%);
+  box-shadow: 0 0 0 1px #8C8378, inset 0 0.8px 1.2px rgba(226, 214, 196, 0.34);
 }
 html.theme-broadcast .bc-cap-vs {
   font-size: 13.5px;
@@ -1965,4 +1928,429 @@ html.theme-broadcast #stage:not(.compact) .bc-sum-caps.grid-3 .bc-cap-score {
   html.theme-broadcast #stage:not(.compact) #summary .bc-sum-caps.grid-3 .bc-cap-score {
     padding: 2px 5px;
   }
+}
+
+/* ================================================================ 中国象棋 2.5D 转播级暗场适配
+   像素账（.compact 540×720）：
+     纵向：24 (#strip) + 62 (#bar-top) + 572 (#board-area) + 62 (#bar-bottom) = 720px
+     横向：19 | 12 (#eval-bar) | 8 | 482 (#board-xq 零缩盘) | 19 = 540px
+   ================================================================ */
+html.theme-broadcast {
+  --xq-wood-line: #362416;
+  --xq-wood-frame: #2A1B10;
+  --xq-wood-river: #47311F;
+  --xq-wood-file: #2B1B0F;
+  --xq-red-ink-bc: #AE1D17;
+  --xq-blk-ink-bc: #1B1815;
+  --xq-blk-ring-bc: #1B1815;
+  --xq-eval-red-lo: #9E332B;
+  --xq-eval-red-mid: #BA4237;
+  --xq-eval-red-hi: #AE3B31;
+}
+
+/* ---- .compact 中象棋手条（62px 精确收口，无裁切） ---- */
+html.theme-broadcast #stage.compact.xq {
+  --board-h: 572px;
+}
+html.theme-broadcast #stage.compact.xq > .bar {
+  --row1-size: 20px;
+  --row1-lh: 27px;
+  --score-size: 28px;
+  --effort-size: 12.5px;
+  --row2-size: 15.5px;
+  --row2-lh: 22px;
+  --delta-size: 12px;
+  --tag-size: 11.5px;
+  --row-gap: 2px;
+  --disc: 13px;
+}
+html.theme-broadcast #stage.compact.xq .bar .move .tag {
+  font-size: 11.5px;
+  padding: 2.5px 6px;
+}
+html.theme-broadcast .eval-readout.adv-red {
+  background: rgba(186, 66, 55, 0.28);
+  color: #E8B1AA;
+  border: 1px solid rgba(208, 86, 74, 0.52);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.38);
+}
+html.theme-broadcast #stage.compact.xq .eval-readout {
+  height: 20px;
+  min-width: 48px;
+  padding: 0 7px;
+  font-size: 13px;
+}
+
+/* ---- 中象棋盘区与左侧 12px Eval Bar（零缩盘 482×572） ---- */
+html.theme-broadcast #stage.compact.xq #board-area {
+  flex: none;
+  width: 540px;
+  height: 572px;
+  padding: 0;
+  gap: 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+html.theme-broadcast #stage.wide.xq #board-area {
+  width: var(--board-h);
+  height: var(--board-h);
+  gap: 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  position: relative;
+}
+html.theme-broadcast #stage.mobile.xq #board-area {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+
+html.theme-broadcast #stage.compact.xq #eval-bar {
+  flex: none;
+  width: 12px;
+  height: 558px;
+}
+html.theme-broadcast #stage.wide.xq #eval-bar {
+  flex: none;
+  width: 12px;
+  height: calc(var(--board-h) - 16px);
+}
+html.theme-broadcast #stage.mobile.xq #eval-bar {
+  flex: none;
+  width: 10px;
+  height: auto;
+}
+/* 中象 Eval Bar：上半黑槽略提明度 + 清晰中性细边，50/50 开局不融进暗底；下半朱砂红柱 */
+html.theme-broadcast #stage.xq #eval-bar {
+  background: linear-gradient(180deg, #23262C 0%, #282C33 50%, #2D323A 100%);
+}
+html.theme-broadcast #stage.xq #eval-bar::after {
+  box-shadow: inset 0 0 0 1px #444850;
+}
+html.theme-broadcast #stage.xq #eval-bar .eval-white {
+  background: linear-gradient(90deg, var(--xq-eval-red-lo) 0%, var(--xq-eval-red-mid) 55%, var(--xq-eval-red-hi) 100%);
+}
+
+/* ---- 2.5D 自然实木中象棋盘容器 ---- */
+html.theme-broadcast #board-xq {
+  flex: none;
+  height: var(--board-h);
+  border-radius: 5px;
+  overflow: hidden;
+  position: relative;
+  background: #231B15;
+  box-shadow:
+    0 0 0 2px #2A211A,
+    0 0 0 3px rgba(178, 117, 76, 0.24),
+    0 14px 32px rgba(0, 0, 0, 0.62),
+    0 3px 8px rgba(0, 0, 0, 0.46);
+}
+html.theme-broadcast #stage.wide.xq #board-xq {
+  height: calc(var(--board-h) - 8px);
+}
+html.theme-broadcast #stage.mobile.xq #board-xq {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  height: auto;
+  aspect-ratio: 9 / 10.68 !important;
+  margin: 0;
+  padding: 0;
+  background: #231B15;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #2A211A,
+    0 8px 20px rgba(0, 0, 0, 0.50);
+}
+html.theme-broadcast #stage.mobile.xq #board-xq svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- 中象 SVG 盘线、星位、楚河汉界与路数坐标（新版 2.5D 默认） ---- */
+html.theme-broadcast .xq-bg {
+  fill: #D2B992;
+}
+html.theme-broadcast .xq-outer-bezel {
+  fill: none;
+  stroke: #2C2017;
+  stroke-width: 0.05;
+}
+html.theme-broadcast .xq-lines line,
+html.theme-broadcast .xq-lines polyline {
+  fill: none;
+  stroke: var(--xq-wood-line);
+  stroke-width: 0.023;
+  stroke-linecap: square;
+  opacity: 0.88;
+}
+html.theme-broadcast .xq-frame {
+  fill: none;
+  stroke: var(--xq-wood-frame);
+  stroke-width: 0.052;
+  opacity: 0.92;
+}
+html.theme-broadcast .xq-frame-inner {
+  fill: none;
+  stroke: rgba(242, 224, 194, 0.28);
+  stroke-width: 0.015;
+}
+/* 河界 4 字与路数 18 字：预烘焙霞鹜文楷 TC Medium 矢量 <path>，清爽原字重无描边 */
+html.theme-broadcast .xq-river {
+  fill: var(--xq-wood-river);
+  opacity: 0.82;
+}
+html.theme-broadcast .xq-file {
+  fill: var(--xq-wood-file);
+  opacity: 0.92;
+}
+
+/* ---- 2.5D 车削立体象棋圆子（正宗传统双浅木：浅象牙木红子朱砂红字 / 浅蜜木黑子浓墨黑字，零 <filter>，将死绝不压灰） ---- */
+html.theme-broadcast .xq-shadow-far { fill: rgba(16, 9, 4, 0.18); }
+html.theme-broadcast .xq-shadow-mid { fill: rgba(14, 8, 4, 0.27); }
+html.theme-broadcast .xq-shadow-near { fill: rgba(10, 6, 2, 0.37); }
+html.theme-broadcast .xq-piece.red .xq-face {
+  stroke: #7B5B3D;
+  stroke-width: 0.018;
+}
+html.theme-broadcast .xq-piece.black .xq-face {
+  stroke: #7B5C3E;
+  stroke-width: 0.019;
+}
+html.theme-broadcast .xq-ring-carve {
+  fill: none;
+  stroke-width: 0.020;
+}
+html.theme-broadcast .xq-piece.red .xq-ring-carve {
+  stroke: rgba(252, 245, 232, 0.56);
+}
+html.theme-broadcast .xq-piece.black .xq-ring-carve {
+  stroke: rgba(248, 239, 222, 0.52);
+}
+html.theme-broadcast .xq-ring {
+  fill: none;
+  stroke-width: 0.028;
+}
+html.theme-broadcast .xq-piece.red .xq-ring {
+  stroke: var(--xq-red-ink-bc);
+  opacity: 0.94;
+}
+html.theme-broadcast .xq-piece.black .xq-ring {
+  stroke: var(--xq-blk-ring-bc);
+  opacity: 0.92;
+}
+/* 凹刻底影：微偏 (+0.005, +0.009) 格纯填高光，零透明描边叠缝发毛 */
+html.theme-broadcast .xq-glyph-carve {
+  stroke: none;
+}
+html.theme-broadcast .xq-piece.red .xq-glyph-carve {
+  fill: rgba(252, 245, 232, 0.62);
+}
+html.theme-broadcast .xq-piece.black .xq-glyph-carve {
+  fill: rgba(248, 239, 222, 0.56);
+}
+/* 棋子 14 字主轮廓：霞鹜文楷 TC Medium (500) 在 100-em 坐标系叠加轻微同色描边加粗，呈现传统木刻楷体厚重感 */
+html.theme-broadcast .xq-glyph {
+  stroke: currentColor;
+  stroke-width: 2.0;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+html.theme-broadcast .xq-piece.red .xq-glyph {
+  fill: var(--xq-red-ink-bc);
+  color: var(--xq-red-ink-bc);
+}
+html.theme-broadcast .xq-piece.black .xq-glyph {
+  fill: var(--xq-blk-ink-bc);
+  color: var(--xq-blk-ink-bc);
+}
+
+/* ---- 旧版 Classic 中国象棋纯 SVG 样式（实时对照切换，100% 自绘，共享预烘焙居中矢量轮廓与暗场外壳） ---- */
+html.theme-broadcast .xq-board.xq-classic .xq-bg {
+  fill: #f6d49b;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-wood-img,
+html.theme-broadcast .xq-board.xq-classic .xq-frame-inner,
+html.theme-broadcast .xq-board.xq-classic .xq-outer-bezel {
+  display: none;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-lines line,
+html.theme-broadcast .xq-board.xq-classic .xq-lines polyline {
+  stroke: #3b2a17;
+  stroke-width: 0.024;
+  opacity: 1;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-frame {
+  stroke: #3b2a17;
+  stroke-width: 0.05;
+  opacity: 1;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-river {
+  fill: #3b2a17;
+  opacity: 1;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-file {
+  fill: #5a4126;
+  opacity: 1;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-shadow {
+  fill: rgba(0, 0, 0, 0.35);
+}
+html.theme-broadcast .xq-board.xq-classic .xq-piece .xq-face {
+  stroke: rgba(90, 50, 10, 0.55);
+  stroke-width: 0.025;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-ring {
+  stroke-width: 0.03;
+  opacity: 1;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-piece.red .xq-ring {
+  stroke: #b8200f;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-piece.black .xq-ring {
+  stroke: #1c1a17;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-glyph {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-piece.red .xq-glyph {
+  fill: #b8200f;
+  color: #b8200f;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-piece.black .xq-glyph {
+  fill: #1c1a17;
+  color: #1c1a17;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-last-classic {
+  fill: none;
+  stroke: #1f4fe0;
+  stroke-width: 0.05;
+  stroke-linecap: square;
+}
+html.theme-broadcast .xq-board.xq-classic .xq-check {
+  fill: rgba(230, 30, 20, 0.6);
+}
+
+/* ---- 上一步高对比暖金锚点（深棕描底防木纹/星位吞没） ---- */
+html.theme-broadcast .xq-from-halo {
+  fill: rgba(40, 25, 14, 0.22);
+}
+html.theme-broadcast .xq-from-tick-under {
+  fill: none;
+  stroke: #28190E;
+  stroke-width: 0.072;
+  stroke-linecap: square;
+  opacity: 0.88;
+}
+html.theme-broadcast .xq-from-tick {
+  fill: none;
+  stroke: #F5D680;
+  stroke-width: 0.036;
+  stroke-linecap: square;
+}
+html.theme-broadcast .xq-from-dot-under {
+  fill: #28190E;
+  opacity: 0.92;
+}
+html.theme-broadcast .xq-from-dot {
+  fill: #FFE59E;
+}
+html.theme-broadcast .xq-to-glow {
+  fill: url(#xq-to-amber);
+}
+html.theme-broadcast .xq-last-to-under {
+  fill: none;
+  stroke: #28190E;
+  stroke-width: 0.100;
+  stroke-linecap: square;
+  opacity: 0.90;
+}
+html.theme-broadcast .xq-last-to {
+  fill: none;
+  stroke: #F7DA84;
+  stroke-width: 0.052;
+  stroke-linecap: square;
+}
+
+/* ---- 将军 / 将死朱砂亮环与轻度外扩光晕（保持棋子本体 100% 锐利） ---- */
+html.theme-broadcast .xq-check-glow {
+  fill: url(#xq-check-bc);
+}
+html.theme-broadcast .xq-check-ring-under {
+  fill: none;
+  stroke: #28110E;
+  stroke-width: 0.094;
+  opacity: 0.82;
+}
+html.theme-broadcast .xq-check-ring {
+  fill: none;
+  stroke: #F0483E;
+  stroke-width: 0.054;
+}
+html.theme-broadcast .xq-check-ring.mated {
+  stroke: #FF554A;
+  stroke-width: 0.064;
+}
+html.theme-broadcast .xq-check-halo {
+  fill: none;
+  stroke: #F0483E;
+  stroke-width: 0.024;
+  opacity: 0.72;
+}
+
+/* ---- 中象紧致终局暗玻卡片（配合动态棋子空档避让） ---- */
+html.theme-broadcast #stage.xq #banner {
+  min-width: 224px;
+  padding: 9px 20px 10px;
+}
+html.theme-broadcast #stage.xq #banner .b-head {
+  font-size: 20px;
+  line-height: 1.25;
+}
+html.theme-broadcast #stage.xq #banner .b-name {
+  margin-top: 2px;
+  font-size: 14.5px;
+  line-height: 1.28;
+}
+html.theme-broadcast #stage.mobile.xq #banner {
+  min-width: 192px;
+  padding: 8px 16px 9px;
+}
+html.theme-broadcast #stage.mobile.xq #banner .b-head {
+  font-size: 17px;
+}
+html.theme-broadcast #stage.mobile.xq #banner .b-name {
+  font-size: 13.5px;
+}
+
+/* ---- 纯中国象棋系列总比分页东方暗场底图 ---- */
+html.theme-broadcast #summary.summary-xq {
+  background:
+    linear-gradient(180deg, rgba(11, 14, 19, 0.42) 0%, rgba(11, 14, 19, 0.14) 56%, rgba(11, 14, 19, 0.02) 100%),
+    url("vendor/broadcast-theme/xq-stage-summary.webp") center bottom / cover no-repeat,
+    #101318;
+  padding: 22px 24px 168px;
+}
+html.theme-broadcast #stage.wide #summary.summary-xq {
+  padding: 22px 24px max(120px, calc(var(--board-h) * 0.24 + 16px));
+}
+html.theme-broadcast #stage.wide #summary.summary-xq.bc-sum-long {
+  padding: 18px 22px 32px;
+}
+html.theme-broadcast #stage.mobile #summary.summary-xq {
+  padding: 24px 16px 40px;
 }

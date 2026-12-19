@@ -538,13 +538,15 @@ test('S5：特殊归档局（唯一无分析局 + 重试告警局 + 随机/引�
     }));
     assert.deepEqual(unana, { curPly: 104, hasEval: false, bannerHidden: false });
 
-    // 2) 切到有分析中象局 ply=9（5. 车九平八??）：中文 车二进六 / 英文 R2+6
+    // 2) 切到有分析中象局 ply=9（5. 车九平八??）：中文 车二进六 / 英文 R2+6，且零 <text> 全预烘焙 <path>
     await page.goto(`${pagesBase}?files=runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9`);
     await page.evaluate(() => window.viewer.ready);
     assert.match(await page.evaluate(() => document.querySelector('#s-note .n-eval')?.textContent || ''), /车二进六/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#board-xq svg text').length), 0);
     await page.goto(`${pagesBase}?files=runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9&lang=en`);
     await page.evaluate(() => window.viewer.ready);
     assert.match(await page.evaluate(() => document.querySelector('#s-note .n-eval')?.textContent || ''), /R2\+6/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#board-xq svg text').length), 0);
 
     // 3) 重试告警局 ply=70：.why-warn 与 .why-body 分段可见、棋盘实际落子 Rf6
     await page.goto(`${pagesBase}?files=runs/neon-xhigh-vs-carbon-high-20261119-2&ply=70&lang=en`);
@@ -829,6 +831,9 @@ test('S8：_site/ 197 盘全量健康体检、394 席命名净度与静态产物
     'vendor/broadcast-theme/LICENSE',
     'vendor/broadcast-theme/pieces-modern.svg',
     'vendor/broadcast-theme/pieces-staunton.svg',
+    'vendor/broadcast-theme/xq-wood-board.webp',
+    'vendor/broadcast-theme/xq-stage-summary.webp',
+    'vendor/broadcast-theme/xq-glyphs.js',
     'vendor/sounds/SOURCE.md',
   ]) {
     assert.equal(existsSync(join(siteDir, rel)), true, `missing ${rel}`);

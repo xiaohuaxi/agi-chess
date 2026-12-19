@@ -422,6 +422,44 @@ test('shot.mjs 新增参数与 --measure 自动布局断言门禁', () => {
     overflow: { x: false, y: false },
   }).ok, false);
 
+  // 合法 broadcast 中象（19 + 12 + 8 + 482 + 19 = 540，纵高 24 + 62 + 572 + 62 = 720）
+  const goodBroadcastXq = {
+    viewport: [540, 720],
+    compact: true,
+    theme: 'broadcast',
+    kind: 'xiangqi',
+    vertical: { mode: 'board', strip: 24, barTop: 62, boardArea: 572, barBottom: 62, total: 720 },
+    horizontal: {
+      viewportWidth: 540,
+      evalSlot: { left: 19, width: 12, top: 93, height: 558 },
+      evalBarVisible: true,
+      evalBar: { left: 19, width: 12, top: 93, height: 558 },
+      board: { left: 39, width: 482.02, top: 86, height: 572 },
+      gap: 8,
+      overflowX: false,
+      overflowY: false,
+    },
+    boardGeometry: {
+      boardWidth: 482.02,
+      boardHeight: 572,
+      boardAspect: 9 / 10.68,
+      viewBoxAspect: 9 / 10.68,
+    },
+    overflow: { x: false, y: false },
+  };
+  assert.equal(assertMeasure(goodBroadcastXq).ok, true);
+  // 中象棋盘缩盘（460px）→ 必拦
+  assert.equal(assertMeasure({
+    ...goodBroadcastXq,
+    horizontal: { ...goodBroadcastXq.horizontal, board: { left: 39, width: 460, top: 86, height: 572 } },
+    boardGeometry: { ...goodBroadcastXq.boardGeometry, boardWidth: 460 },
+  }).ok, false);
+  // 中象 Eval Bar 与棋盘重叠 → 必拦
+  assert.equal(assertMeasure({
+    ...goodBroadcastXq,
+    horizontal: { ...goodBroadcastXq.horizontal, evalSlot: { left: 30, width: 12, top: 93, height: 558 } },
+  }).ok, false);
+
   // 非 compact 模式不套用 720px 窄版契约
   assert.equal(assertMeasure({ ...goodBroadcast, compact: false, vertical: { mode: 'board', total: 900 } }).ok, true);
 });

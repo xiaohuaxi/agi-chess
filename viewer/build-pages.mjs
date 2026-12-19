@@ -13,7 +13,7 @@ const DEFAULT_OUT = path.join(ROOT, '_site');
 
 const VIEWER_FILES = ['index.html', 'series.html', 'catalog.html', '404.html', 'og-card.png', 'app.css', 'pages.css', 'app.js', 'series.js', 'catalog.js'];
 const VIEWER_DIRS = ['lib', 'vendor'];
-const FORBIDDEN_NAMES = new Set(['node_modules', 'test', '__pycache__', '.tmp_render', 'package.json', 'package-lock.json']);
+const FORBIDDEN_NAMES = new Set(['node_modules', 'test', 'scripts', '__pycache__', '.tmp_render', 'package.json', 'package-lock.json']);
 const PAGES_BASE_URL = 'https://xiaohuaxi.github.io/agi-chess/';
 const REDIRECT_PAGES = [
   { dir: 'catalog', target: 'catalog.html', title: 'All Games Catalog · agi-chess', label: 'All Games Catalog (全部对局目录)' },
@@ -52,14 +52,24 @@ export function isForbiddenEntry(name) {
 }
 
 function copyTreeFiltered(srcDir, dstDir) {
-  mkdirSync(dstDir, { recursive: true });
+  let created = false;
+  let copied = 0;
   for (const ent of readdirSync(srcDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (isForbiddenEntry(ent.name) || ent.name === '.DS_Store') continue;
     const s = path.join(srcDir, ent.name);
     const d = path.join(dstDir, ent.name);
-    if (ent.isDirectory()) copyTreeFiltered(s, d);
-    else if (ent.isFile()) copyFileSync(s, d);
+    if (ent.isDirectory()) {
+      copied += copyTreeFiltered(s, d);
+    } else if (ent.isFile()) {
+      if (!created) {
+        mkdirSync(dstDir, { recursive: true });
+        created = true;
+      }
+      copyFileSync(s, d);
+      copied += 1;
+    }
   }
+  return copied;
 }
 
 function measureDir(dir) {

@@ -373,12 +373,18 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'walnut-board.webp')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'stage-intro.webp')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'stage-summary.webp')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'xq-wood-board.webp')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'xq-stage-summary.webp')), true);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'xq-glyphs.js')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'SOURCE.md')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'LICENSE')), true);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'build_pieces.py')), false);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'build_pieces_modern.py')), false);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'build_pieces_3d.py')), false);
     assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'render_stage_3d.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'scripts', 'build_xq_assets.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'scripts', 'extract_xq_glyphs.py')), false);
+    assert.equal(existsSync(join(siteDir, 'vendor', 'broadcast-theme', 'scripts')), false);
     assert.equal(existsSync(join(siteDir, 'vendor', 'sounds', 'SOURCE.md')), true);
     assert.equal(existsSync(join(siteDir, 'node_modules')), false);
     assert.equal(existsSync(join(siteDir, 'test')), false);
@@ -413,13 +419,21 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
       }
     }
     assert.ok(importCount >= 20, `importCount=${importCount}`);
+    const builtXqBoard = readFileSync(join(siteDir, 'lib', 'xqboard.js'), 'utf8');
+    assert.ok(
+      builtXqBoard.includes(`../vendor/broadcast-theme/xq-glyphs.js?v=${v}`),
+      `lib/xqboard.js 缺少带 ?v=${v} 的 xq-glyphs.js 导入`,
+    );
 
-    // 校验 app.css 本地 vendor/broadcast-theme URL 带 ?v=<assetVer>，且不污染 SVG 片段 url(#cb-check)
+    // 校验 app.css 本地 vendor/broadcast-theme URL 带 ?v=<assetVer>，且不污染 SVG 片段 url(#cb-check-bc) / url(#xq-to-amber)
     const cssText = readFileSync(join(siteDir, 'app.css'), 'utf8');
     assert.ok(cssText.includes(`vendor/broadcast-theme/stage-intro.webp?v=${v}`), 'app.css stage-intro.webp 缺 ?v=');
     assert.ok(cssText.includes(`vendor/broadcast-theme/stage-summary.webp?v=${v}`), 'app.css stage-summary.webp 缺 ?v=');
-    assert.ok(cssText.includes('url(#cb-check)'), 'app.css 不应改写 #cb-check');
-    assert.equal(cssText.includes('#cb-check?v='), false);
+    assert.ok(cssText.includes(`vendor/broadcast-theme/xq-stage-summary.webp?v=${v}`), 'app.css xq-stage-summary.webp 缺 ?v=');
+    assert.ok(cssText.includes('url(#cb-check-bc)'), 'app.css 不应改写 #cb-check-bc');
+    assert.equal(cssText.includes('#cb-check-bc?v='), false);
+    assert.ok(cssText.includes('url(#xq-to-amber)'), 'app.css 不应改写 #xq-to-amber');
+    assert.equal(cssText.includes('#xq-to-amber?v='), false);
 
     // 递归确认不含任何 .mjs、.py、package*.json、quiz-*、summary.*、judged.jsonl
     const bad = [];
@@ -452,7 +466,8 @@ test('/agi-chess/ 子路径端到端加载（空根 /runs/ 404）', { skip }, as
   const siteDir = join(tmp, '_site');
   mkdirSync(emptyRoot, { recursive: true });
   try {
-    buildPages(siteDir);
+    const builtSite = buildPages(siteDir);
+    const v = builtSite.assetVersion;
 
     // 在空根目录下仅挂载 /agi-chess/ → siteDir（根路径 /runs/... 必 404），端到端验证子路径自适应
     await withMobilePage(
@@ -472,10 +487,12 @@ test('/agi-chess/ 子路径端到端加载（空根 /runs/ 404）', { skip }, as
         await page.evaluate(() => window.viewer.ready);
         assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#s-note .nag.bad')].map((e) => e.textContent)), ['?? Blunder']);
 
-        // 2) 中象代表局 + analysis.jsonl ?? Blunder 徽章
+        // 2) 中象代表局 + analysis.jsonl ?? Blunder 徽章 + xq-wood-board.webp?v=<hash> 缓存破坏
         await page.goto(`http://127.0.0.1:${port}/agi-chess/?lang=en&files=/runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9`);
         await page.evaluate(() => window.viewer.ready);
         assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#s-note .nag.bad')].map((e) => e.textContent)), ['?? Blunder']);
+        const xqWoodHref = await page.evaluate(() => document.querySelector('#board-xq image.xq-wood-img')?.getAttribute('href') || '');
+        assert.ok(xqWoodHref.includes(`vendor/broadcast-theme/xq-wood-board.webp?v=${v}`), xqWoodHref);
 
         // 3) 嵌套批次目录 runs/zc/maia-1900-s1-w（不带前导斜杠也能按 SITE_ROOT 正常加载）
         await page.goto(`http://127.0.0.1:${port}/agi-chess/?lang=en&files=runs/zc/maia-1900-s1-w&ply=10`);
@@ -562,7 +579,12 @@ test('Pages 打包确定性缓存哈希真浏览器回归：全部 CSS/JS/模块
     await page.click('#s-pieces button[data-pieces="sculpted"]');
     await page.waitForFunction(() => document.getElementById('cm-chessboard-sprite')?.dataset.pieces === 'sculpted', null, { timeout: 3000 });
 
-    // 2) series.html 与 catalog.html
+    // 2) 中国象棋对局（确认 xq-glyphs.js 与 xq-wood-board.webp 均带 ?v=<hash> 返回 200 且零 <text>）
+    await page.goto(`${base}?files=/runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#board-xq svg text').length), 0);
+
+    // 3) series.html 与 catalog.html
     await page.goto(`${base}series.html`);
     await page.evaluate(() => window.pageReady);
     await page.goto(`${base}catalog.html`);
@@ -573,6 +595,9 @@ test('Pages 打包确定性缓存哈希真浏览器回归：全部 CSS/JS/模块
       `app.css?v=${v}`,
       `app.js?v=${v}`,
       `lib/eval.js?v=${v}`,
+      `lib/xqboard.js?v=${v}`,
+      `vendor/broadcast-theme/xq-glyphs.js?v=${v}`,
+      `vendor/broadcast-theme/xq-wood-board.webp?v=${v}`,
       `vendor/broadcast-theme/pieces-modern.svg?v=${v}`,
       `vendor/broadcast-theme/pieces-staunton.svg?v=${v}`,
       `vendor/broadcast-theme/walnut-board.webp?v=${v}`,

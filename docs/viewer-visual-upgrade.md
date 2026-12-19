@@ -1,8 +1,8 @@
 # 棋谱阅读器与视频画面视觉升级方案（路线 C）
 
-- 状态：国际象棋 Phase 1–3 已全量上线为唯一默认体验（2026-12-18，彻底下线国际象棋旧版 `classic` 与 `cburnett-pieces`，移出试看版 Blender `3d` 棋子，锁定原创纯矢量双皮肤 `modern` 默认 + `sculpted` 可选、护眼柔光暗场调色与 GitHub Pages 确定性内容哈希防缓存）；中国象棋保持原貌，暗场棋盘与评估条适配留待下一独立批次
+- 状态：国际象棋 Phase 1–3 与中国象棋 2.5D 转播级暗场升级（含温润浅原木盘面 `#D2B992`、霞鹜文楷 TC v1.530 36 字预烘焙矢量 SVG `<path>`（SIL OFL 1.1，无 RFN）、`新版 | 旧版` 实时切换、零缩盘 `12px` 评估条、总比分页与动态终局避让）均已定稿合入并通过全量测试与终版截图验收（2026-12-19）
 - 关联文档：[棋谱阅读器实现方案](viewer.md)、[依赖与许可边界](dependencies.md)、[项目路线图](../ROADMAP.md)
-- 适用范围：`viewer/` 网页阅读器与 `viewer/record.mjs` 逐帧录屏管线（目标覆盖国际象棋与中国象棋双棋种、中英双语、`3:4` 竖屏主场景及桌面/手机浏览；本批已交付国际象棋全链路并设为唯一默认，中国象棋保持原貌）
+- 适用范围：`viewer/` 网页阅读器与 `viewer/record.mjs` 逐帧录屏管线（已全面覆盖国际象棋与中国象棋双棋种、中英双语、`3:4` 竖屏主场景及桌面/手机浏览，旧版 `classic` 已全量退场）
 
 ---
 
@@ -81,7 +81,7 @@
   - 在 `390px` 手机宽下，国象单格仍达 **`~46.6px`**（较现行 `48.75px` 仅缩 4.4%）；Eval Bar 呈现约 `8.7px` 宽、圆角 `≤ 3px`，中线带固定均势刻度。
   - **数字不硬塞进 `12px` 细条内**：如需数值读数（`+1.3` / `-2.1` / `M3`），置于棋手条第二行预留等宽位。
   - **开关约定（终版定稿）**：`broadcast` 主题下 `.compact` 与桌面宽版默认开启左侧 `12px` Eval Bar（`--no-eval` / `eval=0` 可关闭）；普通手机窄屏浏览（非 `.compact` 且视口 `≤ 520px`）默认隐藏 Eval Bar 不挤占棋盘，显式传 `eval=1` 可开启且 `390px` 宽下国象单格实测 `46.5px ≥ 46px`。关闭或无分析时隐藏条体并保持 `720px` 总高契约不变。
-- **中象横向复用**：中象现行棋盘宽约 `482px`，两侧已有约 `29px` 留白，直接嵌入同宽 `12px` 左侧 Eval Bar，**棋盘尺寸零缩小**。
+- **中象横向复用（已定稿合入）**：中象棋盘宽 `482px`（高 `572px`，`9 : 10.68`），`.compact` 横向按 `19 | 12 (Eval Bar) | 8 | 482 | 19 = 540px` 精确排布，**棋盘尺寸零缩小**；Eval Bar 上黑檀槽下朱砂红柱，棋手条仅显示厘兵/杀棋读数，绝不伪造 `%` 胜率。
 
 ### 3.4 棋子几何红线与 3 套 Phase 1 候选样稿
 
@@ -116,7 +116,7 @@
 - **硬要求（`viewer/lib/eval.js` 已抽出落地）**：
   - 已从 `viewer/lib/panel.js` 抽出共享纯函数模块 `viewer/lib/eval.js`，供阅读器侧栏面板与 Eval Bar 共用单一事实源。
   - **国际象棋**：开局（`ply = 0`）读取第 1 步真实 `wp_before` 按走子方翻转，后续每步将 `wp_after` 翻转为固定白方视角，直接驱动上黑下白高度。
-  - **中国象棋**（纯函数口径已就绪，UI 接入留待中象批次）：将评分翻转为固定红方视角，用红方厘兵/杀棋值经独立单调饱和函数映射驱动上黑下红高度，**严禁伪造或显示胜率百分比**。
+  - **中国象棋**（已定稿合入）：将评分翻转为固定红方视角，用红方厘兵/杀棋值经独立单调饱和函数映射驱动上黑下红高度，**严禁伪造或显示胜率百分比**。
   - **终局与缺失边界**：终局格在末步本身存在有效分析时按棋谱 `Result` 覆盖驱动评估条（胜方拉满、和棋居中）；侧栏评注区在将死/绝杀终局步（`after="end …"`）隐藏引擎评分与胜率，仅非绝杀终局（如子力不足、三次重复判和等）保留引擎原始末步胜率供与评估条赛果区分对照；无 `analysis.jsonl` 或单步缺分析时，**隐藏 Eval Bar 条体并保持棋盘位置不动**，严禁假装 50% 均势。
 
 ### 约束 3：静止帧复用与 4,649 PNG 性能红线（严禁持续循环动效）
@@ -128,7 +128,7 @@
 
 ### 约束 4：开源许可合规红线与已核实资产清单
 
-- **许可红线**（见 `AGENTS.md` 与 `docs/dependencies.md`）：前端代码与媒体资产**严禁引入强 copyleft（GPL / AGPL 等）及非商用许可（CC BY-NC-SA 等）**，仅接受 **MIT / BSD / CC0 / 本仓原创**。
+- **许可红线**（见 `AGENTS.md` 与 `docs/dependencies.md`）：前端代码与媒体资产**严禁引入强 copyleft（GPL / AGPL 等）及非商用许可（CC BY-NC-SA 等）**，仅接受 **MIT / BSD / CC0 / 本仓原创**（预烘焙字形轮廓文件 `xq-glyphs.js` 单独采用开源字体许可 **SIL OFL 1.1** 且无 RFN，不影响宿主代码与其余素材许可）。
 - **已核实禁用名单（严禁引入）**：
   - Lichess 常见 2.5D 棋子套组 `staunty`、`maestro`、`fresca`、`cardinal`、`tatiana`、`california`、`caliente`（经核 `lila/COPYING.md` 均为 **CC BY-NC-SA 4.0**）；
   - `merida`（**GPLv2+**）。
@@ -149,22 +149,22 @@
 
 ## 五、代码改动边界与最终上线形态
 
-- **最终上线形态**：国际象棋现已全面统一为广播暗场主题并彻底下线旧版 `classic` 与 `cburnett-pieces`（任何遗留 `?theme=classic` 书签优雅忽略不报错、URL 永不输出多余 `theme=`，默认 `pieces=modern` 亦从 URL 省略）；中国象棋在适配完成前保持原貌零回归。
+- **最终上线形态**：国际象棋与中国象棋现已双双定稿合入为广播暗场 2.5D 主题并彻底下线旧版整页 `classic` 与 `cburnett-pieces`（遗留 `?theme=classic` 书签自动忽略，录屏与网页端统一采用对外显示名，默认 `pieces=modern` 从 URL 省略）。
 - **涉及模块清单**：
-  - `viewer/app.css`：新增 `broadcast` 主题变量、暗场棚拍背景、连续胡桃木棋盘与倒角边框、Eval Bar、广播级 HUD、轻量化将死横幅及重做版 `#summary` 总比分页样式。
+  - `viewer/app.css`：统一双棋种 `broadcast` 暗场主题变量（对齐护眼暗场标尺，主文字上限 `#DCDCDC`）、连续胡桃木棋盘与倒角边框、Eval Bar、广播级 HUD、轻量化将死横幅、重做版 `#summary` 总比分页（含纯中象东方暗场底图与 `.compact` 超长系列收口省略胶囊）及自适应窄侧栏顶栏折行。
   - `viewer/lib/chessboard.js` + `viewer/vendor/broadcast-theme/`：加载本仓原创双纯矢量棋子 Sprite（`modern` 默认 / `sculpted` 可选）与连续木纹底图，经 `withAssetVer()` 自动附加构建期版本号，并在 `ready` 前等待图片/SVG 预解码就绪。
-  - `viewer/lib/xqboard.js`：保持中象原貌，后续适配暗场胡桃木配色、边框与左侧 `12px` Eval Bar 几何（保持中象棋盘宽度不缩）。
-  - `viewer/lib/eval.js`（新抽共享模块）与 `viewer/lib/panel.js`：统一先手视角换算、国象 `wp_after` 与中象厘兵独立饱和映射、终局/缺失边界处理。
-  - `viewer/app.js`、`viewer/lib/nav.js`（及 `viewer/lib/play.js` 必要扩展）：接入 Eval Bar 渲染与 `300ms` WAAPI 同步过渡、首局可选离线 3D 品牌片头、带逐局胜负轨迹胶囊的总比分页、`withAssetVer()` 版本串拼接，以及 `pieces` / `eval` / `intro` 参数解析。
+  - `viewer/lib/xqboard.js` + `viewer/vendor/broadcast-theme/{xq-wood-board.webp,xq-stage-summary.webp,xq-glyphs.js,scripts/build_xq_assets.py,scripts/extract_xq_glyphs.py}`：MIT 原创程序化温润浅原木实木中象棋盘（基色 `#D2B992`，自然舒缓弯曲年轮、无拉丝感）、霞鹜文楷 TC v1.530 Medium（SIL OFL 1.1，无 RFN）36 字预烘焙居中 SVG `<path>` 矢量轮廓（盘面零 `<text>`、零本机字体依赖、14 棋子字全平台零偏差居中且叠加轻微同色描边呈传统木刻楷体笔重）、零 `<filter>` 三层烘焙接触影强化车削立体圆子（正宗传统双浅木底：浅象牙木红子配朱砂红字红圈 / 浅蜜暖木黑子配浓墨黑字黑圈）、深棕描底暖金走子锚点、朱砂亮环将死警示（不压灰棋字）、`new | classic`（`新版 | 旧版` / `2.5D | Classic`）零刷新风格对照切换（支持 `?xqstyle=` 与 `localStorage` 记忆）及 `bestXqBannerTop()` 按实测卡片高度动态避让被将死将/帅与绝杀落点；氛围底图加载失败自动降级回 CSS 暗底不阻断看谱。
+  - `viewer/lib/eval.js`（共享模块）与 `viewer/lib/panel.js`：统一先手视角换算、国象 `wp_after` 与中象厘兵独立饱和映射、终局/缺失边界处理。
+  - `viewer/app.js`、`viewer/lib/nav.js`（及 `viewer/lib/play.js`）：接入双棋种 Eval Bar 渲染与 `300ms` WAAPI 同步过渡、国象首局可选离线 3D 品牌片头（中象永不触发）、带逐局胜负轨迹胶囊与 `.compact` 超长系列防裁切收口的总比分页、`withAssetVer()` 版本串拼接，以及 `pieces` / `xqstyle` / `eval` / `intro` 参数解析。
   - `viewer/record.mjs`：升级 `/rec/<i>/{game.pgn,analysis.jsonl}` 映射，支持 `--pieces` / `--no-eval` / `--no-intro`（移除已废弃 `--theme`），按需支持首局品牌片头帧序列。
-  - `viewer/build-pages.mjs` & `viewer/shot.mjs`：同步静态资产白名单与确定性内容哈希防缓存注入，给 `--measure` 补齐布局尺寸断言门禁。
-  - `viewer/test/*.test.js`：扩充至 **128 项**（125 项 JS/浏览器/录屏测试 + 3 项需 Python 规则库的往返测试），覆盖 `eval.js` 换算单测、全仓 197 盘方向回归、`/rec/<i>/analysis.jsonl` 白名单与软链拒绝回归、广播暗场布局测量、双皮肤切换竞态与失败回滚、Pages 确定性缓存哈希真浏览器回归及音画/性能回归。
+  - `viewer/build-pages.mjs` & `viewer/shot.mjs`：同步静态资产白名单（过滤 `scripts/` 不留空目录）与确定性内容哈希防缓存注入，给 `--measure` 补齐双棋种 `.compact` 布局尺寸断言门禁。
+  - `viewer/test/*.test.js`：扩充至 **130 项**（75 项纯 JS 与棋谱回归 + 52 项浏览器/录屏测试 [其中 5 项另需 FFmpeg] + 3 项需 Python 规则库的往返测试），覆盖 `eval.js` 换算单测、全仓 197 盘方向回归、`/rec/<i>/analysis.jsonl` 白名单与软链拒绝回归、双棋种广播暗场布局测量、中象 `1280×568` 矮窗动态避让、氛围图 404 非致命降级、55 盘超长 `.compact` 总比分页防裁切、窄侧栏下拉框防坍缩、双皮肤切换竞态与失败回滚、Pages 确定性缓存哈希真浏览器回归及音画/性能回归。
 
 ---
 
 ## 六、分 3 期推进计划与硬性验收标准
 
-每阶段独立交付与签收，绝不跳过静帧验证直接盲写全量代码。**2026-12-18 进度：国际象棋已完成 Phase 1–3 全链路落地与验收；中国象棋暗场棋盘与 Eval Bar 适配留待下一独立批次推进（当前中国象棋保持原貌）。**
+每阶段独立交付与签收，绝不跳过静帧验证直接盲写全量代码。**2026-12-19 进度：国际象棋 Phase 1–3 与中国象棋 2.5D 转播级升级（温润浅原木盘面 `#D2B992`、霞鹜文楷 TC v1.530 SIL OFL 1.1 36 字预烘焙居中 SVG 矢量轮廓、正宗传统双浅木 2.5D 车削立体圆子、`新版 | 旧版` 实时切换、零缩盘 `12px` Eval Bar、动态终局避让与东方暗场总比分页）均已定稿合入并通过全量测试与终版截图验收。**
 
 ### Phase 1：静帧审美 PK（硬门禁，先验定型）
 
@@ -201,4 +201,4 @@
 2. **手机可读性与特殊走子零穿帮**：满盘与混战下黑子落深格、白子落浅格边缘分离清晰；易位、升变、吃过路兵、将军、将死无残影、无接触影提前到达穿帮；`classic` 基线零回归。
 3. **评分数据绝对准确**：离线回归校验全仓 113 盘国象 `wp_after` 方向与 83 盘中象厘兵方向零反转；缺 `analysis.jsonl` 优雅隐藏条体；终局格严格服从棋谱结果。
 4. **性能与跨平台红线**：先跑 50 半回合切片压测截图耗时与 PNG 体积；完整 4 局（~464 半回合）常规走子仍锁死 ~4,649 张截图量级，总录制耗时目标 **`≤ 12 分钟`**（硬上限 `15 分钟`，且不超过同机 `classic` 耗时的 `1.5x`）；macOS 与无独立 GPU 的 Linux 均能稳定出片（主盘零 WebGL 依赖）。
-5. **音画同步、站点与合规**：落子/吃子/终局音效对齐落地帧误差 `≤ 1 帧`；所有新增外部资产齐备 `SOURCE.md`、SHA-256 与 MIT/BSD/CC0 许可记录；桌面宽版、手机堆叠版、`.compact`、中英双语及 `node viewer/build-pages.mjs` 打包与 Playwright 浏览器回归全部通过。
+5. **音画同步、站点与合规**：落子/吃子/终局音效对齐落地帧误差 `≤ 1 帧`；所有新增外部资产齐备 `SOURCE.md`、SHA-256 与 MIT / BSD / CC0 许可记录（中象 36 字预烘焙矢量 SVG `<path>` `xq-glyphs.js` 单独采用 SIL OFL 1.1，无 RFN）；桌面宽版、手机堆叠版、`.compact`、中英双语及 `node viewer/build-pages.mjs` 打包与 Playwright 浏览器回归全部通过。

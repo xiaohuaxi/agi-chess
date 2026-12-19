@@ -53,8 +53,8 @@ node viewer/serve.mjs
 | 上一盘 / 下一盘 | PgUp / PgDn |
 
 - **桌面双栏与手机端纵向堆叠**：全站固定采用暗色护眼主题。桌面宽窗口（至少 900 像素）采用左右双栏，右栏显示着法列表、当步评注理由、引擎分析、耗时与 token 等信息，也可点击任意着法跳步；手机端或窄于 900 像素的普通浏览窗口会自动切换为上下堆叠版式——**翻步栏紧贴棋盘正下方**，其下依次为当步棋评详情与 **8 行整行对齐滚动框**展示着法列表，无需横屏即可顺畅翻步读评（仅录制模式 `rec=1` 或显式传 `layout=compact` 时才隐藏信息栏、只保留棋盘与棋手条）。
-- **逐着引擎评分、最佳着与告警分段展示**：当伴随加载了同目录 `analysis.jsonl` 时，共享评分模块 `viewer/lib/eval.js` 会将评分与胜率统一翻转为**先手（白方 / 红方）固定视角**：评注区叠加恶手/失误/不精确徽章、逐着引擎评分/胜率变化与走前引擎最佳着；国际象棋下，同一模块驱动左侧 `12px` 竖向 Eval Bar（开局读取第 1 步真实 `wp_before` 按走子方翻转，终局有分析时按 `Result` 覆盖；侧栏在将死/绝杀终局步 `after="end …"` 隐藏引擎评分与胜率，仅非绝杀终局如子力不足、三次重复判和等保留引擎原始末步胜率供与评估条赛果区分对照；缺分析时自动隐藏条体）。对含通道重试 `⚠` 的历史评注，会将告警原文分段弱化显示，与模型棋评正文区分开。
-- **国际象棋统一广播暗场主题**：国际象棋统一采用护眼柔光暗场调色（主文字上限 `#D4DBE5`）、连续胡桃木棋盘、双原创纯矢量 2.5D Staunton 棋子皮肤（默认 `modern` 现代清晰、可选 `sculpted` 立体雕塑，非 `.compact` 网页端侧栏提供「现代 | 雕塑」二项分段切换控件）、左侧 Eval Bar、首局 2.0s 3D 品牌开场与大字号舒展版暗场总比分页；旧版 `classic` 与 `cburnett-pieces` 已退场（遗留 `?theme=classic` 书签自动优雅忽略）。中国象棋保持原貌，待下一批次单独适配。
+- **逐着引擎评分、最佳着与告警分段展示**：当伴随加载了同目录 `analysis.jsonl` 时，共享评分模块 `viewer/lib/eval.js` 会将评分与胜率统一翻转为**先手（白方 / 红方）固定视角**：评注区叠加恶手/失误/不精确徽章、逐着引擎评分/胜率变化与走前引擎最佳着；同一模块驱动双棋种左侧 `12px` 竖向 Eval Bar——国际象棋开局读取第 1 步真实 `wp_before` 按走子方翻转，中国象棋仅以红方厘兵/杀棋值经单调饱和函数驱动上黑下红高度并显示厘兵/杀棋读数（绝不伪造 `%` 胜率）；终局有分析时按 `Result` 覆盖评估条，侧栏在将死/绝杀终局步 `after="end …"` 隐藏引擎评分与胜率，仅非绝杀终局如子力不足、三次重复判和等保留引擎原始末步胜率供对照；缺分析时自动隐藏条体。对含通道重试 `⚠` 的历史评注，会将告警原文分段弱化显示，与模型棋评正文区分开。
+- **双棋种统一广播暗场 2.5D 主题**：国际象棋与中国象棋均已定稿合入统一的护眼暗场调色（主文字上限 `#DCDCDC`）、实木棋盘、左侧 `12px` Eval Bar、轻量化暗玻终局横幅与去嵌套大字号总比分页（遗留 `?theme=classic` 书签自动优雅忽略，网页端与录屏态统一使用对外显示名）。国际象棋提供双原创纯矢量 2.5D Staunton 棋子皮肤（默认 `modern` 现代清晰、可选 `sculpted` 立体雕塑，非 `.compact` 网页端侧栏提供「现代 | 雕塑」二项切换）与首局 2.0s 3D 品牌开场；中国象棋采用本仓原创温润浅原木自然实木盘面（`xq-wood-board.webp`，基色 `#D2B992`，无拉丝感）、霞鹜文楷 TC v1.530（SIL OFL 1.1）36 字预烘焙居中 SVG 矢量轮廓（`xq-glyphs.js`，零 `<text>`、全平台零缺字且天然精确居中）、零 `<filter>` 三层接触影正宗传统双浅木 2.5D 车削立体圆子（浅象牙木红子朱砂红字红圈 / 浅蜜木黑子浓墨黑字黑圈）、高对比暖金走子锚点、朱砂将死亮环不压灰棋字、按实测卡片高度动态避让绝杀区的终局卡片及纯中象系列东方暗场总比分页（不触发西洋棋 3D 开场），同时在非 `.compact` 网页端侧栏提供「新版 | 旧版」（`?xqstyle=new|classic`，配 `localStorage` 记忆）实时对照切换。
 - **手动翻步自动同步地址栏 `ply`**：手动按方向键、点击着法或点按翻步按钮后，浏览器地址栏会自动更新当前 `ply=`（及多盘时的 `game=`），直接复制当前网址即可把指定半回合局面分享给他人。
 - **界面语言切换**：页面顶栏与空白首页提供中英切换入口，也可通过网址参数 `lang=en` / `lang=zh` 指定。阅读器只渲染记录中已有的理由与标注，不实时调用引擎，也不会凭空补齐棋谱未记录的指标。
 
@@ -74,8 +74,9 @@ node viewer/serve.mjs
 | `names=opus=Claude Opus,astra=GPT astra` | 覆盖显示名，比分仍按棋谱中的原名归属 |
 | `title=1` | 每盘前加标题画面；默认不开 |
 | `pieces=sculpted` | 切换国际象棋棋子皮肤：`modern`（默认现代清晰）或 `sculpted`（立体雕塑）；非 `.compact` 网页端侧栏带「现代 \| 雕塑」二项分段切换控件 |
-| `eval=0` / `eval=1` | 控制国际象棋左侧 Eval Bar：`.compact` 与桌面宽版默认开启；手机普通浏览窄屏（`≤ 520px`）默认隐藏不挤占棋盘，传 `eval=1` 可开启且 `390px` 宽下单格仍 `≥ 46px` |
-| `intro=1` / `intro=0` | 控制国际象棋首局 2.0s 3D 品牌开场（`rec=1` 默认开启，普通浏览默认关闭，静止帧复用） |
+| `xqstyle=classic` | 切换中国象棋盘面与棋子风格：`new`（默认 2.5D 自然实木与立体圆子）或 `classic`（纯 SVG 旧版盘子）；非 `.compact` 网页端侧栏带「新版 \| 旧版」实时切换并记忆于 `localStorage` |
+| `eval=0` / `eval=1` | 控制双棋种左侧 Eval Bar：`.compact` 与桌面宽版默认开启；手机普通浏览窄屏（`≤ 520px`）默认隐藏不挤占棋盘，传 `eval=1` 可开启且 `390px` 宽下国象单格仍 `≥ 46px` |
+| `intro=1` / `intro=0` | 控制国际象棋首局 2.0s 3D 品牌开场（`rec=1` 默认开启，普通浏览默认关闭，静止帧复用；中国象棋不触发） |
 
 `game`、`ply`、`summary` 的静态定位不要和 `autoplay=1` 同用。网页默认静音；普通 PGN 的变着分支会跳过，仅播放主线。中国象棋棋谱须使用阅读器支持的 xqbase 记谱格式，不是任意文本棋谱。
 
@@ -83,7 +84,7 @@ node viewer/serve.mjs
 
 录制由 Node.js 脚本启动无头 Chromium 截图，再用 FFmpeg 拼成 MP4，不需要 Python 规则库，也不会调用模型。准备：
 
-1. **Node.js >= 22** 与 npm（`node --test 'viewer/test/*.test.js'` 的引号通配需要 Node.js 22+；若使用 Node 18/20，可去掉单引号由 shell 展开：`node --test viewer/test/*.test.js`；当前测试套件共 128 项，含 125 项 JS/浏览器/录屏测试 + 3 项需 Python 规则库的往返测试。2026-11-05 实测环境为 Node.js 24.20.0、npm 11.19.0）。
+1. **Node.js >= 22** 与 npm（`node --test 'viewer/test/*.test.js'` 的引号通配需要 Node.js 22+；若使用 Node 18/20，可去掉单引号由 shell 展开：`node --test viewer/test/*.test.js`；当前测试套件共 130 项，含 75 项纯 JS 与棋谱回归 + 52 项浏览器/录屏测试 [其中 5 项另需 FFmpeg] + 3 项需 Python 规则库的往返测试。2026-11-05 实测环境为 Node.js 24.20.0、npm 11.19.0）。
 2. 在仓库根目录安装 `viewer/` 锁文件中的开发依赖：
 
    ```sh
@@ -92,7 +93,7 @@ node viewer/serve.mjs
 
 3. 可被 Playwright 驱动的 Chromium。`playwright-core` 不会在 `npm ci` 时自动下载浏览器；可通过 `--chromium /绝对路径/Chromium` 或设置 `VIEWER_CHROMIUM` 指定，未指定时脚本依次查找 Playwright 配套的缓存 Chromium（可在仓库根目录执行 `node viewer/node_modules/playwright-core/cli.js install --with-deps chromium` 安装与锁定版本 `1.58.2` 配套的浏览器）以及系统 `PATH` 和常见路径中的 `chromium`、`chromium-browser`、`google-chrome-stable`、`google-chrome`、`/snap/bin/chromium` 与 macOS `/Applications/Google Chrome.app/...`。
 4. FFmpeg 可执行文件；用 `--ffmpeg /绝对路径/ffmpeg` 或 `VIEWER_FFMPEG` 指定，未指定时自动从 `PATH` 及常见系统路径（`/usr/bin/ffmpeg`、`/usr/local/bin/ffmpeg`、`/opt/homebrew/bin/ffmpeg`）查找。核对视频还需 `ffprobe`。
-5. **Linux 服务器 / 无桌面环境的中文字体**：中国象棋棋盘上的汉字棋子与中文界面使用系统字体渲染；在无桌面 Linux 环境录屏或截图前，请先安装中文字体（如 Ubuntu/Debian：`sudo apt install fonts-noto-cjk fonts-arphic-ukai`），否则中国象棋棋盘上的汉字棋子会显示为方块（tofu）。
+5. **Linux 服务器 / 无桌面环境的中文字体**：中国象棋棋盘全部 36 个汉字与路数已内嵌预烘焙居中矢量轮廓（`xq-glyphs.js`，零本机字体依赖、不会出现缺字方块）；但中文界面的棋手条、着法文字与终局横幅仍使用系统无衬线字体，在无桌面 Linux 环境录制中文界面视频或截图前请安装中文字体（如 Ubuntu/Debian：`sudo apt install fonts-noto-cjk`）。
 
 页面自己不依赖这些开发工具。`viewer/package-lock.json` 固定了 `playwright-core` 版本；不必为浏览棋谱下载浏览器或安装视频工具。
 
@@ -110,7 +111,7 @@ node viewer/record.mjs viewer/test/fixtures/chess-sample.pgn -o /tmp/chess-sampl
 node viewer/record.mjs viewer/test/fixtures/chess-sample.pgn viewer/test/fixtures/xq-sample.pgn -o /tmp/two-samples.mp4 --gap 1.5 --openhold 0.5
 ```
 
-给目录时自动读取其中的 `game.pgn`（例如直接录制单盘目录 `node viewer/record.mjs runs/g7-c-opus-astra-1 -o /tmp/g7-c-1.mp4 --gap 1.5 --openhold 0.5`，或多盘批次下的单盘子目录 `node viewer/record.mjs runs/zc/maia-1900-s1-w -o /tmp/zc-s1w.mp4`；多盘批次顶层如 `runs/zc` 只含 `summary.*`，须传具体单盘子目录），也支持仓库外的绝对路径。内建静态服务仅开放 `/rec/<i>/{game.pgn,analysis.jsonl}` 精确白名单（其中 `analysis.jsonl` 仅在同目录为非软链普通文件且通过预检匹配时以内存快照提供，目录其余文件不外露）。常用选项：`--no-sound` 无声、`--vol 0.5` 调轻、`--anim 0` 关动画、`--title` 加标题；`--resulthold` 调终局停留，`--summaryhold` 调多盘总比分停留；国际象棋统一采用广播暗场主题（可选 `--pieces sculpted`、`--no-eval`、`--no-intro`；中国象棋保持原貌）。默认不加标题。`--aspect 9:16` 或 `16:9` 只改变视口，没有专门排版，使用前先检查画面。静态截图与 `.compact` 布局门禁核对可用 `node viewer/shot.mjs <输出目录> [--pieces modern|sculpted] [--no-eval] [--intro] --measure <名字>=<网址参数>`。完整录制选项：
+给目录时自动读取其中的 `game.pgn`（例如直接录制单盘目录 `node viewer/record.mjs runs/g7-c-opus-astra-1 -o /tmp/g7-c-1.mp4 --gap 1.5 --openhold 0.5`，或多盘批次下的单盘子目录 `node viewer/record.mjs runs/zc/maia-1900-s1-w -o /tmp/zc-s1w.mp4`；多盘批次顶层如 `runs/zc` 只含 `summary.*`，须传具体单盘子目录），也支持仓库外的绝对路径。内建静态服务仅开放 `/rec/<i>/{game.pgn,analysis.jsonl}` 精确白名单（其中 `analysis.jsonl` 仅在同目录为非软链普通文件且通过预检匹配时以内存快照提供，目录其余文件不外露）。常用选项：`--no-sound` 无声、`--vol 0.5` 调轻、`--anim 0` 关动画、`--title` 加标题；`--resulthold` 调终局停留，`--summaryhold` 调多盘总比分停留；双棋种统一采用广播暗场主题与对外显示名（可选 `--pieces sculpted` 仅作用于国际象棋、`--no-eval` 关闭左侧评估条、`--no-intro` 跳过国象首局开场）。默认不加标题。`--aspect 9:16` 或 `16:9` 只改变视口，没有专门排版，使用前先检查画面。静态截图与 `.compact` 布局门禁核对可用 `node viewer/shot.mjs <输出目录> [--pieces modern|sculpted] [--no-eval] [--intro] --measure <名字>=<网址参数>`。完整录制选项：
 
 ```sh
 node viewer/record.mjs --help
@@ -124,7 +125,7 @@ Ctrl-C 会关闭录制脚本自己的浏览器、服务和 FFmpeg，并清理本
 ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix_fmt,width,height,r_frame_rate:format=duration -of default=nw=1 /tmp/chess-sample.mp4
 ```
 
-默认应为 H.264 High、yuv420p、1080×1440、30/1。再实际打开视频，检查开头、几步走子、中文和终局横幅；中国象棋使用系统字体，不同机器的中文字形可能不同。
+默认应为 H.264 High、yuv420p、1080×1440、30/1。再实际打开视频，检查开头、几步走子、中文和终局横幅（中国象棋盘面字形已预烘焙为居中矢量轮廓，跨平台外观一致）。
 
 已入库的 84 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn` 已是最新导出的完整棋谱，可直接浏览或录制（无需也不可对其运行 `export`，因为体积庞大的底层 `game.jsonl` 未入库）。若录制自己新跑的模型对局，先确认对局已结束（本机 `game.jsonl` 最后一条为 `type=end`），再用 `python -m agi_chess export runs/<tag>` 导出或更新棋谱。
 

@@ -11,6 +11,7 @@ import { matchTrail, shortDisplayName } from '../lib/match.js';
 import { INTRO_HOLD, sequence } from '../lib/play.js';
 import { decodeText, parsePgn } from '../lib/pgn.js';
 import { replay } from '../lib/replay.js';
+import { bestXqBannerTop, xqKingSquare } from '../lib/xqboard.js';
 import { isForbiddenEntry } from '../build-pages.mjs';
 import { resolveChromium, resolveFfmpeg, resolveFfprobe, serve } from '../serve.mjs';
 import * as rec from '../record.mjs';
@@ -48,6 +49,7 @@ test('match.js shortDisplayName、matchTrail 与 build-pages 打包排除：对�
   assert.equal(shortDisplayName('Gemini Neon'), 'Neon');
   assert.equal(shortDisplayName('GPT Astra'), 'Astra');
   assert.equal(isForbiddenEntry('.tmp_render'), true);
+  assert.equal(isForbiddenEntry('scripts'), true);
 
   const rawGames = REAL_SERIES.split(',').map((rel) => {
     const text = decodeText(readFileSync(join(ROOT, rel.slice(1))));
@@ -92,7 +94,7 @@ if (pw) {
 }
 if (process.env.VIEWER_REQUIRE_BROWSER === '1' && skip) throw new Error(skip);
 
-async function withPage(query, fn, { viewport = { width: 540, height: 720 }, isMobile = false, files = {} } = {}) {
+async function withPage(query, fn, { viewport = { width: 540, height: 720 }, isMobile = false, files = {}, beforeGoto = null } = {}) {
   const server = await serve(ROOT, {}, files);
   const ctx = await browser.newContext({
     viewport,
@@ -104,6 +106,7 @@ async function withPage(query, fn, { viewport = { width: 540, height: 720 }, isM
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   try {
+    if (beforeGoto) await beforeGoto(page);
     await page.goto(`http://127.0.0.1:${server.port}/viewer/?${query}`);
     await page.evaluate(() => window.viewer.ready);
     await fn(page);
@@ -275,12 +278,13 @@ test('broadcast 布局像素账：compact(540×720)、桌面宽版(1280×800)、
     assert.equal(bc.botName, 'GPT-6.3 Astra');
   });
 
-  // 中国象棋保持原貌、零回归（带与不带遗留 ?theme=classic 100% 等价）
+  // 中国象棋统一启用 broadcast 暗场主题（忽略遗留 ?theme=classic，带与不带 100% 等价；显示「将死」徽章与 12px Eval Bar）
   const xqMatePath = '/runs/carbon-vs-agy-opus-high-xq-20261114-3/game.pgn';
   let classicXqSnap;
   await withPage(`layout=compact&theme=classic&files=${xqMatePath}&ply=end`, async (page) => {
     classicXqSnap = await page.evaluate(() => ({
       cls: document.documentElement.classList.contains('theme-broadcast'),
+      theme: document.documentElement.dataset.theme,
       evalHidden: document.getElementById('eval-bar').hidden,
       topName: document.querySelector('#bar-top .name')?.textContent,
       botName: document.querySelector('#bar-bottom .name')?.textContent,
@@ -288,13 +292,16 @@ test('broadcast 布局像素账：compact(540×720)、桌面宽版(1280×800)、
       botMv: document.querySelector('#bar-bottom .mv')?.textContent,
       tags: [...document.querySelectorAll('.bar .move .tag')].map((e) => [e.textContent, e.classList.contains('tag-mate')]),
     }));
-    assert.equal(classicXqSnap.cls, false);
-    assert.equal(classicXqSnap.tags[0]?.[0], '将军');
-    assert.equal(classicXqSnap.tags[0]?.[1], false);
+    assert.equal(classicXqSnap.cls, true);
+    assert.equal(classicXqSnap.theme, 'broadcast');
+    assert.equal(classicXqSnap.evalHidden, false);
+    assert.equal(classicXqSnap.tags[0]?.[0], '将死');
+    assert.equal(classicXqSnap.tags[0]?.[1], true);
   });
   await withPage(`layout=compact&files=${xqMatePath}&ply=end`, async (page) => {
     const bcXqSnap = await page.evaluate(() => ({
       cls: document.documentElement.classList.contains('theme-broadcast'),
+      theme: document.documentElement.dataset.theme,
       evalHidden: document.getElementById('eval-bar').hidden,
       topName: document.querySelector('#bar-top .name')?.textContent,
       botName: document.querySelector('#bar-bottom .name')?.textContent,
@@ -303,6 +310,551 @@ test('broadcast 布局像素账：compact(540×720)、桌面宽版(1280×800)、
       tags: [...document.querySelectorAll('.bar .move .tag')].map((e) => [e.textContent, e.classList.contains('tag-mate')]),
     }));
     assert.deepEqual(bcXqSnap, classicXqSnap);
+  });
+});
+
+test('中国象棋 2.5D 转播暗场专项：482px 零缩盘 + 12px Eval Bar、零 <filter>、动态避让、桌面着法表可见、手机 390px、WXF 与总结页', { skip }, async () => {
+  const XQ_SERIES = [
+    '/runs/carbon-vs-agy-opus-high-xq-20261114-1/game.pgn',
+    '/runs/carbon-vs-agy-opus-high-xq-20261114-2/game.pgn',
+    '/runs/carbon-vs-agy-opus-high-xq-20261114-3/game.pgn',
+    '/runs/carbon-vs-agy-opus-high-xq-20261114-4/game.pgn',
+  ].join(',');
+
+  // 0) 纯函数校验：4 盘真实将死局面下 bestXqBannerTop 均严格避开被将死将/帅
+  for (const rel of XQ_SERIES.split(',')) {
+    const g = parsePgn(decodeText(readFileSync(join(ROOT, rel.slice(1)))))[0];
+    const rep = replay(g);
+    const last = rep.steps.at(-1);
+    const matedSide = last.side === 'w' ? 'b' : 'w';
+    const matedSq = xqKingSquare(last.fen, matedSide);
+    const av = bestXqBannerTop(last.fen, { matedSq, lastTo: last.to });
+    assert.ok(av.topPct >= 24 && av.topPct <= 76, `${rel}: topPct=${av.topPct}`);
+    const matedY = (0.34 + 9.5 - Number(matedSq.slice(1))) / 10.68 * 100;
+    assert.ok(Math.abs(av.topPct - matedY) >= 12, `${rel}: banner ${av.topPct}% too close to mated king ${matedY.toFixed(1)}%`);
+  }
+
+  // 1) compact 540×720 中局：482px 零缩盘、12px Eval Bar、+3.1（绝无 %）、零 <filter>、木纹底图、高对比走子锚点、零残留动画
+  await withPage(`layout=compact&files=${XQ_SERIES}&game=1&ply=40`, async (page) => {
+    const m = await page.evaluate(() => {
+      const r = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+      const eb = r('#eval-bar');
+      const bd = r('#board-xq');
+      const svg = document.querySelector('#board-xq svg');
+      return {
+        theme: document.documentElement.dataset.theme,
+        woodImg: svg.querySelector('image.xq-wood-img')?.getAttribute('href') || '',
+        filters: svg.querySelectorAll('filter').length,
+        starMarks: [...svg.querySelectorAll('.xq-lines polyline')].map((p) => ({
+          attr: p.getAttribute('fill'),
+          computed: getComputedStyle(p).fill,
+        })),
+        pieces: svg.querySelectorAll('.xq-pieces > g.xq-piece').length,
+        rings: svg.querySelectorAll('.xq-pieces > g.xq-piece .xq-ring').length,
+        fromDot: !!svg.querySelector('.xq-from-dot'),
+        toBrackets: svg.querySelectorAll('.xq-last-to').length,
+        evalLeft: eb.left, evalW: eb.width, evalH: eb.height,
+        bdLeft: bd.left, bdW: bd.width, bdH: bd.height,
+        totalH: r('#strip').height + r('#bar-top').height + r('#board-area').height + r('#bar-bottom').height,
+        evalBadge: document.querySelector('.eval-readout')?.textContent || '',
+        evalCls: document.querySelector('.eval-readout')?.className || '',
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+        anims: document.getAnimations().length,
+      };
+    });
+    assert.equal(m.theme, 'broadcast');
+    assert.ok(m.woodImg.includes('xq-wood-board.webp'), m.woodImg);
+    assert.equal(m.filters, 0);
+    assert.equal(m.starMarks.length, 48);
+    assert.equal(m.starMarks.every((s) => s.attr === 'none' && s.computed === 'none'), true, `星位折线 fill 必须为 none: ${JSON.stringify(m.starMarks.filter((s) => s.attr !== 'none' || s.computed !== 'none').slice(0, 3))}`);
+    assert.ok(m.pieces > 10 && m.rings === m.pieces);
+    assert.equal(m.fromDot, true);
+    assert.equal(m.toBrackets, 4);
+    assert.ok(Math.abs(m.evalW - 12) <= 0.5);
+    assert.ok(m.evalH >= 550 && m.evalH <= 572);
+    assert.ok(Math.abs(m.bdW - 482) <= 1.5, `boardW=${m.bdW}`);
+    assert.ok(Math.abs(m.bdH - 572) <= 1, `boardH=${m.bdH}`);
+    assert.ok(Math.abs((m.bdLeft - (m.evalLeft + m.evalW)) - 8) <= 1);
+    assert.equal(m.totalH, 720);
+    assert.equal(m.evalBadge, '+3.1');
+    assert.equal(m.evalBadge.includes('%'), false);
+    assert.ok(m.evalCls.includes('adv-red'));
+    assert.equal(m.overflowX, false);
+    assert.equal(m.anims, 0);
+  });
+
+  // 1b) 14 字预烘焙居中 SVG <path> 真实光栅化墨迹居中回归 + 正宗双浅木棋子配色校验：
+  // 断言中象 SVG 内零 <text> 元素（全部 36 字由霞鹜文楷 TC v1.530 预烘焙 <path> 渲染）；
+  // 在 new / classic 双模式下实测全部 14 字（含 炮、兵）真实墨迹上下留白对称度严格满足 |topGap - botGap| / pieceDiameter < 0.04，
+  // 且禁用/覆盖页面所有中文字体后渲染结果 100% 像素级一致；同时断言新版红黑双方均为浅木底 + 红/黑墨字区分。
+  const ALL_14 = [...'帥仕相傌俥炮兵將士象馬車砲卒'];
+  const measureRealInk14 = async (page) => {
+    const info = await page.evaluate(() => {
+      const svg = document.querySelector('#board-xq svg');
+      const bd = svg.getBoundingClientRect();
+      const pieces = [...svg.querySelectorAll('.xq-piece')].map((p) => {
+        const f = p.querySelector('.xq-face');
+        const g = p.querySelector('.xq-glyph');
+        const fr = f.getBoundingClientRect();
+        return {
+          ch: p.dataset.glyph || '',
+          glyphTag: g.tagName.toLowerCase(),
+          glyphData: g.dataset.glyph || '',
+          pathLen: (g.getAttribute('d') || '').length,
+          transform: g.getAttribute('transform') || '',
+          fx: fr.left - bd.left,
+          fy: fr.top - bd.top,
+          fw: fr.width,
+          fh: fr.height,
+        };
+      });
+      const rivers = [...svg.querySelectorAll('.xq-river')].map((n) => ({
+        tag: n.tagName.toLowerCase(),
+        ch: n.dataset.glyph || '',
+        dLen: (n.getAttribute('d') || '').length,
+      }));
+      const files = [...svg.querySelectorAll('.xq-file')].map((n) => ({
+        tag: n.tagName.toLowerCase(),
+        ch: n.dataset.glyph || '',
+        dLen: (n.getAttribute('d') || '').length,
+      }));
+      const stopColor = (id) => svg.querySelector(`#${id} stop`)?.getAttribute('stop-color') || '';
+      const redGlyph = svg.querySelector('.xq-piece.red .xq-glyph');
+      const blkGlyph = svg.querySelector('.xq-piece.black .xq-glyph');
+      return {
+        bdW: bd.width,
+        bdH: bd.height,
+        textCount: svg.querySelectorAll('text').length,
+        pieces,
+        rivers,
+        files,
+        redFaceStop0: stopColor('xq-face-red'),
+        blkFaceStop0: stopColor('xq-face-black'),
+        redInk: redGlyph ? getComputedStyle(redGlyph).fill : '',
+        blkInk: blkGlyph ? getComputedStyle(blkGlyph).fill : '',
+      };
+    });
+    const styleEl = await page.addStyleTag({
+      content: `
+        #board-xq, #board-xq svg { background: #808080 !important; }
+        #board-xq svg * { visibility: hidden !important; }
+        #board-xq svg .xq-face { visibility: visible !important; fill: #ffffff !important; stroke: none !important; opacity: 1 !important; }
+        #board-xq svg .xq-glyph { visibility: visible !important; fill: #000000 !important; color: #000000 !important; opacity: 1 !important; }
+      `,
+    });
+    let pngB64;
+    try {
+      pngB64 = (await page.locator('#board-xq svg').screenshot()).toString('base64');
+    } finally {
+      await styleEl.evaluate((n) => n.remove());
+    }
+    const glyphs = await page.evaluate(async ({ b64, info: meta }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, c.width, c.height).data;
+      const sx = img.width / meta.bdW;
+      const sy = img.height / meta.bdH;
+      const seen = {};
+      for (const p of meta.pieces) {
+        const x0 = Math.max(0, Math.floor((p.fx - 2) * sx));
+        const x1 = Math.min(c.width - 1, Math.ceil((p.fx + p.fw + 2) * sx));
+        const y0 = Math.max(0, Math.floor((p.fy - 2) * sy));
+        const y1 = Math.min(c.height - 1, Math.ceil((p.fy + p.fh + 2) * sy));
+        let fMinX = x1, fMaxX = x0, fMinY = y1, fMaxY = y0;
+        for (let y = y0; y <= y1; y++) {
+          const row = y * c.width * 4;
+          for (let x = x0; x <= x1; x++) {
+            if (data[row + x * 4] > 200) {
+              if (x < fMinX) fMinX = x;
+              if (x > fMaxX) fMaxX = x;
+              if (y < fMinY) fMinY = y;
+              if (y > fMaxY) fMaxY = y;
+            }
+          }
+        }
+        const fCx = (fMinX + fMaxX + 1) / 2;
+        const fCy = (fMinY + fMaxY + 1) / 2;
+        const fR = Math.min(fMaxX - fMinX + 1, fMaxY - fMinY + 1) / 2 - 2;
+        const fR2 = fR > 0 ? fR * fR : 0;
+        let gMinY = y1, gMaxY = y0, inkPx = 0;
+        for (let y = Math.max(y0, fMinY); y <= Math.min(y1, fMaxY); y++) {
+          const row = y * c.width * 4;
+          const ddy = y + 0.5 - fCy;
+          for (let x = Math.max(x0, fMinX); x <= Math.min(x1, fMaxX); x++) {
+            const ddx = x + 0.5 - fCx;
+            if (ddx * ddx + ddy * ddy > fR2) continue;
+            if (data[row + x * 4] < 80) {
+              if (y < gMinY) gMinY = y;
+              if (y > gMaxY) gMaxY = y;
+              inkPx++;
+            }
+          }
+        }
+        const diam = fMaxY - fMinY + 1;
+        const topGap = gMinY - fMinY;
+        const botGap = fMaxY - gMaxY;
+        const vAsym = diam > 0 ? Math.abs(topGap - botGap) / diam : 1;
+        if (!seen[p.ch] || vAsym > seen[p.ch].vAsym) {
+          seen[p.ch] = {
+            glyphTag: p.glyphTag,
+            glyphData: p.glyphData,
+            pathLen: p.pathLen,
+            transform: p.transform,
+            diam,
+            topGap,
+            botGap,
+            inkPx,
+            vAsym,
+          };
+        }
+      }
+      return seen;
+    }, { b64: pngB64, info });
+    return { ...info, glyphs, pngB64 };
+  };
+
+  const parseRgb = (s) => {
+    const m = /^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/i.exec(s || '');
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  };
+  const hexRgb = (h) => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h || '');
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
+  };
+
+  const assertInk14 = (m, label, { checkPalette = false } = {}) => {
+    assert.equal(m.textCount, 0, `${label}: 中象棋盘 SVG 内禁止出现 <text> 元素`);
+    assert.equal(m.rivers.length, 4, `${label}: 应有 4 个河界 <path>`);
+    assert.equal(m.rivers.every((r) => r.tag === 'path' && r.dLen > 50), true, `${label}: 河界字必须为预烘焙 <path>`);
+    assert.equal(m.files.length, 18, `${label}: 应有 18 个路数 <path>`);
+    assert.equal(m.files.every((f) => f.tag === 'path' && f.dLen > 30), true, `${label}: 路数字必须为预烘焙 <path>`);
+    assert.equal(Object.keys(m.glyphs).length, 14, `${label}: 应覆盖全部 14 字`);
+    for (const ch of ALL_14) {
+      const item = m.glyphs[ch];
+      assert.ok(item, `${label}: 缺少棋子字 ${ch}`);
+      assert.equal(item.glyphTag, 'path', `${label} ${ch}: 棋子字必须为 <path>`);
+      assert.equal(item.glyphData, ch, `${label} ${ch}: data-glyph 须与字形一致`);
+      assert.ok(item.pathLen > 50, `${label} ${ch}: SVG path d 过短`);
+      assert.match(item.transform, /scale\(0\.005[46]\)/, `${label} ${ch}: 缩放变换异常 ${item.transform}`);
+      assert.ok(item.diam >= 40 && item.inkPx > 100 && item.topGap > 5 && item.botGap > 5, `${label} ${ch}: 像素扫描异常 diam=${item.diam}, inkPx=${item.inkPx}, top=${item.topGap}, bot=${item.botGap}`);
+      assert.ok(item.vAsym < 0.04, `${label} ${ch}: 真实墨迹 |topGap(${item.topGap})-botGap(${item.botGap})|/D(${item.diam}) = ${(item.vAsym * 100).toFixed(2)}% >= 4%`);
+    }
+    if (checkPalette) {
+      // 新版正宗双浅木棋子：红/黑顶面主色均为高明度浅木（绝非反主流深黑底），字色为朱砂红与浓墨黑
+      const rFace = hexRgb(m.redFaceStop0);
+      const bFace = hexRgb(m.blkFaceStop0);
+      assert.ok(rFace && rFace[0] >= 235 && rFace[1] >= 225 && rFace[2] >= 205, `${label}: 红子顶面应为浅象牙木，实测 ${m.redFaceStop0}`);
+      assert.ok(bFace && bFace[0] >= 230 && bFace[1] >= 215 && bFace[2] >= 190, `${label}: 黑子顶面应为浅暖木底（非深黑底），实测 ${m.blkFaceStop0}`);
+      const rInk = parseRgb(m.redInk);
+      const bInk = parseRgb(m.blkInk);
+      assert.ok(rInk && rInk[0] >= 145 && rInk[1] <= 55 && rInk[2] <= 50, `${label}: 红子字色应为朱砂红，实测 ${m.redInk}`);
+      assert.ok(bInk && bInk[0] <= 45 && bInk[1] <= 45 && bInk[2] <= 45, `${label}: 黑子字色应为浓墨黑，实测 ${m.blkInk}`);
+    }
+  };
+
+  let defaultNewSnap = null;
+  let defaultBoardPng = null;
+  await withPage(`layout=compact&files=${XQ_SERIES}&game=1&ply=0`, async (page) => {
+    defaultBoardPng = await page.locator('#board-xq svg').screenshot();
+    defaultNewSnap = await measureRealInk14(page);
+    assertInk14(defaultNewSnap, 'default-new', { checkPalette: true });
+    await page.evaluate(() => window.viewer.setXqStyle('classic'));
+    assertInk14(await measureRealInk14(page), 'default-classic');
+  });
+
+  // 覆盖禁用棋盘内所有字体（强制回退不存在字体/monospace），验证预烘焙矢量 SVG 全彩棋盘 100% 像素级一致
+  await withPage(`layout=compact&files=${XQ_SERIES}&game=1&ply=0`, async (page) => {
+    const noCjkBoardPng = await page.locator('#board-xq svg').screenshot();
+    const noCjkFontSnap = await measureRealInk14(page);
+    assertInk14(noCjkFontSnap, 'no-cjk-font-new', { checkPalette: true });
+    assert.equal(noCjkBoardPng.equals(defaultBoardPng), true, '覆盖棋盘字体后，中象预烘焙矢量全彩棋盘应 100% 像素级一致');
+    assert.equal(noCjkFontSnap.pngB64, defaultNewSnap.pngB64, '覆盖棋盘字体后，中象预烘焙矢量墨迹遮罩应 100% 像素级一致');
+  }, {
+    beforeGoto: async (page) => {
+      await page.addInitScript(() => {
+        const inject = () => {
+          const st = document.createElement('style');
+          st.textContent = '#board-xq, #board-xq * { font-family: "NonExistentXiangqiFont", monospace !important; }';
+          (document.head || document.documentElement).appendChild(st);
+        };
+        if (document.documentElement) inject();
+        document.addEventListener('DOMContentLoaded', inject);
+      });
+    },
+  });
+
+  // 2) compact 将死终局：被将死「將」不压灰（沿用 #xq-face-black）+ 朱砂亮环 + 卡片零遮挡避让 + [将死] 标签 + 无 intro
+  await withPage(`layout=compact&files=${XQ_SERIES}&game=1&ply=end`, async (page) => {
+    const mate = await page.evaluate(() => {
+      const svg = document.querySelector('#board-xq svg');
+      const deadKing = svg.querySelector('.xq-piece.mated');
+      const faceFill = deadKing?.querySelector('.xq-face')?.getAttribute('fill') || '';
+      const bn = document.getElementById('banner').getBoundingClientRect();
+      const kingRect = deadKing.getBoundingClientRect();
+      const overlapKing = !(bn.bottom < kingRect.top || bn.top > kingRect.bottom || bn.right < kingRect.left || bn.left > kingRect.right);
+      return {
+        faceFill,
+        checkRing: !!svg.querySelector('.xq-check-ring.mated'),
+        checkHalo: !!svg.querySelector('.xq-check-halo'),
+        tag: document.querySelector('#bar-bottom .move .tag')?.textContent,
+        tagMate: document.querySelector('#bar-bottom .move .tag')?.classList.contains('tag-mate'),
+        evalBadge: document.querySelector('#bar-bottom .eval-readout')?.textContent,
+        overlapKing,
+      };
+    });
+    assert.equal(mate.faceFill, 'url(#xq-face-black)');
+    assert.equal(mate.checkRing, true);
+    assert.equal(mate.checkHalo, true);
+    assert.equal(mate.tag, '将死');
+    assert.equal(mate.tagMate, true);
+    assert.equal(mate.evalBadge, '1-0');
+    assert.equal(mate.overlapKing, false);
+  });
+
+  // 3) 中国象棋绝不触发西洋棋 3D intro（即使显式 rec=1 或 intro=1）
+  await withPage(`rec=1&intro=1&files=${XQ_SERIES}`, async (page) => {
+    const first = await page.evaluate(() => window.viewer.next());
+    assert.equal(first.kind, 'move');
+    assert.equal(await page.evaluate(() => document.getElementById('stage').classList.contains('intro')), false);
+  });
+
+  // 4) 纯中国象棋系列总比分页：使用 xq-stage-summary.webp，3:1，零裁切
+  await withPage(`layout=compact&files=${XQ_SERIES}&summary=1`, async (page) => {
+    const s = await page.evaluate(() => {
+      const el = document.getElementById('summary');
+      return {
+        isXqSum: el.classList.contains('summary-xq'),
+        bgImg: getComputedStyle(el).backgroundImage,
+        scores: [...el.querySelectorAll('.bc-sum-num')].map((n) => n.textContent),
+        scrollH: el.scrollHeight,
+        clientH: el.clientHeight,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    assert.equal(s.isXqSum, true);
+    assert.ok(s.bgImg.includes('xq-stage-summary.webp'), s.bgImg);
+    assert.deepEqual(s.scores, ['3', '1']);
+    assert.ok(s.scrollH <= s.clientH + 1);
+    assert.equal(s.overflowX, false);
+  });
+
+  // 5) 桌面 1440×900：中象隐藏国象专属 #s-pieces、显示专属 #s-xqstyle（「新版 | 旧版」）、#s-head 最多两行不挤成 3 行、#s-game 不坍缩、#s-moves 当前步 100% 完整落在可视区内；
+  // 实时点击切换「旧版 / 新版」、?xqstyle= 与 localStorage('agi-chess.xqStyle') 持久化及英文「2.5D | Classic」回归；
+  // 窄侧栏（如 960×800，侧栏宽约 300px）允许 #s-head 自动折行且 #s-game 保持 ≥ 112px 可读宽度
+  await withPage(`layout=wide&files=${XQ_SERIES}&game=1&ply=40`, async (page) => {
+    const d = await page.evaluate(() => {
+      const head = document.getElementById('s-head').getBoundingClientRect();
+      const sel = document.getElementById('s-game').getBoundingClientRect();
+      const box = document.getElementById('s-moves');
+      const cur = box.querySelector('.cur');
+      const br = box.getBoundingClientRect();
+      const cr = cur.getBoundingClientRect();
+      const visTop = br.top + box.clientTop;
+      const visBot = visTop + box.clientHeight;
+      return {
+        hasPiecesToggle: !!document.getElementById('s-pieces'),
+        hasXqToggle: !!document.getElementById('s-xqstyle'),
+        xqLabels: [...document.querySelectorAll('#s-xqstyle button.xqstyle-opt')].map((b) => b.textContent),
+        xqActive: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+        svgStyle: document.querySelector('#board-xq svg')?.dataset.xqStyle,
+        headH: head.height,
+        selW: sel.width,
+        curPly: Number(cur.dataset.ply),
+        curFullyVisible: cr.top >= visTop - 0.5 && cr.bottom <= visBot + 0.5,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    assert.equal(d.hasPiecesToggle, false);
+    assert.equal(d.hasXqToggle, true);
+    assert.deepEqual(d.xqLabels, ['新版', '旧版']);
+    assert.equal(d.xqActive, 'new');
+    assert.equal(d.svgStyle, 'new');
+    assert.ok(d.headH <= 76, `桌面多盘中象 #s-head 不应挤成 3 行：实测 ${d.headH}px`);
+    assert.ok(d.selW >= 112, `桌面 1440×900 切局下拉框过窄：${d.selW}px`);
+    assert.equal(d.curPly, 40);
+    assert.equal(d.curFullyVisible, true);
+    assert.equal(d.overflowX, false);
+
+    // 点击切到「旧版」：零刷新瞬间切换棋盘与棋子，保持步数/暗场外壳/Eval Bar 不变，并写 URL ?xqstyle=classic 与 localStorage
+    await page.click('#s-xqstyle button[data-xqstyle="classic"]');
+    await page.waitForFunction(() => document.querySelector('#board-xq svg')?.dataset.xqStyle === 'classic', null, { timeout: 3000 });
+    const afterClassic = await page.evaluate(() => ({
+      active: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+      svgClassic: document.querySelector('#board-xq svg')?.classList.contains('xq-classic'),
+      woodDisplay: getComputedStyle(document.querySelector('#board-xq image.xq-wood-img')).display,
+      faceFill: document.querySelector('#board-xq .xq-piece.red .xq-face')?.getAttribute('fill') || '',
+      classicBrackets: document.querySelectorAll('#board-xq .xq-last-classic').length,
+      curPly: Number(document.querySelector('#s-moves .cur')?.dataset.ply),
+      broadcastOn: document.documentElement.classList.contains('theme-broadcast'),
+      evalVisible: !document.getElementById('eval-bar').hidden,
+      urlXqStyle: new URL(location.href).searchParams.get('xqstyle'),
+      langHref: document.querySelector('#s-head a.lang-switch')?.getAttribute('href') || '',
+      saved: localStorage.getItem('agi-chess.xqStyle'),
+    }));
+    assert.equal(afterClassic.active, 'classic');
+    assert.equal(afterClassic.svgClassic, true);
+    assert.equal(afterClassic.woodDisplay, 'none');
+    assert.equal(afterClassic.faceFill, 'url(#xq-classic-face-red)');
+    assert.equal(afterClassic.classicBrackets, 8);
+    assert.equal(afterClassic.curPly, 40);
+    assert.equal(afterClassic.broadcastOn, true);
+    assert.equal(afterClassic.evalVisible, true);
+    assert.equal(afterClassic.urlXqStyle, 'classic');
+    assert.ok(afterClassic.langHref.includes('xqstyle=classic'), afterClassic.langHref);
+    assert.equal(afterClassic.saved, 'classic');
+
+    // 同域无 ?xqstyle= 重新打开应从 localStorage 记忆恢复「旧版」；显式 ?xqstyle=new 覆盖 localStorage
+    const base = new URL(page.url());
+    await page.goto(`${base.origin}/viewer/?layout=wide&files=${XQ_SERIES}&game=1&ply=40`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.querySelector('#board-xq svg')?.dataset.xqStyle), 'classic');
+
+    await page.goto(`${base.origin}/viewer/?layout=wide&xqstyle=new&files=${XQ_SERIES}&game=1&ply=40`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.querySelector('#board-xq svg')?.dataset.xqStyle), 'new');
+
+    // 点回「新版」：更新 localStorage 为 new 并从 URL 省略冗余 xqstyle=
+    await page.click('#s-xqstyle button[data-xqstyle="new"]');
+    await page.waitForFunction(() => localStorage.getItem('agi-chess.xqStyle') === 'new', null, { timeout: 3000 });
+    const backNew = await page.evaluate(() => ({
+      active: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+      svgStyle: document.querySelector('#board-xq svg')?.dataset.xqStyle,
+      woodDisplay: getComputedStyle(document.querySelector('#board-xq image.xq-wood-img')).display,
+      faceFill: document.querySelector('#board-xq .xq-piece.red .xq-face')?.getAttribute('fill') || '',
+      urlXqStyle: new URL(location.href).searchParams.get('xqstyle'),
+      saved: localStorage.getItem('agi-chess.xqStyle'),
+    }));
+    assert.equal(backNew.active, 'new');
+    assert.equal(backNew.svgStyle, 'new');
+    assert.notEqual(backNew.woodDisplay, 'none');
+    assert.equal(backNew.faceFill, 'url(#xq-face-red)');
+    assert.equal(backNew.urlXqStyle, null);
+    assert.equal(backNew.saved, 'new');
+  }, { viewport: { width: 1440, height: 900 } });
+
+  // 5a) 英文桌面宽版中象：#s-xqstyle 标签为 ['2.5D', 'Classic'] 且全页零 CJK；单盘中象 #s-head 单行不折行
+  await withPage(`layout=wide&lang=en&xqstyle=classic&files=/runs/carbon-vs-agy-opus-high-xq-20261114-1/game.pgn&ply=40`, async (page) => {
+    const enXq = await page.evaluate(() => ({
+      hasPiecesToggle: !!document.getElementById('s-pieces'),
+      labels: [...document.querySelectorAll('#s-xqstyle button.xqstyle-opt')].map((b) => b.textContent),
+      active: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+      svgStyle: document.querySelector('#board-xq svg')?.dataset.xqStyle,
+      headH: document.getElementById('s-head').getBoundingClientRect().height,
+    }));
+    assert.equal(enXq.hasPiecesToggle, false);
+    assert.deepEqual(enXq.labels, ['2.5D', 'Classic']);
+    assert.equal(enXq.active, 'classic');
+    assert.equal(enXq.svgStyle, 'classic');
+    assert.ok(enXq.headH <= 42, `单盘中象 #s-head 应保持单行：实测 ${enXq.headH}px`);
+    const cjk = (await visibleTexts(page)).filter((t) => hasCjk(t));
+    assert.deepEqual(cjk, []);
+  }, { viewport: { width: 1440, height: 900 } });
+
+  await withPage(`layout=wide&files=${XQ_SERIES}&game=1&ply=40`, async (page) => {
+    const narrow = await page.evaluate(() => ({
+      isWide: document.getElementById('stage').classList.contains('wide'),
+      sideW: document.getElementById('side').getBoundingClientRect().width,
+      selW: document.getElementById('s-game').getBoundingClientRect().width,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    }));
+    assert.equal(narrow.isWide, true);
+    assert.ok(narrow.sideW <= 340, `预期窄侧栏，实测 sideW=${narrow.sideW}`);
+    assert.ok(narrow.selW >= 112, `窄侧栏切局下拉框坍缩：${narrow.selW}px`);
+    assert.equal(narrow.overflowX, false);
+  }, { viewport: { width: 960, height: 800 } });
+
+  // 5b) 矮窗口 1280×568 终局避让实测回归（G4：黑将在 f7、绝杀红马在 g5）：终局横幅与被将死黑将、绝杀马包围盒均零重叠，且 resize 后同步重算
+  await withPage(`files=/runs/carbon-vs-agy-opus-high-xq-20261114-4/game.pgn&ply=end`, async (page) => {
+    const checkNoOverlap = () => page.evaluate(() => {
+      const bn = document.getElementById('banner').getBoundingClientRect();
+      const bd = document.getElementById('board-xq').getBoundingClientRect();
+      const king = document.querySelector('#board-xq .xq-piece.mated')?.getBoundingClientRect();
+      const matePiece = document.querySelector('#board-xq .xq-piece[data-square="g5"]')?.getBoundingClientRect();
+      const overlaps = (a, b) => !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right);
+      return {
+        bn: { top: bn.top, bottom: bn.bottom, height: bn.height },
+        bd: { top: bd.top, bottom: bd.bottom, height: bd.height },
+        kingOk: !!king,
+        matePieceOk: !!matePiece,
+        overlapKing: king ? overlaps(bn, king) : true,
+        overlapMatePiece: matePiece ? overlaps(bn, matePiece) : true,
+        insideBoard: bn.top >= bd.top - 1 && bn.bottom <= bd.bottom + 1,
+      };
+    });
+    const rShort = await checkNoOverlap();
+    assert.equal(rShort.kingOk, true);
+    assert.equal(rShort.matePieceOk, true);
+    assert.equal(rShort.overlapKing, false, `1280×568 横幅遮挡被将死黑将: ${JSON.stringify(rShort)}`);
+    assert.equal(rShort.overlapMatePiece, false, `1280×568 横幅遮挡 g5 绝杀马: ${JSON.stringify(rShort)}`);
+    assert.equal(rShort.insideBoard, true, `1280×568 横幅越出棋盘: ${JSON.stringify(rShort)}`);
+
+    // 从标准桌面拉矮回 1280×568，验证 resize 触发重新选位后依然零重叠
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    await page.setViewportSize({ width: 1280, height: 568 });
+    await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    const rAfterResize = await checkNoOverlap();
+    assert.equal(rAfterResize.overlapKing, false);
+    assert.equal(rAfterResize.overlapMatePiece, false);
+    assert.equal(rAfterResize.insideBoard, true);
+  }, { viewport: { width: 1280, height: 568 } });
+
+  // 5c) 装饰性氛围背景图（xq-stage-summary / stage-summary / stage-intro）404 降级回归：绝不阻断棋谱初始化与总结页可读性
+  const blockBackdrop = async (page) => {
+    await page.route('**/{xq-stage-summary,stage-summary,stage-intro}.webp*', (route) => route.fulfill({ status: 404, body: 'not found' }));
+  };
+  await withPage(`layout=compact&files=${XQ_SERIES}&summary=1`, async (page) => {
+    const ok = await page.evaluate(() => ({
+      err: document.body.dataset.error || null,
+      isErr: document.getElementById('stage').classList.contains('error'),
+      scores: [...document.querySelectorAll('#summary .bc-sum-num')].map((n) => n.textContent),
+    }));
+    assert.equal(ok.err, null);
+    assert.equal(ok.isErr, false);
+    assert.deepEqual(ok.scores, ['3', '1']);
+  }, { beforeGoto: blockBackdrop });
+  await withPage(`layout=compact&intro=1&files=${REAL_SERIES}`, async (page) => {
+    const ok = await page.evaluate(() => ({
+      err: document.body.dataset.error || null,
+      isErr: document.getElementById('stage').classList.contains('error'),
+      introVisible: !document.getElementById('intro').hidden,
+    }));
+    assert.equal(ok.err, null);
+    assert.equal(ok.isErr, false);
+    assert.equal(ok.introVisible, true);
+  }, { beforeGoto: blockBackdrop });
+
+  // 6) 手机 390×844 与英文 WXF 模式（无楚河汉界、零 CJK）
+  await withPage(`files=${XQ_SERIES}&game=1&ply=40`, async (page) => {
+    const mob = await page.evaluate(() => ({
+      isMobile: document.getElementById('stage').classList.contains('mobile'),
+      evalHidden: document.getElementById('eval-bar').hidden,
+      bdW: document.getElementById('board-xq').getBoundingClientRect().width,
+      overflowX: document.documentElement.scrollWidth > window.innerWidth,
+    }));
+    assert.equal(mob.isMobile, true);
+    assert.equal(mob.evalHidden, true);
+    assert.ok(mob.bdW >= 360);
+    assert.equal(mob.overflowX, false);
+  }, { viewport: { width: 390, height: 844 }, isMobile: true });
+
+  await withPage(`layout=compact&lang=en&files=${XQ_SERIES}&game=1&ply=40`, async (page) => {
+    const en = await page.evaluate(() => ({
+      rivers: document.querySelectorAll('.xq-river').length,
+      topMv: document.querySelector('#bar-top .mv')?.textContent,
+      botMv: document.querySelector('#bar-bottom .mv')?.textContent,
+    }));
+    assert.equal(en.rivers, 0);
+    assert.equal(en.topMv, '20. R7+1');
+    assert.equal(en.botMv, '20. H6+4');
+    const cjk = (await visibleTexts(page)).filter((t) => hasCjk(t));
+    assert.deepEqual(cjk, []);
   });
 });
 
@@ -317,6 +869,7 @@ test('宽版改窗口高度保标记、双皮肤分段切换（?pieces=modern|sc
         from: !!document.querySelector('#board-chess .bc-from-anchor'),
         dest: !!document.querySelector('#board-chess .bc-dest-corners'),
         check: !!document.querySelector('#board-chess .bc-check-ring'),
+        hasXqStyleToggle: !!document.getElementById('s-xqstyle'),
         optLabels: opts.map((b) => b.textContent),
         activeOpt: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
         spritePieces: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
@@ -329,6 +882,7 @@ test('宽版改窗口高度保标记、双皮肤分段切换（?pieces=modern|sc
     assert.equal(before.from, true);
     assert.equal(before.dest, true);
     assert.equal(before.check, true);
+    assert.equal(before.hasXqStyleToggle, false);
     assert.deepEqual(before.optLabels, ['现代', '雕塑']);
     assert.equal(before.activeOpt, 'modern');
     assert.equal(before.spritePieces, 'modern');
@@ -527,6 +1081,103 @@ test('宽版改窗口高度保标记、双皮肤分段切换（?pieces=modern|sc
     assert.equal(afterRecover.spritePieces, 'sculpted');
   }, { viewport: { width: 1280, height: 800 } });
 
+  // 2d) 记忆皮肤首次加载失败自动回退 modern（不覆盖 localStorage、无 data-error、切语保留 files）；
+  // 以及基础皮肤加载失败时不缓存半残棋盘对象，错误页切语保留 files 且后续拖入棋谱可正常恢复
+  const singleChessFile = '/runs/neon-xhigh-vs-astra63-max-20261217-2/game.pgn';
+  await withPage(`files=${singleChessFile}&ply=20`, async (page) => {
+    const fb = await page.evaluate(() => ({
+      err: document.body.dataset.error || null,
+      isErr: document.getElementById('stage').classList.contains('error'),
+      spritePieces: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      active: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
+      saved: localStorage.getItem('agi-chess.piecesSkin'),
+      langHref: document.querySelector('#s-head a.lang-switch')?.getAttribute('href') || '',
+      piecesCount: document.querySelectorAll('#board-chess g.pieces > g[data-piece]').length,
+    }));
+    assert.equal(fb.err, null);
+    assert.equal(fb.isErr, false);
+    assert.equal(fb.spritePieces, 'modern');
+    assert.equal(fb.active, 'modern');
+    assert.equal(fb.saved, 'sculpted');
+    assert.ok(fb.piecesCount > 0);
+    assert.ok(fb.langHref.includes(`files=${singleChessFile}`), fb.langHref);
+    assert.ok(fb.langHref.includes('pieces=modern'), fb.langHref);
+
+    await Promise.all([page.waitForNavigation(), page.click('#s-head a.lang-switch')]);
+    await page.evaluate(() => window.viewer.ready);
+    const afterLang = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      err: document.body.dataset.error || null,
+      spritePieces: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      active: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
+      urlFiles: new URL(location.href).searchParams.get('files'),
+      urlPieces: new URL(location.href).searchParams.get('pieces'),
+    }));
+    assert.deepEqual(afterLang, {
+      lang: 'en',
+      err: null,
+      spritePieces: 'modern',
+      active: 'modern',
+      urlFiles: singleChessFile,
+      urlPieces: 'modern',
+    });
+  }, {
+    viewport: { width: 1280, height: 800 },
+    beforeGoto: async (page) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('agi-chess.piecesSkin', 'sculpted');
+      });
+      await page.route('**/pieces-staunton.svg*', (route) => route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' }));
+    },
+  });
+
+  {
+    const errSrv = await serve(ROOT);
+    const errCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 });
+    const errPage = await errCtx.newPage();
+    try {
+      const failModern = (route) => route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' });
+      await errPage.route('**/pieces-modern.svg*', failModern);
+      await errPage.goto(`http://127.0.0.1:${errSrv.port}/viewer/?files=${singleChessFile}&ply=20`);
+      const errInfo = await errPage.evaluate(async () => {
+        let rejected = false;
+        try { await window.viewer.ready; } catch { rejected = true; }
+        return {
+          rejected,
+          err: document.body.dataset.error || null,
+          isErr: document.getElementById('stage').classList.contains('error'),
+          langHref: document.querySelector('#hint a.lang-switch')?.getAttribute('href') || '',
+        };
+      });
+      assert.equal(errInfo.rejected, true);
+      assert.ok(errInfo.err);
+      assert.equal(errInfo.isErr, true);
+      assert.ok(errInfo.langHref.includes(`files=${singleChessFile}`), errInfo.langHref);
+      assert.ok(errInfo.langHref.includes('ply=20'), errInfo.langHref);
+      assert.ok(errInfo.langHref.includes('lang=en'), errInfo.langHref);
+
+      // 恢复网络后拖入棋谱：因失败时未把半残棋盘缓存进 boards.chess，可重新加载并正常渲染
+      await errPage.unroute('**/pieces-modern.svg*', failModern);
+      const samplePgn = readFileSync(join(ROOT, 'viewer', 'test', 'fixtures', 'chess-sample.pgn'), 'utf8');
+      await errPage.evaluate((pgn) => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([pgn], 'recover.pgn', { type: 'text/plain' }));
+        document.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+      }, samplePgn);
+      await errPage.waitForFunction(
+        () => !document.getElementById('stage').classList.contains('error')
+          && !document.getElementById('stage').classList.contains('empty')
+          && document.querySelectorAll('#board-chess g.pieces > g[data-piece]').length > 0,
+        null,
+        { timeout: 5000 },
+      );
+      assert.equal(await errPage.evaluate(() => document.body.dataset.error || null), null);
+    } finally {
+      await errCtx.close();
+      await errSrv.close();
+    }
+  }
+
   // 3) 直接带 ?pieces=sculpted 打开（英文分段按钮文字）及已移出/非法 pieces 值（3d/unknown）回退 modern
   await withPage(`pieces=sculpted&lang=en&files=${REAL_SERIES}&game=1&ply=10`, async (page) => {
     const st = await page.evaluate(() => ({
@@ -570,6 +1221,196 @@ test('宽版改窗口高度保标记、双皮肤分段切换（?pieces=modern|sc
     assert.equal(links.langHref.includes('pieces='), false, links.langHref);
     assert.equal(links.sampleHref.includes('pieces='), false, links.sampleHref);
   }, { viewport: { width: 1280, height: 800 } });
+});
+
+test('跨页防跳旧版、国象/中象双皮肤独立 localStorage 记忆与历史 ?theme=classic&pieces=3d 安全归一化', { skip }, async () => {
+  const server = await serve(ROOT);
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors = [];
+  const failedReqs = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
+  page.on('response', (res) => { if (res.status() >= 400) failedReqs.push(`${res.status()} ${res.url()}`); });
+  const base = `http://127.0.0.1:${server.port}/viewer/`;
+
+  try {
+    // 1) index.html -> series.html -> 点某盘国象 -> 切「雕塑」并验证写入 localStorage
+    await page.goto(base);
+    await page.evaluate(() => window.viewer.ready);
+    await Promise.all([page.waitForNavigation(), page.click('#hint a[href*="series.html"]')]);
+    await page.evaluate(() => window.pageReady);
+    await Promise.all([page.waitForNavigation(), page.click('.series-list .s-card .g-pill')]);
+    await page.evaluate(() => window.viewer.ready);
+    const ch1 = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      cls: document.documentElement.classList.contains('theme-broadcast'),
+      sprite: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      hasPieces: !!document.getElementById('s-pieces'),
+      hasXq: !!document.getElementById('s-xqstyle'),
+    }));
+    assert.deepEqual(ch1, { theme: 'broadcast', cls: true, sprite: 'modern', hasPieces: true, hasXq: false });
+
+    await page.click('#s-pieces button[data-pieces="sculpted"]');
+    await page.waitForFunction(() => document.getElementById('cm-chessboard-sprite')?.dataset.pieces === 'sculpted', null, { timeout: 3000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('agi-chess.piecesSkin')), 'sculpted');
+
+    // 2) 回 catalog.html -> 点另一盘国象：记住「雕塑」且仍为暗场转播版
+    await page.goto(`${base}catalog.html?variant=chess`);
+    await page.evaluate(() => window.pageReady);
+    await Promise.all([page.waitForNavigation(), page.click('.cat-row')]);
+    await page.evaluate(() => window.viewer.ready);
+    const ch2 = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      cls: document.documentElement.classList.contains('theme-broadcast'),
+      sprite: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      active: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
+      hasXq: !!document.getElementById('s-xqstyle'),
+    }));
+    assert.deepEqual(ch2, { theme: 'broadcast', cls: true, sprite: 'sculpted', active: 'sculpted', hasXq: false });
+
+    // 3) 切中象对局：隐藏「现代|雕塑」、显示「新版|旧版」默认「新版」、URL 与切语不串台 pieces=
+    await page.goto(`${base}catalog.html?variant=xiangqi`);
+    await page.evaluate(() => window.pageReady);
+    await Promise.all([page.waitForNavigation(), page.click('.cat-row')]);
+    await page.evaluate(() => window.viewer.ready);
+    const xq1 = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      cls: document.documentElement.classList.contains('theme-broadcast'),
+      hasPieces: !!document.getElementById('s-pieces'),
+      hasXq: !!document.getElementById('s-xqstyle'),
+      xqActive: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+      svgStyle: document.querySelector('#board-xq svg')?.dataset.xqStyle,
+      langHref: document.querySelector('#s-head a.lang-switch')?.getAttribute('href') || '',
+    }));
+    assert.equal(xq1.theme, 'broadcast');
+    assert.equal(xq1.cls, true);
+    assert.equal(xq1.hasPieces, false);
+    assert.equal(xq1.hasXq, true);
+    assert.equal(xq1.xqActive, 'new');
+    assert.equal(xq1.svgStyle, 'new');
+    assert.equal(xq1.langHref.includes('pieces='), false, `中象切语不应串台 pieces=: ${xq1.langHref}`);
+
+    // 4) 中象切「旧版」-> 切 EN -> 切回 中文 -> 切另一局中象（应记住「旧版」）
+    await page.click('#s-xqstyle button[data-xqstyle="classic"]');
+    await page.waitForFunction(() => document.querySelector('#board-xq svg')?.dataset.xqStyle === 'classic', null, { timeout: 3000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('agi-chess.xqStyle')), 'classic');
+
+    await Promise.all([page.waitForNavigation(), page.click('#s-head a.lang-switch')]);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+    assert.equal(await page.evaluate(() => document.querySelector('#board-xq svg')?.dataset.xqStyle), 'classic');
+
+    await Promise.all([page.waitForNavigation(), page.click('#s-head a.lang-switch')]);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'zh-CN');
+    assert.equal(await page.evaluate(() => document.querySelector('#board-xq svg')?.dataset.xqStyle), 'classic');
+
+    await page.goto(`${base}?files=/runs/carbon-vs-agy-opus-high-xq-20261114-1/game.pgn&ply=20`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.querySelector('#board-xq svg')?.dataset.xqStyle), 'classic');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'broadcast');
+
+    // 5) 回国象对局：仍记住「雕塑」，且不串台 xqstyle=
+    await page.goto(`${base}?files=/runs/neon-xhigh-vs-astra63-max-20261217-2/game.pgn&ply=20`);
+    await page.evaluate(() => window.viewer.ready);
+    const chBack = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      sprite: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      active: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
+      langHref: document.querySelector('#s-head a.lang-switch')?.getAttribute('href') || '',
+    }));
+    assert.equal(chBack.theme, 'broadcast');
+    assert.equal(chBack.sprite, 'sculpted');
+    assert.equal(chBack.active, 'sculpted');
+    assert.equal(chBack.langHref.includes('xqstyle='), false, `国象切语不应串台 xqstyle=: ${chBack.langHref}`);
+
+    // 6) 显式访问历史废参 ?theme=classic&pieces=3d（即使 localStorage 存着 sculpted）安全归一化回 broadcast + modern，
+    // 且点击 EN 切语言后仍保持 modern（不意外跳回 localStorage 中的 sculpted）；中象非法 ?xqstyle=foo 同理
+    await page.goto(`${base}?theme=classic&pieces=3d&files=/runs/neon-xhigh-vs-astra63-max-20261217-2/game.pgn&ply=20`);
+    await page.evaluate(() => window.viewer.ready);
+    const legacyNorm = await page.evaluate(() => ({
+      theme: document.documentElement.dataset.theme,
+      cls: document.documentElement.classList.contains('theme-broadcast'),
+      sprite: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      active: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
+      langHref: document.querySelector('#s-head a.lang-switch')?.getAttribute('href') || '',
+      homeHref: document.querySelector('#s-head a.home-link')?.getAttribute('href') || '',
+    }));
+    assert.equal(legacyNorm.theme, 'broadcast');
+    assert.equal(legacyNorm.cls, true);
+    assert.equal(legacyNorm.sprite, 'modern');
+    assert.equal(legacyNorm.active, 'modern');
+    assert.equal(legacyNorm.langHref.includes('theme='), false, legacyNorm.langHref);
+    assert.equal(legacyNorm.langHref.includes('pieces=3d'), false, legacyNorm.langHref);
+    assert.ok(legacyNorm.langHref.includes('pieces=modern'), legacyNorm.langHref);
+    assert.equal(legacyNorm.homeHref.includes('theme='), false, legacyNorm.homeHref);
+    assert.equal(legacyNorm.homeHref.includes('pieces=3d'), false, legacyNorm.homeHref);
+    assert.ok(legacyNorm.homeHref.includes('pieces=modern'), legacyNorm.homeHref);
+
+    await Promise.all([page.waitForNavigation(), page.click('#s-head a.lang-switch')]);
+    await page.evaluate(() => window.viewer.ready);
+    const legacyAfterEn = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      sprite: document.getElementById('cm-chessboard-sprite')?.dataset.pieces,
+      active: document.querySelector('#s-pieces button.pieces-opt.active')?.dataset.pieces,
+      urlPieces: new URL(location.href).searchParams.get('pieces'),
+      saved: localStorage.getItem('agi-chess.piecesSkin'),
+    }));
+    assert.deepEqual(legacyAfterEn, {
+      lang: 'en',
+      sprite: 'modern',
+      active: 'modern',
+      urlPieces: 'modern',
+      saved: 'sculpted',
+    });
+
+    await page.goto(`${base}?xqstyle=foo&files=/runs/carbon-vs-agy-opus-high-xq-20261114-1/game.pgn&ply=20`);
+    await page.evaluate(() => window.viewer.ready);
+    const xqLegacyNorm = await page.evaluate(() => ({
+      svgStyle: document.querySelector('#board-xq svg')?.dataset.xqStyle,
+      active: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+      langHref: document.querySelector('#s-head a.lang-switch')?.getAttribute('href') || '',
+      homeHref: document.querySelector('#s-head a.home-link')?.getAttribute('href') || '',
+    }));
+    assert.equal(xqLegacyNorm.svgStyle, 'new');
+    assert.equal(xqLegacyNorm.active, 'new');
+    assert.equal(xqLegacyNorm.langHref.includes('xqstyle=foo'), false, xqLegacyNorm.langHref);
+    assert.ok(xqLegacyNorm.langHref.includes('xqstyle=new'), xqLegacyNorm.langHref);
+    assert.equal(xqLegacyNorm.homeHref.includes('xqstyle=foo'), false, xqLegacyNorm.homeHref);
+    assert.ok(xqLegacyNorm.homeHref.includes('xqstyle=new'), xqLegacyNorm.homeHref);
+
+    await Promise.all([page.waitForNavigation(), page.click('#s-head a.lang-switch')]);
+    await page.evaluate(() => window.viewer.ready);
+    const xqAfterEn = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      svgStyle: document.querySelector('#board-xq svg')?.dataset.xqStyle,
+      active: document.querySelector('#s-xqstyle button.xqstyle-opt.active')?.dataset.xqstyle,
+      urlXqStyle: new URL(location.href).searchParams.get('xqstyle'),
+      saved: localStorage.getItem('agi-chess.xqStyle'),
+    }));
+    assert.deepEqual(xqAfterEn, {
+      lang: 'en',
+      svgStyle: 'new',
+      active: 'new',
+      urlXqStyle: 'new',
+      saved: 'classic',
+    });
+
+    // 7) rec=1 录制模式无视 localStorage 皮肤记忆，保持确定性默认 modern / new
+    await page.goto(`${base}?rec=1&intro=0&files=/runs/neon-xhigh-vs-astra63-max-20261217-2/game.pgn`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.getElementById('cm-chessboard-sprite')?.dataset.pieces), 'modern');
+    await page.goto(`${base}?rec=1&files=/runs/carbon-vs-agy-opus-high-xq-20261114-1/game.pgn`);
+    await page.evaluate(() => window.viewer.ready);
+    assert.equal(await page.evaluate(() => document.querySelector('#board-xq svg')?.dataset.xqStyle), 'new');
+
+    assert.deepEqual(errors, []);
+    assert.deepEqual(failedReqs, []);
+  } finally {
+    await ctx.close();
+    await server.close();
+  }
 });
 
 test('中英双语切换与翻步保参：永不输出冗余 theme=、遗留书签自动净化且英文界面各格零 CJK', { skip }, async () => {
@@ -1085,6 +1926,177 @@ test('Phase 3：首局 3D 开场与去嵌套大字号总比分页（字号层次
     assert.equal(sp.multiRows, 1);
     assert.ok(sp.scrollH <= sp.clientH + 1);
   }, { files: { '/selfplay.pgn': { buf: Buffer.from(selfPlayPgn), type: 'text/plain; charset=utf-8' } } });
+  // 5) 超长多棋手探索集（55 盘 6 棋手）：.compact 540×720 完整保留头/排名/图例，自动收口末尾行并附「其余 N 局省略」/「+N more games」胶囊且零硬裁切；
+  // 交互宽屏下保留全部 55 盘可滚动查看
+  const players6 = [
+    ['agy:gemini-4-neon', 'xhigh'],
+    ['codex:gpt-6.3-astra', 'max'],
+    ['agy:gemini-4-carbon', 'high'],
+    ['agy:claude-opus-5-5', 'high'],
+    ['codex:gpt-6.2-astra', 'max'],
+    ['agy:gemini-4-argon', 'high'],
+  ];
+  const long55Pgn = Array.from({ length: 55 }, (_, idx) => {
+    const [w, we] = players6[idx % players6.length];
+    const [b, be] = players6[(idx + 1 + Math.floor(idx / players6.length)) % players6.length];
+    const res = idx % 3 === 0 ? '1-0' : idx % 3 === 1 ? '0-1' : '1/2-1/2';
+    const mv = res === '1-0' ? '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0'
+      : res === '0-1' ? '1. f3 e5 2. g4 Qh4# 0-1'
+        : '1. e4 e5 1/2-1/2';
+    return [
+      `[Event "Long55 #${idx + 1}"]`,
+      `[White "${w}"]`,
+      `[Black "${b}"]`,
+      `[WhiteEffort "${we}"]`,
+      `[BlackEffort "${be}"]`,
+      `[Result "${res}"]`,
+      `[Termination "${res === '1/2-1/2' ? '双方子力都不足以将死，判和' : '将死'}"]`,
+      '',
+      mv,
+      '',
+    ].join('\n');
+  }).join('\n');
+  const long55Files = { '/long55.pgn': { buf: Buffer.from(long55Pgn), type: 'text/plain; charset=utf-8' } };
+
+  await withPage(`layout=compact&files=/long55.pgn&summary=1`, async (page) => {
+    const s = await page.evaluate(() => {
+      const el = document.getElementById('summary');
+      const more = el.querySelector('.bc-sum-more');
+      const moreRect = more?.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      return {
+        eyebrow: el.querySelector('.bc-sum-eyebrow')?.textContent,
+        multiRows: el.querySelectorAll('.bc-sum-mrow').length,
+        legendVisible: !el.querySelector('.bc-sum-legend')?.hidden,
+        capCount: el.querySelectorAll('.bc-cap').length,
+        moreText: more?.textContent || '',
+        moreOmitted: Number(more?.dataset.omitted || 0),
+        moreVisible: !!moreRect && moreRect.height > 0 && moreRect.bottom <= elRect.bottom + 1,
+        scrollH: el.scrollHeight,
+        clientH: el.clientHeight,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    assert.equal(s.eyebrow, '国际象棋 · 共 55 局');
+    assert.equal(s.multiRows, 6);
+    assert.equal(s.legendVisible, true);
+    assert.ok(s.capCount > 0 && s.capCount < 55, `期望收口部分局卡，实测 ${s.capCount}`);
+    assert.equal(s.capCount + s.moreOmitted, 55);
+    assert.equal(s.moreText, `其余 ${s.moreOmitted} 局省略`);
+    assert.equal(s.moreVisible, true);
+    assert.ok(s.scrollH <= s.clientH + 1, `55 局 compact 仍溢出: ${s.scrollH} > ${s.clientH}`);
+    assert.equal(s.overflowX, false);
+  }, { files: long55Files });
+
+  await withPage(`layout=compact&lang=en&files=/long55.pgn&summary=1`, async (page) => {
+    const s = await page.evaluate(() => {
+      const el = document.getElementById('summary');
+      const more = el.querySelector('.bc-sum-more');
+      return {
+        capCount: el.querySelectorAll('.bc-cap').length,
+        moreText: more?.textContent || '',
+        moreOmitted: Number(more?.dataset.omitted || 0),
+        scrollH: el.scrollHeight,
+        clientH: el.clientHeight,
+      };
+    });
+    assert.equal(s.capCount + s.moreOmitted, 55);
+    assert.equal(s.moreText, `+${s.moreOmitted} more games`);
+    assert.ok(s.scrollH <= s.clientH + 1);
+    const cjk = (await visibleTexts(page)).filter((t) => hasCjk(t));
+    assert.deepEqual(cjk, []);
+  }, { files: long55Files });
+
+  await withPage(`layout=wide&files=/long55.pgn&summary=1`, async (page) => {
+    const w = await page.evaluate(() => ({
+      capCount: document.querySelectorAll('#summary .bc-cap').length,
+      hasMore: !!document.querySelector('#summary .bc-sum-more'),
+      overflowY: getComputedStyle(document.getElementById('summary')).overflowY,
+    }));
+    assert.equal(w.capCount, 55);
+    assert.equal(w.hasMore, false);
+    assert.equal(w.overflowY, 'auto');
+  }, { viewport: { width: 1280, height: 800 }, files: long55Files });
+
+  // 26 名棋手超长多人系列（13 局）：.compact 删尽局卡后继续收口 .bc-sum-multi 末尾行并显示省略人数，零裁切；宽版完整展示 26 人
+  const roster26Pgn = Array.from({ length: 13 }, (_, idx) => {
+    const p1 = `model-alpha-${String(idx * 2 + 1).padStart(2, '0')}`;
+    const p2 = `model-beta-${String(idx * 2 + 2).padStart(2, '0')}`;
+    const res = idx % 3 === 0 ? '1-0' : idx % 3 === 1 ? '0-1' : '1/2-1/2';
+    const mv = res === '1-0' ? '1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0'
+      : res === '0-1' ? '1. f3 e5 2. g4 Qh4# 0-1'
+        : '1. e4 e5 1/2-1/2';
+    return [
+      `[Event "Roster26 #${idx + 1}"]`,
+      `[White "${p1}"]`,
+      `[Black "${p2}"]`,
+      `[Result "${res}"]`,
+      `[Termination "${res === '1/2-1/2' ? '双方子力都不足以将死，判和' : '将死'}"]`,
+      '',
+      mv,
+      '',
+    ].join('\n');
+  }).join('\n');
+  const roster26Files = { '/roster26.pgn': { buf: Buffer.from(roster26Pgn), type: 'text/plain; charset=utf-8' } };
+
+  await withPage(`layout=compact&files=/roster26.pgn&summary=1`, async (page) => {
+    const s = await page.evaluate(() => {
+      const el = document.getElementById('summary');
+      const morePlayers = el.querySelector('.bc-sum-more-players');
+      const moreGames = el.querySelector('.bc-sum-trail > .bc-sum-more');
+      const elRect = el.getBoundingClientRect();
+      const mpRect = morePlayers?.getBoundingClientRect();
+      return {
+        multiRows: el.querySelectorAll('.bc-sum-multi > .bc-sum-mrow').length,
+        omittedPlayers: Number(morePlayers?.dataset.omitted || 0),
+        morePlayersText: morePlayers?.textContent || '',
+        morePlayersVisible: !!mpRect && mpRect.height > 0 && mpRect.bottom <= elRect.bottom + 1,
+        capCount: el.querySelectorAll('.bc-cap').length,
+        omittedGames: Number(moreGames?.dataset.omitted || 0),
+        scrollH: el.scrollHeight,
+        clientH: el.clientHeight,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+    assert.ok(s.multiRows >= 1 && s.multiRows < 26, `期望收口多人排名区，实测 ${s.multiRows}`);
+    assert.equal(s.multiRows + s.omittedPlayers, 26);
+    assert.equal(s.morePlayersText, `其余 ${s.omittedPlayers} 位棋手省略`);
+    assert.equal(s.morePlayersVisible, true);
+    assert.equal(s.capCount, 0);
+    assert.equal(s.omittedGames, 13);
+    assert.ok(s.scrollH <= s.clientH + 1, `26 人 compact 仍溢出: ${s.scrollH} > ${s.clientH}`);
+    assert.equal(s.overflowX, false);
+  }, { files: roster26Files });
+
+  await withPage(`layout=compact&lang=en&files=/roster26.pgn&summary=1`, async (page) => {
+    const s = await page.evaluate(() => {
+      const el = document.getElementById('summary');
+      const morePlayers = el.querySelector('.bc-sum-more-players');
+      return {
+        multiRows: el.querySelectorAll('.bc-sum-multi > .bc-sum-mrow').length,
+        omittedPlayers: Number(morePlayers?.dataset.omitted || 0),
+        morePlayersText: morePlayers?.textContent || '',
+        scrollH: el.scrollHeight,
+        clientH: el.clientHeight,
+      };
+    });
+    assert.equal(s.multiRows + s.omittedPlayers, 26);
+    assert.equal(s.morePlayersText, `+${s.omittedPlayers} more players`);
+    assert.ok(s.scrollH <= s.clientH + 1);
+    const cjk = (await visibleTexts(page)).filter((t) => hasCjk(t));
+    assert.deepEqual(cjk, []);
+  }, { files: roster26Files });
+
+  await withPage(`layout=wide&files=/roster26.pgn&summary=1`, async (page) => {
+    const w = await page.evaluate(() => ({
+      multiRows: document.querySelectorAll('#summary .bc-sum-multi > .bc-sum-mrow').length,
+      hasMorePlayers: !!document.querySelector('#summary .bc-sum-more-players'),
+      capCount: document.querySelectorAll('#summary .bc-cap').length,
+    }));
+    assert.equal(w.multiRows, 26);
+    assert.equal(w.hasMorePlayers, false);
+    assert.equal(w.capCount, 13);
+  }, { viewport: { width: 1280, height: 800 }, files: roster26Files });
 });
 
 test('shot.mjs 默认 broadcast / --pieces sculpted / 中象原貌与 --measure 自动断言门禁', { skip }, () => {
@@ -1108,7 +2120,7 @@ test('shot.mjs 默认 broadcast / --pieces sculpted / 中象原貌与 --measure 
     assert.equal(j.assertions.ok, true, `${name}: ${j.assertions.failures.join('; ')}`);
   }
   assert.equal(JSON.parse(readFileSync(join(shotDir, 'mid.json'), 'utf8')).theme, 'broadcast');
-  assert.equal(JSON.parse(readFileSync(join(shotDir, 'xq.json'), 'utf8')).theme, 'classic');
+  assert.equal(JSON.parse(readFileSync(join(shotDir, 'xq.json'), 'utf8')).theme, 'broadcast');
 });
 
 // ---------------------------------------------------------------- 短切片真实录屏验证

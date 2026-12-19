@@ -32,7 +32,7 @@ import { T, langOf, parseNames } from './lib/i18n.js';
 import { VIEWER_DIR, SITE_ROOT, pageHref, consumeReturnContext, persistReturnForReload, clearReturnContext, buildBackHref, withAssetVer } from './lib/nav.js';
 import { SOUNDS, linear, soundOptions, stepSound } from './lib/sound.js';
 import { ChessBoard, kingSquare } from './lib/chessboard.js';
-import { XiangqiBoard, xqKingSquare } from './lib/xqboard.js';
+import { XiangqiBoard, XQ_STYLES, bestXqBannerTop, normXqStyle, xqKingSquare } from './lib/xqboard.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -40,10 +40,43 @@ const REC = params.get('rec') === '1';   // 录制模式，隐含 layout=compact
 const EVAL_PARAM = ['0', '1'].includes(params.get('eval')) ? params.get('eval') : null;
 const INTRO_PARAM = ['0', '1'].includes(params.get('intro')) ? params.get('intro') : null;
 const PIECE_SKINS = ['modern', 'sculpted'];
+const PIECES_SKIN_KEY = 'agi-chess.piecesSkin';
 const normPiecesSkin = (p) => (PIECE_SKINS.includes(p) ? p : 'modern');
-let piecesSkin = normPiecesSkin(params.get('pieces'));
+function readSavedPiecesSkin() {
+  try {
+    const v = (localStorage.getItem(PIECES_SKIN_KEY) || '').trim().toLowerCase();
+    return PIECE_SKINS.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+let piecesSkin = (() => {
+  if (params.has('pieces')) {
+    const raw = (params.get('pieces') || '').trim().toLowerCase();
+    return normPiecesSkin(raw);
+  }
+  if (!REC) return readSavedPiecesSkin() || 'modern';
+  return 'modern';
+})();
 let desiredPiecesSkin = piecesSkin;
 let piecesSwitchSeq = 0;
+const XQ_STYLE_KEY = 'agi-chess.xqStyle';
+function readSavedXqStyle() {
+  try {
+    const v = (localStorage.getItem(XQ_STYLE_KEY) || '').trim().toLowerCase();
+    return XQ_STYLES.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+let xqStyle = (() => {
+  if (params.has('xqstyle')) {
+    const raw = (params.get('xqstyle') || '').trim().toLowerCase();
+    return normXqStyle(raw);
+  }
+  if (!REC) return readSavedXqStyle() || 'new';
+  return 'new';
+})();
 const INTRO_HOLD_SEC = (() => {
   const v = params.get('introhold');
   const x = v === null || v.trim() === '' ? NaN : Number(v);
@@ -56,13 +89,8 @@ const LANG = langOf(params), L = T(LANG);      // 界面语言：lang=en 英文�
 const NAMES = parseNames(params.get('names')); // 显示名覆盖，没给就是空表
 const TITLE_INSET = 24;                        // 标题卡片左右各离棋盘边多远
 const FORCED = REC ? 'compact' : ['compact', 'wide'].includes(params.get('layout')) ? params.get('layout') : null;
-// 有效主题：国际象棋统一启用新版广播暗场主题（忽略任何遗留 ?theme= 参数）；中国象棋保持原貌。
-const effectiveThemeFor = (xiangqi) => (!xiangqi ? 'broadcast' : 'classic');
-// 普通浏览态（桌面宽版与自动手机态）与国际象棋广播主题使用统一对外显示名；中象 compact / rec=1 严格沿用原录屏短名逻辑。
-const useDisplayNameFor = (xiangqi) => effectiveThemeFor(xiangqi) === 'broadcast' || (!REC && FORCED !== 'compact');
-const plFor = (game, side, xiangqi) => (
-  useDisplayNameFor(xiangqi) ? displayPlayer(game, side, { lang: LANG, names: NAMES }) : playerOf(game, side, NAMES)
-);
+// 统一启用转播暗场主题与对外显示名（桌面、手机与录屏态保持一致，忽略遗留 ?theme= 参数）。
+const plFor = (game, side) => displayPlayer(game, side, { lang: LANG, names: NAMES });
 // 自动选版式的分界：宽 ≥ WIDE_MIN 为桌面宽版，未传 layout 的窄视口进可滚动手机态 .mobile；rec=1 恒为窄版 .compact
 const WIDE_MIN = 900;
 const SELF_DIR = VIEWER_DIR;
@@ -85,18 +113,17 @@ function syncThemeClass(active) {
   else delete document.documentElement.dataset.theme;
 }
 
-function wantEvalSlot(xiangqi) {
-  if (effectiveThemeFor(xiangqi) !== 'broadcast') return false;
+function wantEvalSlot() {
   if (layoutMode === 'mobile' && innerWidth <= 520 && EVAL_PARAM !== '1') return false;
   return true;
 }
 
-function evalFeatureOn(xiangqi) {
-  return wantEvalSlot(xiangqi) && EVAL_PARAM !== '0';
+function evalFeatureOn() {
+  return wantEvalSlot() && EVAL_PARAM !== '0';
 }
 
-function wantIntro() {
-  if (!games.length || effectiveThemeFor(games[0].xiangqi) !== 'broadcast') return false;
+function wantIntro(gs = games) {
+  if (!gs.length || gs[0].xiangqi) return false;
   if (INTRO_PARAM === '0') return false;
   if (INTRO_PARAM === '1') return true;
   return REC;
@@ -155,7 +182,6 @@ function parseGames(inputs) {
 // 这时两边都不点亮（棋已经下完，不该让输的一方亮着等走棋）。
 function frameData(games, gi, ply, final = true) {
   const g = games[gi], { game, rep, notes, startTurn, tokens, xiangqi } = g;
-  const isBroadcast = effectiveThemeFor(xiangqi) === 'broadcast';
   const steps = rep.steps;
   ply = Math.max(0, Math.min(ply, steps.length));
   const ended = ply === steps.length && points(game.result ?? game.tags.Result) !== null;
@@ -166,28 +192,21 @@ function frameData(games, gi, ply, final = true) {
   const toMove = ply === 0 ? startTurn : steps[ply - 1].side === 'w' ? 'b' : 'w';
   const moveNo0 = startMoveNumber(game);
   const side = (s) => {
-    const p = plFor(game, s, xiangqi);
+    const p = plFor(game, s);
     let j = ply - 1;
     while (j >= 0 && steps[j].side !== s) j--;
     let move = null;
     if (j >= 0) {
       const st = steps[j];
       const n = moveNo0 + Math.floor((j + (startTurn === 'b' ? 1 : 0)) / 2);
-      if (isBroadcast) {
-        // 广播国象：普通将军去掉末尾 '+'，将死步保留 '#'（如 36. Qf7#）并在徽章标注将死 / Mate。
-        const mate = isMateStep(game, steps, j, xiangqi);
-        const text = st.san.replace(/\+$/, '');
-        move = {
-          text: s === 'w' ? `${n}. ${text}` : `${n}... ${text}`,
-          check: st.check && j === ply - 1,
-          mate: mate && j === ply - 1,
-        };
-      } else {
-        // classic 与中象回退：严格沿用 HEAD 原样（国际象棋去掉末尾 '+'/'#'，棋手条将死仍显示将军徽章）。
-        const text = xiangqi ? (LANG === 'en' ? st.wxf : st.text) : st.san.replace(/[+#]$/, '');
-        // 回合号：国际象棋黑方照标准写「11...」；中国象棋黑方不带省略号，写「11. 马３退２」（用户 2026-09-30 定，只改显示）
-        move = { text: s === 'w' || xiangqi ? `${n}. ${text}` : `${n}... ${text}`, check: st.check && j === ply - 1 };
-      }
+      // 广播主题：国象普通将军去掉末尾 '+'，将死步保留 '#'（如 36. Qf7#）；中象沿用中文/WXF 记谱且黑方不带省略号；将死步统一在徽章标注将死 / Mate。
+      const mate = isMateStep(game, steps, j, xiangqi);
+      const text = xiangqi ? (LANG === 'en' ? st.wxf : st.text) : st.san.replace(/\+$/, '');
+      move = {
+        text: s === 'w' || xiangqi ? `${n}. ${text}` : `${n}... ${text}`,
+        check: st.check && j === ply - 1,
+        mate: mate && j === ply - 1,
+      };
     }
     const think = tokens.has[s] ? {
       total: fmtTokens(tokens.think[s][ply]),
@@ -205,13 +224,19 @@ function frameData(games, gi, ply, final = true) {
   let banner = null;
   if (over) {
     const r = resultParts(game, xiangqi, LANG);
-    banner = { head: r.head, why: r.why, winner: r.winner ? plFor(game, r.winner, xiangqi) : null };
+    banner = { head: r.head, why: r.why, winner: r.winner ? plFor(game, r.winner) : null };
   }
   if (rep.error && ply === steps.length && final) banner = { head: L.unreadable(rep.error.ply, rep.error.text), why: '', winner: null };
   const mated = !!(over && inCheck && pts && pts.w !== pts.b);
-  if (isBroadcast && banner) {
-    const matedKingSq = over && pts && pts.w !== pts.b ? kingSquare(fen, pts.w === 1 ? 'b' : 'w') : null;
-    banner.matedKingRank = matedKingSq ? Number(matedKingSq[1]) : null;
+  if (banner) {
+    if (xiangqi) {
+      const matedSq = over && pts && pts.w !== pts.b ? xqKingSquare(fen, pts.w === 1 ? 'b' : 'w') : null;
+      banner.xqAvoidInput = { fen, matedSq, lastTo: last?.to || null };
+      banner.xqAvoid = bestXqBannerTop(fen, banner.xqAvoidInput);
+    } else {
+      const matedKingSq = over && pts && pts.w !== pts.b ? kingSquare(fen, pts.w === 1 ? 'b' : 'w') : null;
+      banner.matedKingRank = matedKingSq ? Number(matedKingSq[1]) : null;
+    }
   }
   return {
     xiangqi, fen, last: last ? { from: last.from, to: last.to } : null, check: kingSq, mated, banner,
@@ -276,11 +301,13 @@ function renderBar(el, d, evalBadge = null) {
   fitMiddle(name, d.name);
 }
 
+let activeBannerXq = null;
+
 function syncBannerPosition(xiangqi = games[pos.gi]?.xiangqi) {
   const b = $('banner');
-  if (!b || b.hidden || !broadcastActive || xiangqi) return;
+  if (!b || b.hidden || !broadcastActive) return;
   const area = $('board-area').getBoundingClientRect();
-  const bd = $('board-chess').getBoundingClientRect();
+  const bd = $(xiangqi ? 'board-xq' : 'board-chess').getBoundingClientRect();
   if (bd.width > 0 && area.width > 0) {
     b.style.left = `${(bd.left - area.left + bd.width / 2).toFixed(1)}px`;
     b.style.right = 'auto';
@@ -292,10 +319,22 @@ function syncBannerPosition(xiangqi = games[pos.gi]?.xiangqi) {
   }
   const name = b.querySelector('.b-name .name');
   if (name?.dataset.fullName) fitMiddle(name, name.dataset.fullName);
+  if (xiangqi && activeBannerXq && bd.height > 0) {
+    const br = b.getBoundingClientRect();
+    if (br.height > 0) {
+      const av = bestXqBannerTop(activeBannerXq.fen, {
+        ...activeBannerXq,
+        bannerHeightRatio: br.height / bd.height,
+      });
+      const topPx = (bd.top - area.top) + (av.topPct / 100) * bd.height;
+      b.style.top = `${topPx.toFixed(1)}px`;
+      b.dataset.avoidPos = av.avoidPos;
+    }
+  }
 }
 
 // 终局横幅：第一行「黑方胜 · 将死」（放不下就把原因挪到下一行、小一号）；第二行胜方名字，太长从中间省略，和棋没有这行。
-// broadcast 国象模式下改为轻量化暗玻卡片，水平对齐棋盘中心、纵向按被将死王的排位动态避让（5–8 排落 62%，1–4 排落 38%）。
+// 轻量化暗玻卡片，水平对齐棋盘中心：国象按被将死王排位避让（5–8 排 62%，1–4 排 38%），中象按真实盘面棋子分布与实测卡片高度动态避让。
 function showBanner(d, xiangqi = false) {
   const b = $('banner');
   b.hidden = !d;
@@ -304,22 +343,26 @@ function showBanner(d, xiangqi = false) {
   b.style.left = '';
   b.style.right = '';
   delete b.dataset.avoidPos;
+  activeBannerXq = xiangqi && d?.xqAvoidInput ? d.xqAvoidInput : null;
   if (!d) return;
   const head = h('div', 'b-head');
   head.append(h('span', 'res', d.head));
   if (d.why) head.append(h('span', 'sep', ' · '), h('span', 'why', d.why));
   const kids = [head];
-  let name = null;
   if (d.winner) {
     const row = h('div', 'b-name');
-    name = h('span', 'name');
+    const name = h('span', 'name');
     name.dataset.fullName = d.winner.name;
     row.append(name);
     if (d.winner.effort) row.append(h('span', 'effort', '+' + d.winner.effort));
     kids.push(row);
   }
   b.replaceChildren(...kids);
-  if (broadcastActive && !xiangqi) {
+  if (xiangqi) {
+    const av = d.xqAvoid || { topPct: 50, avoidPos: 'center' };
+    b.style.top = `${av.topPct}%`;
+    b.dataset.avoidPos = av.avoidPos;
+  } else {
     const r = d.matedKingRank;
     if (r >= 5) {
       b.style.top = '62%';
@@ -331,11 +374,8 @@ function showBanner(d, xiangqi = false) {
       b.style.top = '50%';
       b.dataset.avoidPos = 'center';
     }
-    syncBannerPosition(xiangqi);
-    return;
   }
-  if (head.scrollWidth > head.clientWidth) b.classList.add('split');
-  if (name) fitMiddle(name, d.winner.name);
+  syncBannerPosition(xiangqi);
 }
 
 // 首局 3D 品牌开场（broadcast 国象，静止帧复用）：文字清爽落在中上部深暗负空间，绝不压住下方双王特写。
@@ -369,157 +409,184 @@ function showIntro() {
   for (const [el, full] of names) fitMiddle(el, full);
 }
 
+function fitCompactSummary() {
+  if (layoutMode !== 'compact') return;
+  const box = $('summary');
+  if (!box || box.hidden || box.scrollHeight <= box.clientHeight + 1) return;
+  box.classList.add('bc-sum-long', 'bc-sum-tight');
+  const caps = box.querySelector('.bc-sum-caps');
+  const legend = box.querySelector('.bc-sum-legend');
+  if (caps?.classList.contains('grid-2') && box.scrollHeight > box.clientHeight + 1) {
+    caps.classList.replace('grid-2', 'grid-3');
+    if (legend) legend.hidden = false;
+  }
+  if (box.scrollHeight <= box.clientHeight + 1) return;
+  if (caps) {
+    const trail = caps.parentElement;
+    let moreEl = trail.querySelector(':scope > .bc-sum-more');
+    let omitted = moreEl ? Number(moreEl.dataset.omitted) || 0 : 0;
+    if (!moreEl) {
+      moreEl = h('div', 'bc-sum-more');
+      trail.append(moreEl);
+    }
+    while (caps.children.length > 0 && box.scrollHeight > box.clientHeight + 1) {
+      caps.lastElementChild.remove();
+      omitted++;
+      moreEl.dataset.omitted = String(omitted);
+      moreEl.textContent = L.moreGamesOmitted(omitted);
+    }
+    if (omitted === 0) moreEl.remove();
+    else if (caps.children.length === 0) {
+      caps.hidden = true;
+      if (legend) legend.hidden = true;
+    }
+  }
+  const multi = box.querySelector('.bc-sum-multi');
+  if (multi && box.scrollHeight > box.clientHeight + 1) {
+    let morePlayersEl = multi.querySelector(':scope > .bc-sum-more-players');
+    let omittedPlayers = morePlayersEl ? Number(morePlayersEl.dataset.omitted) || 0 : 0;
+    if (!morePlayersEl) {
+      morePlayersEl = h('div', 'bc-sum-more bc-sum-more-players');
+      multi.append(morePlayersEl);
+    }
+    const rows = [...multi.querySelectorAll(':scope > .bc-sum-mrow')];
+    while (rows.length > 1 && box.scrollHeight > box.clientHeight + 1) {
+      rows.pop().remove();
+      omittedPlayers++;
+      morePlayersEl.dataset.omitted = String(omittedPlayers);
+      morePlayersEl.textContent = L.morePlayersOmitted(omittedPlayers);
+    }
+    if (omittedPlayers === 0) morePlayersEl.remove();
+  }
+}
+
 // 总比分画面（多盘连播播完后的一格，docs/viewer.md「播放」的 kind=end）：
-// classic 与中象回退保持原有简单双灰条；broadcast 国象渲染去嵌套大字号通透版（直接浮在 3D 暗场底图上 + 单层逐局轨迹列表）。
+// 统一渲染去嵌套大字号通透版（直接浮在暗场底图上 + 单层逐局轨迹列表）；纯中象系列切换为东方暗场底图。
 function showSummary() {
+  if (!games.length) return;
   const box = $('summary');
   box.classList.remove('bc-sum-long', 'bc-sum-tight');
+  box.classList.toggle('summary-xq', games.every((g) => g.xiangqi));
   const kinds = [...new Set(games.map((g) => (g.xiangqi ? L.xiangqi : L.chess)))].join(' / ');
-  if (broadcastActive) {
-    const rawGames = games.map((g) => g.game);
-    const ranked = totals(rawGames, NAMES, { display: true, lang: LANG });
-    // 仅当确为两位不同棋手对阵（ranked.length === 2）才渲染双栏大比分视图；自弈（1 人）或 3+ 人混战优雅回退单列排名视图。
-    let pair = ranked;
-    if (ranked.length === 2) {
-      const firstWhiteKey = playerOf(rawGames[0], 'w').key;
-      const idx = ranked.findIndex((p) => p.key === firstWhiteKey);
-      if (idx === 1) pair = [ranked[1], ranked[0]];
-    }
-    const maxScore = Math.max(...pair.map((p) => p.score));
-    const minScore = Math.min(...pair.map((p) => p.score));
-    const hasLeader = pair.length > 1 && maxScore > minScore;
+  const rawGames = games.map((g) => g.game);
+  const ranked = totals(rawGames, NAMES, { display: true, lang: LANG });
+  // 仅当确为两位不同棋手对阵（ranked.length === 2）才渲染双栏大比分视图；自弈（1 人）或 3+ 人混战优雅回退单列排名视图。
+  let pair = ranked;
+  if (ranked.length === 2) {
+    const firstWhiteKey = playerOf(rawGames[0], 'w').key;
+    const idx = ranked.findIndex((p) => p.key === firstWhiteKey);
+    if (idx === 1) pair = [ranked[1], ranked[0]];
+  }
+  const maxScore = Math.max(...pair.map((p) => p.score));
+  const minScore = Math.min(...pair.map((p) => p.score));
+  const hasLeader = pair.length > 1 && maxScore > minScore;
 
-    const top = h('div', 'bc-sum-top');
-    top.append(
-      h('div', 'bc-sum-eyebrow', `${kinds} · ${L.matchSeries(games.length)}`),
-      h('div', 'bc-sum-sub', L.finalScoreTitle),
+  const top = h('div', 'bc-sum-top');
+  top.append(
+    h('div', 'bc-sum-eyebrow', `${kinds} · ${L.matchSeries(games.length)}`),
+    h('div', 'bc-sum-sub', L.finalScoreTitle),
+  );
+
+  const scoreBlock = h('div', 'bc-sum-score-block');
+  const names = [];
+  if (pair.length === 2) {
+    const [leftP, rightP] = pair;
+    const leftWon = hasLeader && leftP.score === maxScore;
+    const rightWon = hasLeader && rightP.score === maxScore;
+    const scoreline = h('div', 'bc-sum-scoreline');
+    scoreline.append(
+      h('span', 'bc-sum-num' + (leftWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(leftP.score)),
+      h('span', 'bc-sum-colon', ':'),
+      h('span', 'bc-sum-num' + (rightWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(rightP.score)),
     );
-
-    const scoreBlock = h('div', 'bc-sum-score-block');
-    const names = [];
-    if (pair.length === 2) {
-      const [leftP, rightP] = pair;
-      const leftWon = hasLeader && leftP.score === maxScore;
-      const rightWon = hasLeader && rightP.score === maxScore;
-      const scoreline = h('div', 'bc-sum-scoreline');
-      scoreline.append(
-        h('span', 'bc-sum-num' + (leftWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(leftP.score)),
-        h('span', 'bc-sum-colon', ':'),
-        h('span', 'bc-sum-num' + (rightWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(rightP.score)),
-      );
-      const playersRow = h('div', 'bc-sum-players');
-      for (const [p, isWin] of [[leftP, leftWon], [rightP, rightWon]]) {
-        const col = h('div', 'bc-sum-player' + (isWin ? ' winner' : ''));
-        const nm = h('div', 'bc-sum-pname');
-        col.append(nm);
-        names.push([nm, p.name]);
-        const meta = h('div', 'bc-sum-meta');
-        if (p.effort) meta.append(h('span', 'bc-sum-effort', '+' + p.effort));
-        if (isWin) meta.append(h('span', 'bc-sum-crown', L.matchWinner));
-        if (meta.childNodes.length) col.append(meta);
-        playersRow.append(col);
-      }
-      scoreBlock.append(scoreline, playersRow);
-    } else {
-      const multi = h('div', 'bc-sum-multi');
-      for (const p of ranked) {
-        const isWin = hasLeader && p.score === maxScore;
-        const row = h('div', 'bc-sum-mrow' + (isWin ? ' winner' : ''));
-        const nm = h('span', 'bc-sum-pname');
-        row.append(nm);
-        names.push([nm, p.name]);
-        if (p.effort) row.append(h('span', 'bc-sum-effort', '+' + p.effort));
-        row.append(h('span', 'bc-sum-mscore' + (isWin ? ' winner' : ''), fmtScore(p.score)));
-        multi.append(row);
-      }
-      scoreBlock.append(multi);
+    const playersRow = h('div', 'bc-sum-players');
+    for (const [p, isWin] of [[leftP, leftWon], [rightP, rightWon]]) {
+      const col = h('div', 'bc-sum-player' + (isWin ? ' winner' : ''));
+      const nm = h('div', 'bc-sum-pname');
+      col.append(nm);
+      names.push([nm, p.name]);
+      const meta = h('div', 'bc-sum-meta');
+      if (p.effort) meta.append(h('span', 'bc-sum-effort', '+' + p.effort));
+      if (isWin) meta.append(h('span', 'bc-sum-crown', L.matchWinner));
+      if (meta.childNodes.length) col.append(meta);
+      playersRow.append(col);
     }
-
-    const longMatch = games.length > 4;
-    if (longMatch || ranked.length > 2) box.classList.add('bc-sum-long');
-    const capsCls = games.length > 16 ? 'bc-sum-caps grid-3' : longMatch ? 'bc-sum-caps grid-2' : 'bc-sum-caps';
-
-    const trailItems = matchTrail(games.map((g) => ({ ...g.game, xiangqi: g.xiangqi })), NAMES, { display: true, lang: LANG });
-    const shortByKey = new Map();
-    for (const item of trailItems) {
-      if (!shortByKey.has(item.white.key)) shortByKey.set(item.white.key, item.white.short);
-      if (!shortByKey.has(item.black.key)) shortByKey.set(item.black.key, item.black.short);
-    }
-    const shortCounts = new Map();
+    scoreBlock.append(scoreline, playersRow);
+  } else {
+    const multi = h('div', 'bc-sum-multi');
     for (const p of ranked) {
-      const sh = shortByKey.get(p.key) || p.name;
-      shortCounts.set(sh, (shortCounts.get(sh) || 0) + 1);
+      const isWin = hasLeader && p.score === maxScore;
+      const row = h('div', 'bc-sum-mrow' + (isWin ? ' winner' : ''));
+      const nm = h('span', 'bc-sum-pname');
+      row.append(nm);
+      names.push([nm, p.name]);
+      if (p.effort) row.append(h('span', 'bc-sum-effort', '+' + p.effort));
+      row.append(h('span', 'bc-sum-mscore' + (isWin ? ' winner' : ''), fmtScore(p.score)));
+      multi.append(row);
     }
-    const playerCodes = new Map();
-    const legend = h('div', 'bc-sum-legend');
-    ranked.forEach((p, idx) => {
-      const code = `P${idx + 1}`;
-      playerCodes.set(p.key, code);
-      const base = shortByKey.get(p.key) || p.name;
-      const label = shortCounts.get(base) > 1 && p.effort ? `${base} +${p.effort}` : base;
-      const entry = h('span', 'bc-sum-legend-item');
-      entry.append(h('span', 'bc-sum-legend-code', `${code}=`), h('span', 'bc-sum-legend-name', label));
-      if (idx > 0) legend.append(h('span', 'bc-sum-legend-sep', '·'));
-      legend.append(entry);
-    });
-
-    const trail = h('div', 'bc-sum-trail');
-    trail.append(h('div', 'bc-sum-trail-head', L.matchTrailTitle));
-    legend.hidden = games.length <= 16;
-    trail.append(legend);
-    const caps = h('div', capsCls);
-    for (const item of trailItems) {
-      const cap = h('div', 'bc-cap' + (item.winner === 'w' || item.winner === 'b' ? ' decisive' : item.winner === 'draw' ? ' draw' : ''));
-      cap.append(h('span', 'bc-cap-g', L.gameShort(item.index)));
-
-      const match = h('div', 'bc-cap-match');
-      const wSide = h('span', 'bc-cap-side' + (item.winner === 'w' ? ' won' : ''));
-      wSide.append(
-        h('span', 'bc-cap-disc ' + (item.xiangqi ? 'disc-red' : 'w')),
-        h('span', 'bc-cap-name', item.white.short),
-        h('span', 'bc-cap-code', playerCodes.get(item.white.key) || 'P?'),
-      );
-      const bSide = h('span', 'bc-cap-side' + (item.winner === 'b' ? ' won' : ''));
-      bSide.append(
-        h('span', 'bc-cap-disc b'),
-        h('span', 'bc-cap-name', item.black.short),
-        h('span', 'bc-cap-code', playerCodes.get(item.black.key) || 'P?'),
-      );
-      match.append(wSide, h('span', 'bc-cap-vs', L.vsShort), bSide);
-
-      const resWrap = h('div', 'bc-cap-res');
-      resWrap.append(h('span', 'bc-cap-score', item.scoreText), h('span', 'bc-cap-why', item.shortReason));
-      cap.append(match, resWrap);
-      caps.append(cap);
-    }
-    trail.append(caps);
-    box.replaceChildren(top, scoreBlock, trail);
-    if (layoutMode === 'compact' && box.scrollHeight > box.clientHeight + 1) {
-      box.classList.add('bc-sum-long', 'bc-sum-tight');
-      if (caps.classList.contains('grid-2') && box.scrollHeight > box.clientHeight + 1) {
-        caps.classList.replace('grid-2', 'grid-3');
-        legend.hidden = false;
-      }
-    }
-    for (const [el, full] of names) fitMiddle(el, full);
-    return;
+    scoreBlock.append(multi);
   }
 
-  const useDisplaySummary = !REC && FORCED !== 'compact';
-  const rows = totals(games.map((g) => g.game), NAMES, useDisplaySummary ? { display: true, lang: LANG } : null);
-  // 这格没有棋盘，所以写明棋种；清单里混了两种棋就都写上
-  const kids = [h('div', 's-kind', kinds), h('div', 's-title', L.finalScore(games.length))];
-  const names = [];
-  rows.forEach((p, i) => {
-    const row = h('div', 's-row' + (i === 0 && p.score > rows[rows.length - 1].score ? ' top' : ''));
-    const name = h('span', 'name');
-    row.append(name);
-    if (p.effort) row.append(h('span', 'effort', '+' + p.effort));
-    row.append(h('span', 'score', fmtScore(p.score)));
-    kids.push(row);
-    names.push([name, p.name]);
+  const longMatch = games.length > 4;
+  if (longMatch || ranked.length > 2) box.classList.add('bc-sum-long');
+  const capsCls = games.length > 16 ? 'bc-sum-caps grid-3' : longMatch ? 'bc-sum-caps grid-2' : 'bc-sum-caps';
+
+  const trailItems = matchTrail(games.map((g) => ({ ...g.game, xiangqi: g.xiangqi })), NAMES, { display: true, lang: LANG });
+  const shortByKey = new Map();
+  for (const item of trailItems) {
+    if (!shortByKey.has(item.white.key)) shortByKey.set(item.white.key, item.white.short);
+    if (!shortByKey.has(item.black.key)) shortByKey.set(item.black.key, item.black.short);
+  }
+  const shortCounts = new Map();
+  for (const p of ranked) {
+    const sh = shortByKey.get(p.key) || p.name;
+    shortCounts.set(sh, (shortCounts.get(sh) || 0) + 1);
+  }
+  const playerCodes = new Map();
+  const legend = h('div', 'bc-sum-legend');
+  ranked.forEach((p, idx) => {
+    const code = `P${idx + 1}`;
+    playerCodes.set(p.key, code);
+    const base = shortByKey.get(p.key) || p.name;
+    const label = shortCounts.get(base) > 1 && p.effort ? `${base} +${p.effort}` : base;
+    const entry = h('span', 'bc-sum-legend-item');
+    entry.append(h('span', 'bc-sum-legend-code', `${code}=`), h('span', 'bc-sum-legend-name', label));
+    if (idx > 0) legend.append(h('span', 'bc-sum-legend-sep', '·'));
+    legend.append(entry);
   });
-  box.replaceChildren(...kids);
+
+  const trail = h('div', 'bc-sum-trail');
+  trail.append(h('div', 'bc-sum-trail-head', L.matchTrailTitle));
+  legend.hidden = games.length <= 16;
+  trail.append(legend);
+  const caps = h('div', capsCls);
+  for (const item of trailItems) {
+    const cap = h('div', 'bc-cap' + (item.winner === 'w' || item.winner === 'b' ? ' decisive' : item.winner === 'draw' ? ' draw' : ''));
+    cap.append(h('span', 'bc-cap-g', L.gameShort(item.index)));
+
+    const match = h('div', 'bc-cap-match');
+    const wSide = h('span', 'bc-cap-side' + (item.winner === 'w' ? ' won' : ''));
+    wSide.append(
+      h('span', 'bc-cap-disc ' + (item.xiangqi ? 'disc-red' : 'w')),
+      h('span', 'bc-cap-name', item.white.short),
+      h('span', 'bc-cap-code', playerCodes.get(item.white.key) || 'P?'),
+    );
+    const bSide = h('span', 'bc-cap-side' + (item.winner === 'b' ? ' won' : ''));
+    bSide.append(
+      h('span', 'bc-cap-disc b'),
+      h('span', 'bc-cap-name', item.black.short),
+      h('span', 'bc-cap-code', playerCodes.get(item.black.key) || 'P?'),
+    );
+    match.append(wSide, h('span', 'bc-cap-vs', L.vsShort), bSide);
+
+    const resWrap = h('div', 'bc-cap-res');
+    resWrap.append(h('span', 'bc-cap-score', item.scoreText), h('span', 'bc-cap-why', item.shortReason));
+    cap.append(match, resWrap);
+    caps.append(cap);
+  }
+  trail.append(caps);
+  box.replaceChildren(top, scoreBlock, trail);
+  fitCompactSummary();
   for (const [el, full] of names) fitMiddle(el, full);
 }
 
@@ -528,14 +595,13 @@ function showSummary() {
 // 卡片左右各离棋盘边 24：象棋棋盘比页面窄，按棋盘实际位置算，两种棋看着一样。
 function showTitle(gi) {
   const g = games[gi], box = $('title');
-  const useDisplay = useDisplayNameFor(g.xiangqi);
   const kids = games.length > 1 ? [h('div', 't-head', L.gameOf(gi + 1, games.length))] : [];
   const names = [];
   for (const s of ['w', 'b']) {
     if (s === 'b') kids.push(h('div', 't-vs', L.vs));
-    const p = (useDisplay && VENDOR)
+    const p = VENDOR
       ? displayPlayer(g.game, s, { lang: LANG, names: NAMES })
-      : fullName(g.game, s, VENDOR, NAMES);
+      : fullName(g.game, s, false, NAMES);
     const row = h('div', 't-row');
     row.append(h('span', 'disc ' + (s === 'w' ? (g.xiangqi ? 'red' : 'white') : 'black')));
     const name = h('span', 'name');
@@ -554,19 +620,37 @@ function showTitle(gi) {
 
 // ---------------------------------------------------------------- 宽版右栏 / 手机面板与导航链接
 // 换了一盘（或换了棋谱）才重建对局信息和着法列表；同一盘里走动只改高亮和下面的评注。
-let side = { games: null, gi: -1, hasNav: false, backKey: '', effTheme: '', showPiecesToggle: false, cells: new Map() };
+let side = { games: null, gi: -1, hasNav: false, backKey: '', showPiecesToggle: false, showXqStyleToggle: false, cells: new Map() };
 let hasUrlFiles = false;
 let manualStepped = false;
 let urlTimer = null;
 let backContext = null;
 
-const HOME_KEEP_PARAMS = ['eval', 'intro', 'pieces'];
+const HOME_KEEP_PARAMS = ['eval', 'intro', 'pieces', 'xqstyle'];
+
+function piecesSkinUrlValue(skin = piecesSkin) {
+  const rawParam = (params.get('pieces') || '').trim().toLowerCase();
+  const hasChessGame = games.some((g) => !g.xiangqi);
+  if (skin === 'sculpted' && (hasChessGame || rawParam === 'sculpted')) return 'sculpted';
+  if (!REC && skin === 'modern' && (hasChessGame || params.has('pieces')) && readSavedPiecesSkin() === 'sculpted') return 'modern';
+  return null;
+}
+
+function xqStyleUrlValue(style = xqStyle) {
+  const rawParam = (params.get('xqstyle') || '').trim().toLowerCase();
+  const hasXqGame = games.some((g) => g.xiangqi);
+  if (style === 'classic' && (hasXqGame || rawParam === 'classic')) return 'classic';
+  if (!REC && style === 'new' && (hasXqGame || params.has('xqstyle')) && readSavedXqStyle() === 'classic') return 'new';
+  return null;
+}
 
 function appendKeptHomeParams(q) {
   for (const k of HOME_KEEP_PARAMS) {
     const v = k === 'pieces'
-      ? (piecesSkin === 'sculpted' ? 'sculpted' : null)
-      : params.get(k);
+      ? piecesSkinUrlValue()
+      : k === 'xqstyle'
+        ? xqStyleUrlValue()
+        : params.get(k);
     if (v !== null && v !== '') q.set(k, v);
   }
 }
@@ -579,14 +663,17 @@ function homeHref(lang = LANG) {
   return location.pathname + (s ? `?${s}` : '');
 }
 
-function buildStateUrl({ lang = LANG, dropAutoplay = manualStepped, pieces = piecesSkin } = {}) {
+function buildStateUrl({ lang = LANG, dropAutoplay = manualStepped, pieces = piecesSkin, xqstyle = xqStyle } = {}) {
   const q = new URLSearchParams();
   if ((hasUrlFiles || !games.length) && params.has('files')) q.set('files', params.get('files'));
   if (lang === 'en') q.set('lang', 'en');
   for (const k of ['eval', 'intro', 'introhold', 'layout', 'names', 'sound', 'vol', 'vendor', 'title', 'gap', 'openhold', 'titlehold', 'resulthold', 'summaryhold', 'anim']) {
     if (params.has(k)) q.set(k, params.get(k));
   }
-  if (pieces === 'sculpted') q.set('pieces', 'sculpted');
+  const piecesVal = piecesSkinUrlValue(pieces);
+  if (piecesVal) q.set('pieces', piecesVal);
+  const xqVal = xqStyleUrlValue(xqstyle);
+  if (xqVal) q.set('xqstyle', xqVal);
   if (!dropAutoplay && params.has('autoplay')) q.set('autoplay', params.get('autoplay'));
   if (hasUrlFiles && games.length) {
     if (summaryShown()) {
@@ -622,21 +709,20 @@ function scheduleReplaceUrl() {
 
 function renderSide(gi, ply, final) {
   const g = games[gi], { game, rep, notes, startTurn, xiangqi } = g;
-  const effTheme = effectiveThemeFor(xiangqi);
-  const useDisplay = useDisplayNameFor(xiangqi);
   const steps = rep.steps;
   const wantNav = !REC && hasUrlFiles;
-  const showPiecesToggle = !REC && FORCED !== 'compact' && effTheme === 'broadcast';
+  const showPiecesToggle = !REC && FORCED !== 'compact' && !xiangqi;
+  const showXqStyleToggle = !REC && FORCED !== 'compact' && xiangqi;
   const backKey = backContext ? `${backContext.page}:${JSON.stringify(backContext.params)}` : '';
   if (
     side.games !== games
     || side.gi !== gi
     || side.hasNav !== wantNav
     || side.backKey !== backKey
-    || side.effTheme !== effTheme
     || side.showPiecesToggle !== showPiecesToggle
+    || side.showXqStyleToggle !== showXqStyleToggle
   ) {
-    side = { games, gi, hasNav: wantNav, backKey, effTheme, showPiecesToggle, cells: new Map() };
+    side = { games, gi, hasNav: wantNav, backKey, showPiecesToggle, showXqStyleToggle, cells: new Map() };
     // 对局信息：棋种（保持第一个 span 为棋种名）、第几局（多盘时是下拉框，可以换盘）、末尾导航与中英切换
     const head = [h('span', null, xiangqi ? L.xiangqi : L.chess)];
     if (games.length > 1) {
@@ -644,7 +730,7 @@ function renderSide(gi, ply, final) {
       sel.id = 's-game';
       sel.title = L.switchGame;
       games.forEach((x, i) => {
-        const o = h('option', null, L.gameItem(i + 1, plFor(x.game, 'w', x.xiangqi).name, plFor(x.game, 'b', x.xiangqi).name, x.game.result ?? x.game.tags.Result ?? '*'));
+        const o = h('option', null, L.gameItem(i + 1, plFor(x.game, 'w').name, plFor(x.game, 'b').name, x.game.result ?? x.game.tags.Result ?? '*'));
         o.value = i;
         sel.append(o);
       });
@@ -666,6 +752,25 @@ function renderSide(gi, ply, final) {
         b.type = 'button';
         b.dataset.pieces = skin;
         b.setAttribute('aria-pressed', String(piecesSkin === skin));
+        seg.append(b);
+      }
+      head.push(seg);
+    }
+    if (showXqStyleToggle) {
+      const seg = h('div', 'pieces-seg xqstyle-seg');
+      seg.id = 's-xqstyle';
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', L.xqStyleSwitchTitle);
+      seg.title = L.xqStyleSwitchTitle;
+      seg.dataset.xqstyle = xqStyle;
+      for (const [st, label] of [
+        ['new', L.xqStyleNew],
+        ['classic', L.xqStyleClassic],
+      ]) {
+        const b = h('button', 'pieces-opt xqstyle-opt' + (xqStyle === st ? ' active' : ''), label);
+        b.type = 'button';
+        b.dataset.xqstyle = st;
+        b.setAttribute('aria-pressed', String(xqStyle === st));
         seg.append(b);
       }
       head.push(seg);
@@ -695,7 +800,7 @@ function renderSide(gi, ply, final) {
     $('s-head').replaceChildren(...head);
     // 双方：圆片、全称、思考深度；最后一行结果
     const ps = ['w', 'b'].map((s) => {
-      const p = useDisplay ? displayPlayer(game, s, { lang: LANG, names: NAMES }) : fullName(game, s, true, NAMES), row = h('div', 'p');
+      const p = displayPlayer(game, s, { lang: LANG, names: NAMES }), row = h('div', 'p');
       row.append(h('span', 'disc ' + (s === 'w' ? (xiangqi ? 'red' : 'white') : 'black')), h('span', 'pname', p.name));
       if (p.effort) { const e = h('span', 'eff', L.effort + ' '); e.append(h('b', null, p.effort)); row.append(e); }
       return row;
@@ -737,19 +842,32 @@ function renderSide(gi, ply, final) {
   const cell = side.cells.get(ply);
   if (cell) {
     cell.classList.add('cur');
-    const box = $('s-moves');
-    if (layoutMode === 'mobile') {
-      const row = cell.closest('.r') || cell;
-      const rTop = row.offsetTop, rBot = rTop + row.offsetHeight;
-      if (rTop < box.scrollTop) box.scrollTop = rTop;
-      else if (rBot > box.scrollTop + box.clientHeight) box.scrollTop = rBot - box.clientHeight;
-    } else {
-      const top = cell.offsetTop, bottom = top + cell.offsetHeight;
-      if (top < box.scrollTop + 8) box.scrollTop = Math.max(0, top - 8);            // 只滚列表本身，不动页面
-      else if (bottom > box.scrollTop + box.clientHeight - 8) box.scrollTop = bottom - box.clientHeight + 8;
-    }
+    ensureMoveVisible(ply);
   }
   syncNavLinks();
+}
+
+function ensureMoveVisible(ply = pos.ply) {
+  const cell = side.cells.get(ply);
+  const box = $('s-moves');
+  if (!cell || !box || box.clientHeight <= 0) return;
+  if (layoutMode === 'mobile') {
+    const row = cell.closest('.r') || cell;
+    const rTop = row.offsetTop, rBot = rTop + row.offsetHeight;
+    if (rTop < box.scrollTop) box.scrollTop = rTop;
+    else if (rBot > box.scrollTop + box.clientHeight) box.scrollTop = rBot - box.clientHeight;
+    return;
+  }
+  const br = box.getBoundingClientRect();
+  const cr = cell.getBoundingClientRect();
+  const visTop = br.top + box.clientTop;
+  const visBot = visTop + box.clientHeight;
+  const pad = Math.min(8, Math.max(0, Math.floor((box.clientHeight - cr.height) / 2)));
+  if (cr.top < visTop + pad) {
+    box.scrollTop = Math.max(0, box.scrollTop - (visTop + pad - cr.top));
+  } else if (cr.bottom > visBot - pad) {
+    box.scrollTop += cr.bottom - (visBot - pad);
+  }
 }
 
 // 当前这步的评注：记谱、标注、谁走的；各项数字（带中文标签）；理由文字；不认识的命令原样列出。
@@ -765,14 +883,12 @@ function noteView(g, ply, final) {
   const text = xiangqi ? (LANG === 'en' ? st.wxf : st.text) : st.san;
   const head = h('div', 'n-head', `${no}${st.side === 'w' || xiangqi ? '.' : '...'} ${text}`);   // 象棋黑方不带省略号
   for (const n of move.nags) head.append(h('span', 'nag' + ([2, 4, 6].includes(n) ? ' bad' : [1, 3, 5].includes(n) ? ' good' : ''), nagLabel(n, LANG)));
-  // classic 与中象回退的侧栏评注保持既有 '将军' 断言兼容（wide.test.js:191）；仅有效广播国象区分将死与将军
-  const isBroadcast = effectiveThemeFor(xiangqi) === 'broadcast';
   if (st.check) {
-    const mateTag = isBroadcast && isMateStep(game, rep.steps, ply - 1, xiangqi);
+    const mateTag = isMateStep(game, rep.steps, ply - 1, xiangqi);
     head.append(h('span', 'nag bad', mateTag ? L.checkmate : L.check));
   }
-  const p = plFor(game, st.side, xiangqi);
-  head.append(h('span', 'who', p.name + (p.effort ? (useDisplayNameFor(xiangqi) ? ' +' : '+') + p.effort : '')));
+  const p = plFor(game, st.side);
+  head.append(h('span', 'who', p.name + (p.effort ? ' +' + p.effort : '')));
   const kids = [head];
   const ev = formatStepEval(st, xiangqi, LANG);
   if (ev) {
@@ -838,7 +954,7 @@ function stopEvalAnim(reset = false) {
 function updateEvalBar(gi, evalState, xiangqi, animSec) {
   stopEvalAnim();
   const bar = $('eval-bar');
-  const slot = wantEvalSlot(xiangqi);
+  const slot = wantEvalSlot();
   bar.hidden = !slot;
   if (!slot) {
     bar.classList.remove('eval-hidden');
@@ -872,13 +988,13 @@ function updateEvalBar(gi, evalState, xiangqi, animSec) {
 }
 
 function evalBadgesForBars(evalState, xiangqi) {
-  if (!broadcastActive || xiangqi || !evalState || !evalState.available || !evalState.label) {
+  if (!broadcastActive || !evalState || !evalState.available || !evalState.label) {
     return { top: null, bottom: null };
   }
   const cls = evalState.isTerminal
     ? 'adv-result'
     : evalState.side === 'first'
-      ? 'adv-white'
+      ? (xiangqi ? 'adv-red' : 'adv-white')
       : evalState.side === 'second'
         ? 'adv-black'
         : 'adv-even';
@@ -896,8 +1012,8 @@ async function show(gi, ply, opts = {}) {
   ply = Math.max(0, Math.min(ply, games[gi].rep.steps.length));
   pos = { gi, ply, opts };
   const d = frameData(games, gi, ply, opts.final ?? true);
-  syncThemeClass(!d.xiangqi);
-  const evalState = evalFeatureOn(d.xiangqi)
+  syncThemeClass(true);
+  const evalState = evalFeatureOn()
     ? computeEvalState(games[gi], ply, { applyResult: opts.final ?? true })
     : null;
   const badges = evalBadgesForBars(evalState, d.xiangqi);
@@ -917,6 +1033,9 @@ async function show(gi, ply, opts = {}) {
   if (opts.title) showTitle(gi);
   if (hasSide()) renderSide(gi, ply, opts.final ?? true);
   await document.fonts.ready;
+  // 字体就绪后再对齐一次当前着法可见区与终局横幅水平中心，防止字形宽度/高度回流造成半行裁切
+  if (hasSide()) ensureMoveVisible(ply);
+  syncBannerPosition(d.xiangqi);
   await frames(2);
 }
 
@@ -924,6 +1043,7 @@ async function intro() {
   boards.chess?.moves.stop();
   boards.xq?.moves.stop();
   stopEvalAnim(true);
+  activeBannerXq = null;
   syncThemeClass(games.length > 0 && !games[0].xiangqi);
   $('stage').classList.remove('summary', 'empty', 'error');
   $('stage').classList.add('intro');
@@ -942,7 +1062,8 @@ async function summary() {
   boards.chess?.moves.stop();
   boards.xq?.moves.stop();
   stopEvalAnim(true);
-  syncThemeClass(games.some((g) => !g.xiangqi));
+  activeBannerXq = null;
+  syncThemeClass(games.length > 0);
   $('stage').classList.remove('intro', 'empty', 'error');
   $('stage').classList.add('summary');
   $('strip').hidden = true;
@@ -951,6 +1072,7 @@ async function summary() {
   showSummary();
   if (hasSide() && games.length) renderSide(pos.gi, pos.ply, true);
   await document.fonts.ready;
+  fitCompactSummary();
   await frames(2);
 }
 
@@ -1169,6 +1291,7 @@ function applyLayout() {
   lastViewportW = innerWidth;
   boards.chess?.resize();
   syncBannerPosition();
+  if (hasSide() && games.length) ensureMoveVisible();
   // 换了版式或手机屏宽变了：棋手条宽度变了（名字从中间省略要重算），面板要补画，把当前这格重画一遍
   if (changed && games.length && !st.classList.contains('summary') && !st.classList.contains('intro') && !st.classList.contains('empty')) {
     const { gi, ply, opts } = pos;
@@ -1177,27 +1300,64 @@ function applyLayout() {
 }
 
 // ---------------------------------------------------------------- 载入
-async function ensureBoards() {
-  // 用到哪种棋就先加载哪种棋盘（棋子图读好、解码完）
+async function ensureBoards(gs = games) {
+  // 用到哪种棋就先加载哪种棋盘（棋子图/木纹底图读好、解码完）
   // （cm-chessboard 在构造时按容器尺寸定棋盘大小，所以加载时先让容器显示出来，show() 再按当前这盘切换）
-  const hasChess = games.some((g) => !g.xiangqi);
-  if (hasChess) {
+  const hasChess = gs.some((g) => !g.xiangqi);
+  const hasXq = gs.some((g) => g.xiangqi);
+  const allXq = gs.length > 0 && gs.every((g) => g.xiangqi);
+  if (gs.length) {
     syncThemeClass(true);
-    $('eval-bar').hidden = !wantEvalSlot(false);
+    $('eval-bar').hidden = !wantEvalSlot();
   }
   const tasks = [];
   if (!boards.chess && hasChess) {
     $('board-chess').hidden = false;
-    boards.chess = new ChessBoard($('board-chess'), { pieces: piecesSkin });
-    tasks.push(boards.chess.load());
+    tasks.push((async () => {
+      let cb = new ChessBoard($('board-chess'), { pieces: piecesSkin });
+      try {
+        await cb.load();
+      } catch (err) {
+        if (piecesSkin === 'modern') {
+          $('board-chess').replaceChildren();
+          throw err;
+        }
+        // 非默认棋子皮肤首次加载失败时自动回退 modern（保留 localStorage 原偏好，最多回退 1 次）
+        console.warn(`棋子皮肤 ${piecesSkin} 加载失败，自动回退 modern：${err?.message || err}`);
+        $('board-chess').replaceChildren();
+        piecesSkin = 'modern';
+        desiredPiecesSkin = 'modern';
+        syncPiecesControl();
+        cb = new ChessBoard($('board-chess'), { pieces: 'modern' });
+        try {
+          await cb.load();
+        } catch (fallbackErr) {
+          $('board-chess').replaceChildren();
+          throw fallbackErr;
+        }
+      }
+      boards.chess = cb;
+    })());
   }
-  if (!boards.xq && games.some((g) => g.xiangqi)) {
-    boards.xq = new XiangqiBoard($('board-xq'), { lang: LANG });
-    tasks.push(boards.xq.load());
+  if (!boards.xq && hasXq) {
+    tasks.push((async () => {
+      const xq = new XiangqiBoard($('board-xq'), { lang: LANG, style: xqStyle });
+      try {
+        await xq.load();
+      } catch (err) {
+        $('board-xq').replaceChildren();
+        throw err;
+      }
+      boards.xq = xq;
+    })());
   }
-  if (hasChess) {
-    if (wantIntro()) tasks.push(decodeImage(withAssetVer(BROADCAST_DIR + 'stage-intro.webp')));
-    if (games.length > 1) tasks.push(decodeImage(withAssetVer(BROADCAST_DIR + 'stage-summary.webp')));
+  // 装饰性暗场氛围背景预解码失败时自然回退 CSS 暗底，绝不阻断看谱初始化
+  if (hasChess && wantIntro(gs)) {
+    tasks.push(decodeImage(withAssetVer(BROADCAST_DIR + 'stage-intro.webp')).catch(() => {}));
+  }
+  if (gs.length > 1) {
+    const sumImg = allXq ? 'xq-stage-summary.webp' : 'stage-summary.webp';
+    tasks.push(decodeImage(withAssetVer(BROADCAST_DIR + sumImg)).catch(() => {}));
   }
   await Promise.all(tasks);
 }
@@ -1215,7 +1375,16 @@ function syncPiecesControl() {
 
 async function switchPieces(next) {
   const target = normPiecesSkin(next);
-  if (target === piecesSkin && target === desiredPiecesSkin) return;
+  if (target === piecesSkin && target === desiredPiecesSkin) {
+    if (!REC && readSavedPiecesSkin() !== target) {
+      try { localStorage.setItem(PIECES_SKIN_KEY, target); } catch { /* 静默忽略 */ }
+      syncNavLinks();
+      if (hasUrlFiles && games.length) {
+        try { history.replaceState(history.state, '', buildStateUrl({ lang: LANG, dropAutoplay: manualStepped })); } catch { /* 静默忽略 */ }
+      }
+    }
+    return;
+  }
   const seq = ++piecesSwitchSeq;
   desiredPiecesSkin = target;
   try {
@@ -1225,6 +1394,9 @@ async function switchPieces(next) {
     }
     if (seq !== piecesSwitchSeq) return;
     piecesSkin = target;
+    if (!REC) {
+      try { localStorage.setItem(PIECES_SKIN_KEY, target); } catch { /* 静默忽略 */ }
+    }
     syncPiecesControl();
     syncNavLinks();
     if (!REC && hasUrlFiles && games.length) {
@@ -1244,15 +1416,41 @@ async function switchPieces(next) {
   }
 }
 
+function syncXqStyleControl() {
+  const seg = $('s-xqstyle');
+  if (!seg) return;
+  seg.dataset.xqstyle = xqStyle;
+  for (const b of seg.querySelectorAll('button.xqstyle-opt')) {
+    const active = b.dataset.xqstyle === xqStyle;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  }
+}
+
+async function switchXqStyle(next) {
+  const target = normXqStyle(next);
+  xqStyle = target;
+  if (!REC) {
+    try { localStorage.setItem(XQ_STYLE_KEY, target); } catch { /* 静默忽略 */ }
+  }
+  if (boards.xq) await boards.xq.setStyle(target);
+  syncXqStyleControl();
+  syncNavLinks();
+  if (!REC && hasUrlFiles && games.length) {
+    try { history.replaceState(history.state, '', buildStateUrl({ lang: LANG, dropAutoplay: manualStepped })); } catch { /* 静默忽略 */ }
+  }
+  await frames(2);
+}
+
 async function useTexts(texts) {
   const gs = parseGames(texts);
   if (!gs.length) throw new Error('棋谱里没有读到对局');
   pause();
   await chain;
   stopEvalAnim(true);
-  games = gs;
   $('stage').classList.remove('empty', 'error');
-  await ensureBoards();
+  await ensureBoards(gs);
+  games = gs;
   resetSequence();
   delete document.body.dataset.error;
 }
@@ -1431,16 +1629,23 @@ $('s-head').addEventListener('change', (e) => {
 });
 $('s-head').addEventListener('click', (e) => {
   const btn = e.target.closest?.('#s-pieces button.pieces-opt');
-  if (!btn) return;
-  btn.blur();
-  switchPieces(btn.dataset.pieces).catch(fail);
+  if (btn) {
+    btn.blur();
+    switchPieces(btn.dataset.pieces).catch(fail);
+    return;
+  }
+  const xqBtn = e.target.closest?.('#s-xqstyle button.xqstyle-opt');
+  if (xqBtn) {
+    xqBtn.blur();
+    switchXqStyle(xqBtn.dataset.xqstyle).catch(fail);
+  }
 });
 applyLang();
 applyLayout();
 addEventListener('resize', applyLayout);
 
 window.viewer = {
-  show, intro, summary, next, play, pause, setPieces: switchPieces,
+  show, intro, summary, next, play, pause, setPieces: switchPieces, setXqStyle: switchXqStyle,
   get done() { return done; },
   ready: init(),
 };

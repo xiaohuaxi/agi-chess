@@ -97,8 +97,7 @@ function measurePage() {
   const stage = document.querySelector('#stage');
   const compact = Boolean(stage?.classList.contains('compact'));
   const theme = document.documentElement.dataset.theme
-    || stage?.dataset.theme
-    || (stage?.classList.contains('theme-broadcast') ? 'broadcast' : 'classic');
+    || (document.documentElement.classList.contains('theme-broadcast') ? 'broadcast' : null);
 
   const blocks = ['#stage', '#strip', '#bar-top', '#board-area', '#eval-bar', '#bar-bottom', '#board-chess', '#board-xq', '#banner', '#title', '#summary', '#intro']
     .map((s) => [s, document.querySelector(s)]).filter(([, e]) => shown(e)).map(([s, e]) => ({ sel: s, ...r(e) }));
@@ -132,7 +131,7 @@ function measurePage() {
   }
   const sum = document.querySelector('#summary');
   if (shown(sum)) {
-    for (const sel of ['.s-kind', '.s-title', '.s-row', '.s-row .name', '.s-row .effort', '.s-row .score']) {
+    for (const sel of ['.bc-sum-eyebrow', '.bc-sum-sub', '.bc-sum-num', '.bc-sum-pname', '.bc-sum-effort', '.bc-sum-crown', '.bc-cap', '.bc-sum-mrow']) {
       for (const e of sum.querySelectorAll(sel)) item('#summary', sel, e);
     }
   }
@@ -258,13 +257,15 @@ function measurePage() {
 }
 
 // .compact 模式自动布局断言门禁（docs/viewer-visual-upgrade.md 约束 5）。
-export function assertMeasure(m, { themeHint } = {}) {
+export function assertMeasure(m) {
   const failures = [];
   if (!m || !m.compact) return { ok: true, failures };
 
   const [vpW, vpH] = m.viewport || [0, 0];
-  const effectiveTheme = m.theme === 'broadcast' || themeHint === 'broadcast' ? 'broadcast' : 'classic';
   const mode = m.vertical?.mode;
+  if (m.theme !== 'broadcast') {
+    failures.push(`预期统一广播暗场主题 broadcast，实测 theme=${m.theme ?? 'null'}`);
+  }
 
   // 1. 纵向总高精确契约（默认 3:4 视口即 720px）
   if (!m.vertical || Math.abs(m.vertical.total - vpH) > 0.5) {
@@ -316,7 +317,7 @@ export function assertMeasure(m, { themeHint } = {}) {
     }
 
     // broadcast 主题国象 540px 横向像素账硬约束：区分 Eval Bar 槽位（恒占位）与条体可见性，无论隐藏与否均守住 4+12+4+516+4=540 与 390px 等效格宽 ≥ 46px
-    if (effectiveTheme === 'broadcast' && vpW === 540) {
+    if (vpW === 540) {
       const slot = m.horizontal?.evalSlot || m.horizontal?.evalBar;
       if (!slot || !bd) {
         failures.push('broadcast 540px 国象缺少 Eval Bar 槽位或棋盘边界（需固定占左 4+12+4=20px 防位移）');
@@ -359,12 +360,53 @@ export function assertMeasure(m, { themeHint } = {}) {
     }
   } else if (m.kind === 'xiangqi' && m.boardGeometry) {
     const g = m.boardGeometry;
+    const bd = m.horizontal?.board;
     if (g.viewBoxAspect && Math.abs(g.boardAspect - g.viewBoxAspect) > 0.01) {
       failures.push(`中国象棋棋盘宽高比变形：实测 ${g.boardAspect.toFixed(4)}，viewBox ${g.viewBoxAspect.toFixed(4)}`);
     }
-    if (effectiveTheme === 'broadcast' && m.horizontal?.evalBarVisible) {
+    // broadcast 主题中象 540×720 零缩盘像素账硬约束：19 + 12 (#eval-bar 槽) + 8 + 482 (#board-xq 零缩盘) + 19 = 540，纵高 #board-area = 572
+    if (vpW === 540) {
+      const slot = m.horizontal?.evalSlot || m.horizontal?.evalBar;
+      if (!slot || !bd) {
+        failures.push('broadcast 540px 中象缺少 Eval Bar 槽位或棋盘边界');
+      } else {
+        const leftMargin = slot.left;
+        const gap = bd.left - (slot.left + slot.width);
+        const rightMargin = vpW - (bd.left + bd.width);
+        const sumW = leftMargin + slot.width + gap + bd.width + rightMargin;
+        if (Math.abs(leftMargin - 19) > 1.5) {
+          failures.push(`broadcast 中象左留白 ${leftMargin.toFixed(2)}px 超出 19 ± 1.5px`);
+        }
+        if (Math.abs(slot.width - 12) > 0.5) {
+          failures.push(`broadcast 中象 Eval Bar 槽宽 ${slot.width.toFixed(2)}px 超出 12 ± 0.5px`);
+        }
+        if (slot.height < 550 || slot.height > 572.5) {
+          failures.push(`broadcast 中象 Eval Bar 槽高 ${slot.height.toFixed(2)}px 超出 [550, 572]px`);
+        }
+        if (Math.abs(gap - 8) > 1) {
+          failures.push(`broadcast 中象 Eval Bar 与棋盘间距 ${gap.toFixed(2)}px 超出 8 ± 1px`);
+        }
+        if (slot.left + slot.width > bd.left + 0.5) {
+          failures.push(`中象 Eval Bar 与棋盘重叠：evalBar.right=${(slot.left + slot.width).toFixed(1)} > board.left=${bd.left.toFixed(1)}`);
+        }
+        if (Math.abs(bd.width - 482) > 1.5 || Math.abs(g.boardWidth - 482) > 1.5) {
+          failures.push(`broadcast 中象棋盘宽 ${g.boardWidth.toFixed(2)}px 超出 482 ± 1.5px（零缩盘契约）`);
+        }
+        if (Math.abs(bd.height - 572) > 1 || Math.abs(g.boardHeight - 572) > 1) {
+          failures.push(`broadcast 中象棋盘高 ${g.boardHeight.toFixed(2)}px 超出 572 ± 1px`);
+        }
+        if (Math.abs(rightMargin - 19) > 1.5) {
+          failures.push(`broadcast 中象右留白 ${rightMargin.toFixed(2)}px 超出 19 ± 1.5px`);
+        }
+        if (Math.abs(sumW - 540) > 1) {
+          failures.push(`broadcast 中象横向像素加总 ${sumW.toFixed(2)}px ≠ 540px`);
+        }
+      }
+      if (vpH === 720 && Math.abs((m.vertical?.boardArea ?? 0) - 572) > 1) {
+        failures.push(`broadcast 中象 #board-area 高 ${m.vertical?.boardArea}px 超出 572 ± 1px`);
+      }
+    } else if (m.horizontal?.evalBarVisible && bd) {
       const eb = m.horizontal.evalBar;
-      const bd = m.horizontal.board;
       if (eb.left + eb.width > bd.left + 0.5) {
         failures.push(`中象 Eval Bar 与棋盘重叠：evalBar.right=${(eb.left + eb.width).toFixed(1)} > board.left=${bd.left.toFixed(1)}`);
       }

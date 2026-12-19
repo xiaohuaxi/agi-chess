@@ -1,6 +1,6 @@
-# 国际象棋转播级主题视觉资产溯源（MIT / CC0 1.0）
+# 国际象棋与中国象棋转播级主题视觉资产溯源（MIT / CC0 1.0 / SIL OFL 1.1）
 
-本目录收录 `viewer/` 国际象棋转播级视觉主题所需的全部静态视觉资产与可复现构建脚本。全部文件均严格遵循宽松许可白名单（**本仓原创 MIT / 上游 MIT / CC0 1.0 Universal**），**不含任何 GPL / AGPL / LGPL / CC BY-NC-SA / 许可不明文件**。许可全文与声明见同目录 `LICENSE`。
+本目录收录 `viewer/` 国际象棋与中国象棋转播级视觉主题所需的全部静态视觉资产、预烘焙字形轮廓与可复现构建脚本。全部文件均严格遵循可信宽松/开源字形许可白名单（**本仓原创 MIT / 上游 MIT / CC0 1.0 Universal / SIL OFL 1.1（仅 `xq-glyphs.js` 单独适用，不影响宿主代码与其余素材许可）**），**不含任何 GPL / AGPL / LGPL / CC BY-NC-SA / 许可不明文件**。许可全文与声明见同目录 `LICENSE`。
 
 ---
 
@@ -59,6 +59,39 @@
       --stl-dir /path/to/Staunton-Pieces/Source/Staunton --only summary --samples 192
     ```
 
+### 6. 中国象棋原创自然实木棋盘纹理（`xq-wood-board.webp`）
+- **来源与许可**：MIT（本仓原创程序化生成，无任何第三方贴图依赖，彻底消除平直木皮贴图的金属拉丝感）。
+- **加工参数与可复现命令**：
+  - 由 `scripts/build_xq_assets.py`（MIT 原创，仅依赖 Python 标准库与 Pillow，支持独立离线 100% 确定性复现）生成精确 `9 : 10.68`（`900×1068`）温润浅原木实木盘面（基色 `#D2B992`，RGB `210, 185, 146`）：采用离板心偏置大径切面舒缓弯曲年轮（带自然宽窄起伏与早晚材柔和过渡）、缓变心材温润色偏、局部漫反射木质纤维与 TPDF 确定性抖动，平均明度 `0.7351`，`p95-p05` 纹理起伏 `3.19%`，上下路数坐标带保持低暗角清亮（顶带 `0.7317` / 底带 `0.7361`），以 Pillow `quality=94, method=6` 导出 WebP。
+  - 复现命令：
+    ```bash
+    python3 viewer/vendor/broadcast-theme/scripts/build_xq_assets.py --only wood
+    ```
+
+### 7. 中国象棋终局总比分页东方暗场底图（`xq-stage-summary.webp`）
+- **来源与许可**：MIT（本仓原创程序化生成，无任何第三方贴图或西洋棋元素；同由 `scripts/build_xq_assets.py` 生成，支持 `--only summary` 离线 100% 确定性复现）。
+- **规格**：`1080×1440`（`3:4`），对齐 `#101318` 暗场基底与 `post-studio` 反眩光护眼暗场标尺，含 TPDF 确定性抖动防 8-bit 暗部色带与底部克制透视棋盘台面线，以 Pillow `quality=93, method=6` 导出 WebP。
+
+### 8. 中国象棋 36 字预烘焙居中 SVG 楷体矢量轮廓（`xq-glyphs.js`）
+- **上游字体**：[霞鹜文楷 TC（LXGW WenKai TC）](https://github.com/lxgw/LxgwWenkaiTC) `v1.530` — `LXGWWenKaiTC-Medium.ttf`（基于 FONTWORKS 开源字体 [Klee One](https://github.com/fontworks-fonts/Klee) 衍生并采用传承/繁体楷体字形）。
+- **官方下载 URL**：`https://github.com/lxgw/LxgwWenkaiTC/releases/download/v1.530/LXGWWenKaiTC-Medium.ttf`
+- **许可**：**SIL Open Font License 1.1**（无 Reserved Font Name；仅 `xq-glyphs.js` 单独适用 SIL OFL 1.1，`xq-glyphs.js` 文件头保留双版权声明（`Copyright 2022-2026 The LXGW WenKai Project Authors` 与 `Copyright 2020 The Klee Project Authors`）与 SIL OFL 1.1 许可指针，完整 OFL 1.1 许可全文及双版权声明随附在同目录 `LICENSE`，符合 OFL 1.1 第 2 条要求，不影响宿主代码与其余素材的 MIT / CC0 许可）。提取脚本 `scripts/extract_xq_glyphs.py` 为本仓原创 MIT（且由 `build-pages.mjs` 过滤不打入 `_site/`）。
+- **上游源 TTF 校验**：
+  - 原始文件大小：`15,122,300` bytes
+  - 源 TTF SHA-256：`649efd8516f42d36eacc05480d5dbd2713fb28fbd2bbee8ea76fc40875045c49`
+- **36 字全清单与规格**：
+  - 红方棋子 7 字：`帥仕相傌俥炮兵`
+  - 黑方棋子 7 字：`將士象馬車砲卒`
+  - 楚河汉界 4 字：`楚河漢界`
+  - 红方路数 9 字：`九八七六五四三二一`
+  - 黑方/英文全角路数 9 字：`１２３４５６７８９`
+  - 坐标归一至 `XQ_GLYPH_EM = 100`（SVG y 轴向下），按精确二次贝塞尔极值包围盒把每字几何中心严格对齐至 `(0, 0)`；原始体积 `57,081` bytes（gzip `21,639` bytes），彻底消除全平台系统字体差异与离屏 Canvas 扫描依赖。
+- **复现命令**（需 `fonttools`）：
+  ```bash
+  python3 viewer/vendor/broadcast-theme/scripts/extract_xq_glyphs.py \
+    --font /path/to/LXGWWenKaiTC-Medium.ttf
+  ```
+
 ---
 
 ## 入库文件校验清单
@@ -70,8 +103,13 @@
 | `walnut-board.webp` | CC0 1.0 派生 | 1024×1024 连续胡桃木 8×8 棋盘 | 104,804 bytes (102.3 KB) | `e1b20a0c8f3b94046f8b2fd429274648e6df0b320851b8b90d588d5d6f81e437` |
 | `stage-intro.webp` | MIT（原创） | 1080×1440 (3:4) 首局品牌开场 3D 暗场底图（Gemini 棚拍） | 122,146 bytes (119.3 KB) | `3af3bf8e784464713e2916d560e43a91a27d406e25cf13cab909e914d39e0f28` |
 | `stage-summary.webp` | MIT 派生 | 1080×1440 (3:4) 终局总比分页 3D 暗场底图（Blender Cycles） | 25,930 bytes (25.3 KB) | `fdf3ade20dcd1f61e3fa79c91c257ccb666de90dba9ece59ff13190ccfc7de1c` |
+| `xq-wood-board.webp` | MIT（原创） | 900×1068 (9:10.68) 中国象棋原创温润浅原木棋盘（`#D2B992`） | 21,044 bytes (20.6 KB) | `92766d8d9673fe7bea18384a3bb07496ff685aaa014025f81747836a45bc59c8` |
+| `xq-stage-summary.webp` | MIT（原创） | 1080×1440 (3:4) 中国象棋终局总比分页暗场底图 | 11,424 bytes (11.2 KB) | `22055c9f68c8a3770430bd7c461842c147b89e259da0e444999452510dc69014` |
+| `xq-glyphs.js` | SIL OFL 1.1（衍生） | 霞鹜文楷 TC v1.530 Medium 36 字预烘焙居中 SVG `<path>` 轮廓（gzip 21.1 KiB） | 57,081 bytes (55.7 KB) | `c11420bd69dc0658b1c460e184d29d5ee49bbc3eced41532db38c52a4581c0a0` |
 | `build_pieces_modern.py` | MIT（原创） | Modern 2.5D Staunton SVG 精灵图生成脚本 | 44,874 bytes (43.8 KB) | `26b4f5d7fa205232e502a50f93e13c31cb2e97c242d940150b6c075cad5d5140` |
 | `build_pieces.py` | MIT（原创） | Sculpted 2.5D Staunton SVG 精灵图生成脚本 | 20,778 bytes (20.3 KB) | `52526dc5532afd914692d2b66bc3f65d1ec3242f99141172fc9af9d46b861d79` |
 | `render_stage_3d.py` | MIT（原创） | Blender 5.2 Cycles 3D 舞台底图渲染脚本 | 33,885 bytes (33.1 KB) | `113514f49e44a8f4a40cfcf9faa0724f1608d52b43e40e8afb8836a89fdfcb4a` |
+| `scripts/build_xq_assets.py` | MIT（原创） | 中国象棋自然实木盘面与暗场总比分底图可复现生成脚本 | 13,408 bytes (13.1 KB) | `31e7fc013490c726aa6fef46f8cbc0f18bd64d97fc74f88808622e4656c04571` |
+| `scripts/extract_xq_glyphs.py` | MIT（原创） | 中国象棋 36 字居中 SVG `<path>` 确定性提取脚本 | 9,867 bytes (9.6 KB) | `4bb38866d7daec8369196f9a02e01079adc0d3b50d36c81d3f930334b9f88114` |
 
-> 合规声明：经逐项核查，上述 8 项产物及全部上游依赖均属于本仓原创 MIT、上游 MIT 或 CC0 1.0 许可，不存在任何 GPL、AGPL、LGPL 或 CC BY-NC-SA 传染性或非商用限制文件。
+> 合规声明：经逐项核查，上述 13 项产物及全部上游依赖均属于本仓原创 MIT、上游 MIT、CC0 1.0 或 SIL OFL 1.1（仅 `xq-glyphs.js` 单独适用）许可，不存在任何 GPL、AGPL、LGPL 或 CC BY-NC-SA 传染性或非商用限制文件。

@@ -24,8 +24,8 @@ function normPieces(p) {
   return VALID_PIECES.has(p) ? p : 'modern';
 }
 
-// 照 lichess：上一步起止两格盖一层黄绿色（app.css 的 .marker-last），被将军的王所在格垫一团红色径向渐变
-// （.marker-check，渐变 #cb-check 定义在 index.html）。两者都画在棋子下面。
+// 上一步起止两格标记（app.css 的 .marker-last，配合 enhanceBroadcastMarkers 渲染琥珀金锚点与折角框），
+// 被将军的王所在格垫绯红径向渐变（.marker-check，渐变 #cb-check-bc / #cb-check-bc-inner 定义在 index.html）。两者均画在棋子下面。
 const LAST = { class: 'marker-last', slice: 'markerSquare' };
 const CHECK = { class: 'marker-check', slice: 'markerSquare' };
 

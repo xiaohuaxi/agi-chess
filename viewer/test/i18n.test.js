@@ -236,11 +236,12 @@ test('英文界面：窄版各格画面（中局、将军、终局横幅、总�
   await withPage(`layout=compact&lang=en&${BOTH}&game=2&ply=end`, NARROW, async (page) => {
     assert.deepEqual(await page.evaluate(() => [document.getElementById('strip').textContent,
       document.querySelector('#banner .b-head').textContent]), ['Game 2 of 2', 'Red wins · Checkmate']);
-    // 象棋棋盘：红方路数换成数字，河界不画；棋子还是汉字
+    // 象棋棋盘：红方路数换成数字，河界不画；全部字形由预烘焙 <path data-glyph> 渲染（零 <text>），棋子还是汉字
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#board-xq svg text').length), 0);
     assert.equal(await page.evaluate(() => document.querySelectorAll('.xq-river').length), 0);
-    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.xq-file')].map((e) => e.textContent).join('')),
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.xq-file')].map((e) => e.dataset.glyph).join('')),
       '１９２８３７４６５５６４７３８２９１');   // 每路上下各一个：黑方 1–9、红方 9–1
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.xq-glyph')].some((e) => e.textContent === '帥')));
+    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.xq-glyph')].some((e) => e.dataset.glyph === '帥')));
   });
   // 录制模式（intro=0）：标题画面（每盘开头）、走子格的着法文字
   await withPage(`rec=1&intro=0&title=1&lang=en&${BOTH}`, NARROW, async (page) => {
