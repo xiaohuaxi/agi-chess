@@ -42,7 +42,7 @@
 ## 验证
 
 - Python 测试与题库校验（首次需 `pip install -r requirements.txt`）：
-  - 单元测试：`python3 -m unittest discover -s tests -t . -v`（离线，不调模型；共 381 项，其中 21 项真引擎测试需本机 `stockfish` 与 `fairy-stockfish`，未装自动 skip）。
+  - 单元测试：`python3 -m unittest discover -s tests -t . -v`（离线，不调模型；其中 21 项真引擎测试需本机 `stockfish` 与 `fairy-stockfish`，未装自动 skip）。
   - 题库离线校验：`python3 data/batch1/select_positions.py check` 与 `python3 data/batch2/select_positions.py check`。
 - 阅读器测试：`node --test 'viewer/test/*.test.js'`（引号通配需 Node 22+；Node 18/20 去掉单引号）。`runs/` 下已入库 100 个正式对局/局面题目录（含 197 盘 `game.pgn`），75 项纯 JS 与棋谱回归直接可跑；52 项浏览器播放、录制与用户场景测试需执行 `npm --prefix viewer ci` 安装开发依赖并具备 Chromium（其中 5 项录屏测试另需 FFmpeg），3 项往返测试需 Python 规则库（共 55 项，未装自动跳过；总计 130 项）。
 - 真模型冒烟：会消耗模型额度，只用 `medium`，半回合数压到个位数；免模型本地冒烟可用 `--white random --black random` 或 `engine:fsf:nodes=100`。
@@ -51,7 +51,8 @@
 
 - 棋手不准用引擎或规则库帮忙；引擎只能当对手或事后裁判。Codex 当棋手前，先证明工具关掉、调不到本机引擎。
 - 棋手一旦调用或尝试工具（含失败、权限拦截），立即暂停分析，不自动重试或续跑；没有工具事件不等于证明从未调用。
-- 默认整盘的模型调用层使用仓内 `.agents/skills/llm-chat` 脚本（本项目专用，改动须同步跑通隔离与契约单测；单批次实验中途保持调用层一致）。Claude、GPT 默认走本机 CLI 订阅；显式 `openrouter:<vendor>/<model-id>` 可选另行收费的 API 渠道；DeepSeek 走 HTTP，只作辅助参考。各后端及 agy 路由见 `docs/design.md` 第九节。局面题和旧记录续跑仍按原路径直调；思考深度每次显式传。
+- 默认整盘的模型调用层使用仓内 `.agents/skills/llm-chat` 脚本（本项目专用，改动须同步跑通隔离与契约单测；单批次实验中途保持调用层一致）。Claude、GPT 默认走本机 CLI 订阅；显式 `openrouter:<vendor>/<model-id>` 可选另行收费的 API 渠道；DeepSeek 走 HTTP，只作辅助参考。各后端及 agy 路由见 `docs/design.md` 第九节。局面题和旧直调记录续跑仍按原路径调用。思考深度每次显式传。
+- `LLM_CHAT_CLAUDE_EXECUTABLE` 仅供仓内 `llm-chat` 的 `real` 整盘 `claude:` 棋手使用，启用前先读 [执行器约定](docs/setup.md#claude-executor)。续局沿用原执行器，断线后远端可能仍在运行，结果不确定时停盘核查，不重发。
 - 整盘协议是「模型就是真实棋手」（默认英文提示 `--lang en`，`--lang zh` 保留历史中文提示）：不报将军、吃子、威胁，不给合法着法，非法只说不合法。改提示先读 `docs/design.md` 第九节逐句去留；模型对模型双方思考延续方式须一致。
 - 防思维链泄露类拒答一出现就终止并回报用户：所有服务商、`real` / `legacy` / 旧记录均适用；不重问、不改措辞、不自动续跑，不当棋手输。仅被动监测正常对弈，禁止向真实模型主动诱发或探测拒答，检测验证只用本地假响应 / mock。可见理由不是加密思考；空回复或 503 无明确拒答证据时不算。
 - 规则判定沿用旧实现，不自行改棋规：中国象棋用 `pyffish`，国际象棋用 `python-chess`。两者属对通用规范「禁强 copyleft」的刻意例外：`pyffish` 是目前唯一提供中象重复局面与长将/长捉裁决的开源 Python 库（长捉属近似判定，边界见 `docs/design.md`），且两者仅由用户 `pip` 安装、不随仓分发，冗余的 `cchess` 已移除。上游来源见 `docs/design.md`，只读参考，不切上游归档分支。

@@ -18,7 +18,7 @@ All commands in this guide run from the repository root. For experimental conclu
 | Run post-game engine blunder analysis | `python3 -m agi_chess.analyze runs/demo-random` (add `--table` for multi-game summary; writes `analysis.jsonl` & `analysis-summary.json`) | Python rule libraries, local engine (`stockfish` for Chess, `fairy-stockfish` for Xiangqi), and a run directory containing `game.jsonl` | No |
 | Run Viewer JS tests | `node --test 'viewer/test/*.test.js'` | Node.js; 33 browser tests also require `playwright-core` + Chromium, and 3 round-trip tests require Python rule libraries (36 in total, auto-skipped if absent) | No |
 | Record PGNs to MP4 video | `npm --prefix viewer ci && node viewer/record.mjs runs/g7-c-opus-astra-1 -o /tmp/g7-c-1.mp4 --gap 1.5 --openhold 0.5` | Node.js, `playwright-core`, Chromium, FFmpeg; video verification also uses FFprobe | No |
-| Run full-game model matches | `python3 -m agi_chess play --game chess --tag c1 --white claude:opus --black random --effort medium --max-plies 6 --on-limit pause` | macOS / Linux (including WSL2; `llm_chat.py` relies on `fcntl` and POSIX process groups), Python rule libraries, built-in `llm-chat` (`.agents/skills/llm-chat/`), and either a local model CLI (`claude` / `codex` / `agy`) or an HTTP API key (`API_KEY_OPENROUTER` / `API_KEY_DEEPSEEK`); engine opponents also require engines | Yes |
+| Run full-game model matches | `python3 -m agi_chess play --game chess --tag c1 --white claude:opus --black random --effort medium --max-plies 6 --on-limit pause` | macOS / Linux (including WSL2; `llm_chat.py` relies on `fcntl` and POSIX process groups), Python rule libraries, built-in `llm-chat` (`.agents/skills/llm-chat/`), and a model channel such as a local CLI (`claude` / `codex` / `agy`), a [Claude executor](#claude-executor), or an HTTP API key (`API_KEY_OPENROUTER` / `API_KEY_DEEPSEEK`); engine opponents also require engines | Yes |
 
 > **Platform Boundary:** The static web viewer (`viewer/`), rating recomputation (`analysis/rating/rate.py`), and quiz report generator (`quiz report`) work cross-platform; the model match invocation layer (`.agents/skills/llm-chat/scripts/llm_chat.py`, which uses `fcntl` file locks and POSIX process groups) targets macOS and Linux (including WSL2) and does not run on native Windows.
 
@@ -107,7 +107,7 @@ python -m unittest discover -s tests -t . -v
 
 `python3 data/batch1/select_positions.py check` and `python3 data/batch2/select_positions.py check` rely only on the two rule libraries above to validate the checked-in Batch 1 and Batch 2 position banks (`data/batch1/{xiangqi,chess}.jsonl` and `data/batch2/{xiangqi,chess}.jsonl` FENs, side to move, and move legality) offline, without launching engines or reading `runs/`.
 
-The full Python test suite (381 tests) includes 21 live-engine handshake and move-generation tests that require `stockfish` and `fairy-stockfish`. **When local engines are not installed, `unittest -v` automatically skips those 21 engine tests while passing all 360 offline tests**; with both engines installed, all 381 tests pass (0 fail / 0 skip). Engines are standalone executables not installed by `pip`; their licenses are documented separately in [Dependencies & Provenance](dependencies.en.md).
+The Python test suite includes 21 live-engine handshake and move-generation tests. When neither `stockfish` nor `fairy-stockfish` is installed, `unittest -v` skips those tests. Engines are standalone executables not installed by `pip`; their licenses are documented separately in [Dependencies & Provenance](dependencies.en.md).
 
 ## Model Matches: Built-in `llm-chat`, Local CLI Subscriptions & HTTP API Keys
 
@@ -115,14 +115,14 @@ Full-game matches run through `agi_chess/chat.py`, which invokes `llm-chat`. **T
 
 `llm-chat` drives two categories of model channels for full-game matches:
 
-1. **Local Agent CLI Subscription Channel (primary experimental channel):**
-   - **Claude:** Invoked via the local `claude` CLI (e.g., `--white claude:opus`);
+1. **Agent CLI Subscription Channel (primary experimental channel):**
+   - **Claude:** Uses the local `claude` CLI by default (e.g., `--white claude:opus`), with an optional [external executor](#claude-executor).
    - **GPT:** Invoked via the local `codex` CLI (e.g., `--black codex:astra`);
    - **Gemini (or models routed via agy):** Invoked via the local `agy` CLI (e.g., `--white agy:gemini-3.8-flash --effort medium` or `agy:claude-opus-5-5-high`).
-   - This channel directly uses the subscription quota of the locally installed and authenticated CLI (tested during development with `claude 2.1.282` and `codex 0.156.1+`; you can sanity-check your local CLI setup with `claude --version`, `codex --version`, or `agy --version`, and verify prompt generation offline with `python3 -m agi_chess play --game chess --white claude:opus --black random --dry-run`). Before a live game, both players are checked for required CLI executables and API keys; configuration errors exit with code 2 before any model call. This does not verify login, quota, or live model availability. Missing CLIs produce an OpenRouter command template preserving the other arguments. The template preserves known vendors (`anthropic` / `openai` / `google`); replace `<model-id>` and any remaining placeholders with confirmed concrete values; the program does not guess IDs, install or log into CLIs, or switch channels automatically.
+   - By default, this channel uses the subscription quota of the locally installed and authenticated CLI (tested during development with `claude 2.1.282` and `codex 0.156.1+`; you can sanity-check your local CLI setup with `claude --version`, `codex --version`, or `agy --version`, and verify prompt generation offline with `python3 -m agi_chess play --game chess --white claude:opus --black random --dry-run`). Before a live game, both players are checked for required CLI executables and API keys; configuration errors exit with code 2 before any model call. This does not verify login, quota, or live model availability. Missing CLIs produce an OpenRouter command template preserving the other arguments. The template preserves known vendors (`anthropic` / `openai` / `google`); replace `<model-id>` and any remaining placeholders with confirmed concrete values; the program does not guess IDs, install or log into CLIs, or switch channels automatically.
 
 2. **HTTP API Channel (DeepSeek & OpenRouter):**
-   - Explicit `openrouter:<vendor>/<model-id>` selects the separately billed API channel, including Claude/GPT (vendors `anthropic` / `openai`); use a confirmed concrete model ID. The usual `claude:` / `codex:` syntax still selects local CLIs. This channel is available only with `real`.
+   - Explicit `openrouter:<vendor>/<model-id>` selects the separately billed API channel, including Claude/GPT (vendors `anthropic` / `openai`); use a confirmed concrete model ID. The usual `claude:` / `codex:` syntax selects the CLI routes. This channel is available only with `real`.
    - Configured via environment variables `API_KEY_OPENROUTER` (or alias `OPENROUTER_API_KEY`) and `API_KEY_DEEPSEEK` (or alias `DEEPSEEK_API_KEY`).
    - **Automatic OpenRouter Fallback for DeepSeek:** When running `deepseek:flash` (`deepseek-flash`) or `deepseek:v4-pro` (`deepseek-v4-pro`), if `API_KEY_DEEPSEEK` (or `DEEPSEEK_API_KEY`) is set, `llm-chat` connects to the official DeepSeek API directly; if only `API_KEY_OPENROUTER` (or `OPENROUTER_API_KEY`) is set without `API_KEY_DEEPSEEK`, `llm-chat` automatically routes the request through OpenRouter (`deepseek-flash` → `deepseek/deepseek-v4.1-flash`, `deepseek-v4-pro` → `deepseek/deepseek-v4-pro`), so you do not need to apply for a separate official DeepSeek API key.
 
@@ -132,7 +132,21 @@ New games use `agy:`; `gemini:` is retained only for old-record resume. Prefer `
 
 Under `--protocol real` (the default for `play` and `batch run`), prompts default to **English (`--lang en`)**, with `--reason plain` asking for a 1–3 sentence objective third-person position note before `Move: <coord>`. Pass `--lang zh` to use the historical Chinese prompts, `--reason off` for single-line move-only output (`Move: <coord>`), or `--w` / `--b` (`lang=...`, `reason=...`) to configure one side; `resume` automatically preserves the language recorded in the game's `config`.
 
-Configuration and command examples:
+<a name="claude-executor"></a>
+
+### Optional Claude executor
+
+For `claude:` players in `--protocol real` games using the bundled `llm-chat`, set `LLM_CHAT_CLAUDE_EXECUTABLE` to the absolute path of a trusted executable you supply. With a remote executor, you do not need a local `claude` installation. An empty or invalid setting fails without fallback.
+
+For `claude:` players, unset it before running quizzes, legacy or direct calls, custom `AGI_CHESS_LLM_CHAT` scripts, or games with `--drop-thinking on`. Claude models selected through `agy:` or `openrouter:` are unaffected.
+
+- Follow the [executor contract](../.agents/skills/llm-chat/SKILL.md#routing). The executor receives Claude's `-p` arguments and stdin and returns JSON on stdout. Keep session IDs intact, run in an empty directory, and disable tools. Parse and enforce `LLM_CHAT_TIMEOUT` as floating-point seconds (e.g., `600.0`).
+- Check the Claude transcript where the command runs. If a record of type `user` contains `safeguard` or `flagged` in `message.content` (case-insensitive), return `is_error: true` and `stop_reason: "refusal"` even if Claude later gives a valid answer.
+- On failure, `llm-chat` extracts only a standalone `RUN_ID=<32 lowercase hex digits>` line from the executor's stderr. Check other diagnostics on the execution host.
+- To resume a game or batch, keep the same executor and destination. Records pin a hash of the resolved path. Older Claude runs require the default local CLI.
+- A remote request may outlive a disconnect. If the outcome is uncertain, the game stops without waiting for quota or resending, even with `resume --retry-uncertain`. Check the original request using `RUN_ID` if available.
+
+### Configuration and command examples
 
 ```sh
 # Option 1: Use an authenticated local CLI (claude / codex / agy) against a random mover (short smoke test)

@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from agi_chess import batch, chat, cli
-from tests import test_chat
+from agi_chess import batch, chat, claude_cli, cli, quiz, records, runner
+from tests import test_chat, test_claude_executor
 
 
 class ProcessPreflight(unittest.TestCase):
@@ -210,6 +210,118 @@ class Routes(unittest.TestCase):
             (path / 'sid.json').write_text(json.dumps({'backend': 'deepseek'}))
             with self.assertRaisesRegex(chat.ConfigError, '固定渠道 deepseek'):
                 chat.preflight({'w': 'deepseek:deepseek-v4-pro'}, {'w': 'deepseek-v4-pro'}, {'w': 'sid'})
+
+
+class ExternalClaudeGame(unittest.TestCase):
+    """跑仓内 llm-chat 和真正的对局入口，PATH 中的 Claude 与外部执行器都是临时桩。"""
+    plan = test_claude_executor.ClaudeExecutor.plan
+    calls = test_claude_executor.ClaudeExecutor.calls
+
+    def setUp(self):
+        test_claude_executor.ClaudeExecutor.setUp(self)
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(mock.patch.object(chat, 'SCRIPT', str(chat._REPO_SCRIPT)))
+        stack.enter_context(mock.patch.object(tempfile, 'tempdir', str(self.root)))
+        stack.enter_context(mock.patch.dict(os.environ, {'TMPDIR': str(self.root)}))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+
+    def play(self, tag, *extra):
+        return cli.main(['play', '--out', str(self.root), '--tag', tag, '--game', 'chess',
+                         '--black', 'random', '--max-plies', '3', *extra])
+
+    def test_resume_pins_executor_and_checks_session_before_dispatch(self):
+        path = self.root / 'remote'
+        with mock.patch.object(chat, 'claude_transcript', side_effect=AssertionError('local transcript')):
+            self.assertEqual(self.play('remote', '--stop-after', '2'), 3)
+            recs = records.read(path / 'game.jsonl')
+            cfg = recs[0]['cfg']
+            self.assertIsNone(cfg['claude_version'])
+            self.assertNotIn(str(self.custom), json.dumps(cfg))
+            self.assertEqual([r['type'] for r in recs[1:4]], ['call_started', 'attempt', 'move'])
+            self.assertEqual(recs[1]['call_id'], recs[2]['call_id'])
+            sid = recs[2]['session']
+            session = path / runner.SESSIONS_SUBDIR / (sid + '.json')
+            saved = json.loads(session.read_text())
+            self.assertEqual(cfg['claude_executor_sha256'], saved['claude_executor_sha256'])
+            with mock.patch.dict(os.environ):
+                del os.environ[claude_cli.EXECUTOR_ENV]
+                self.assertEqual(cli.main(['resume', str(path)]), 2)
+            session.write_text(json.dumps(dict(saved, claude_executor_sha256='different')))
+            self.assertEqual(cli.main(['resume', str(path)]), 2)
+            self.assertEqual(records.read(path / 'game.jsonl'), recs)
+            session.write_text(json.dumps(saved))
+            self.plan(result='Move: g1f3')
+            self.assertEqual(cli.main(['resume', str(path)]), 0)
+        first, second = self.calls()
+        self.assertEqual([first['exe'], second['exe']], [str(self.custom)] * 2)
+        self.assertEqual(second['args'][-2:], ['--resume', saved['backend_session']])
+
+    def test_cannot_switch_even_before_first_turn(self):
+        with mock.patch.dict(os.environ), mock.patch.object(claude_cli, 'version', return_value='test'):
+            del os.environ[claude_cli.EXECUTOR_ENV]
+            self.assertEqual(self.play('local', '--stop-after', '0'), 3)
+        self.assertEqual(cli.main(['resume', str(self.root / 'local')]), 2)
+        self.assertEqual(self.play('remote', '--stop-after', '0'), 3)
+        os.environ[claude_cli.EXECUTOR_ENV] = str(self.local)
+        self.assertEqual(cli.main(['resume', str(self.root / 'remote')]), 2)
+        self.assertFalse(self.calls())
+
+    def test_uncertain_tool_and_refusal_never_resend(self):
+        for i, (tag, response, event) in enumerate((
+                ('disconnect', dict(code=255, result='connection reset'), 'call_fail'),
+                ('limit', dict(code=1, result='HTTP 429 rate limit reached'), 'call_fail'),
+                ('empty', dict(result=''), 'call_fail'),
+                ('tool', dict(permission_denials=['denied']), 'flag'),
+                ('refusal', dict(code=1, stop_reason='refusal'), 'refusal')), 1):
+            with self.subTest(tag=tag), mock.patch.object(claude_cli, '_wait', return_value=True) as wait:
+                self.plan(**response)
+                self.assertEqual(self.play(tag), 3)
+                wait.assert_not_called()
+                path = self.root / tag
+                recs = records.read(path / 'game.jsonl')
+                self.assertEqual(recs[1]['type'], 'call_started')
+                self.assertIn(event, [r['type'] for r in recs])
+                if event == 'call_fail':
+                    # 即便中断得只剩发送前记录，也不能手工授权重发。
+                    self.assertEqual(runner.uncertain_record(recs[:2], recs[0]['cfg']), recs[1])
+                    self.assertEqual(recs[2]['outcome'], 'uncertain')
+                self.assertEqual(cli.main(['resume', str(path)]), 3)
+                self.assertEqual(cli.main(['resume', str(path), '--retry-uncertain']), 3)
+                self.assertEqual(len(self.calls()), i)
+
+    def test_unsupported_combinations_and_invalid_paths_fail_before_start(self):
+        for value in ('', 'relative', str(self.root / 'absent')):
+            with mock.patch.dict(os.environ, {claude_cli.EXECUTOR_ENV: value}):
+                self.assertEqual(self.play('bad'), 2)
+        self.assertEqual(self.play('bad', '--protocol', 'legacy'), 2)
+        self.assertEqual(self.play('bad', '--drop-thinking', 'on'), 2)
+        with mock.patch.object(chat, 'SCRIPT', str(self.custom)):
+            self.assertEqual(self.play('bad'), 2)
+        with self.assertRaisesRegex(SystemExit, '局面题'):
+            quiz.main(['run', '--game', 'chess', '--out', str(self.root / 'bad')])
+        self.assertFalse((self.root / 'bad').exists())
+        self.assertFalse(self.calls())
+        self.assertFalse(chat.fail_closed_command(['-m', 'openrouter:anthropic/claude-opus-4.1']))
+        self.assertFalse(chat.fail_closed_command(['-m', 'deepseek-v4-pro']))
+        self.assertEqual(quiz.quiz_player('sol'), 'codex:gpt-6-sol')
+
+    def test_batch_checks_executor_before_start_and_append(self):
+        os.environ['PATH'] = str(self.root / 'no-local-cli')
+        args = ['run', '--game', 'chess', '--batch', 'batch', '--out', str(self.root),
+                '--seeds', '1', '--colors', 'w', '--opening', 'none', '--no-analyze',
+                '--max-plies', '1', '--opp', 'random']
+        self.assertEqual(batch.main([*args, '--set', 'drop_thinking=on']), 2)
+        self.assertFalse((self.root / 'batch').exists())
+        self.assertEqual(batch.main(args), 0)
+        meta = json.loads((self.root / 'batch' / 'batch.json').read_text())
+        self.assertNotIn(str(self.custom), json.dumps(meta))
+        self.assertEqual(meta['claude_executor_sha256'], self.mod.claude_executor()[1])
+        os.environ[claude_cli.EXECUTOR_ENV] = str(self.local)
+        with self.assertRaisesRegex(SystemExit, 'claude_executor_sha256'):
+            batch.main([*args, '--seeds', '2'])
+        self.assertEqual(len(self.calls()), 1)
 
 
 class OpenRouterGame(unittest.TestCase):

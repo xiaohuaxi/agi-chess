@@ -65,6 +65,9 @@ class ToolAttempt(Paused):
     """棋手尝试工具：暂停分析、锁住续跑，批次中也停止其他任务的新调用。"""
 
 
+EXECUTOR_ENV = 'LLM_CHAT_CLAUDE_EXECUTABLE'
+
+
 def command(model, effort, system, session=None, new_session=False):
     cmd = ['claude', '-p', '--model', model, '--effort', effort, '--tools', '', '--strict-mcp-config',
            '--setting-sources', '', '--system-prompt', system, '--output-format', 'json']
@@ -84,6 +87,9 @@ def shown(cmd):
 
 
 def version():
+    if EXECUTOR_ENV in os.environ:
+        # 外部执行器只约定了 -p 接口，不能拿本地 CLI 版本充数，也不向执行器发探测请求。
+        return None
     try:
         return subprocess.run(['claude', '--version'], capture_output=True, text=True, timeout=30,
                               stdin=subprocess.DEVNULL).stdout.strip()
@@ -278,7 +284,7 @@ def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, 
     codex exec 的棋手（codex_cli）借这一套重试和等额度，只换解析。
     refusal_check(d)：每次收到返回后、任何重试前检查 transcript，返回新拦截的原文列表。
     fail_closed：失败时结果可能已写进远端会话，记录完整 stdout/stderr 后立即暂停，不走重试或额度等待。
-    由 agy（Gemini / agy）与 codex（GPT）整盘调用启用；明确拒答与工具事件仍优先交回。
+    由 agy、codex 和外部 Claude 执行器的整盘调用启用；明确拒答与工具事件仍优先交回。
     transient(out, err, rc, timed_out) / retry_wait() / on_retry(info)：fail_closed 下唯一的重发口子。transient 认定是传输类
     失败、且 retry_wait() 给出等待秒数（调用方按持久记录数的每步上限，None 表示用完）时：on_fail 记下失败（带
     failure_class 与 next_wait），on_retry 落审计记录（出错则不重发，异常照常抛出），等待后重新走 on_start 再发。

@@ -54,7 +54,9 @@ Other stderr lines may appear before it; parse only the `LLM_CHAT_META ` line.
 
 ## Waiting for long requests
 
-One request can run for a long time: deep reasoning can take around ten minutes. The script enforces its own `--timeout` (default 600s), and when cancelled it stops its child processes and saves nothing. The caller's shell tool has its own wait limit, though (Claude Code's foreground Bash: 2 minutes by default, 10 at most), and can kill the script before the script's timeout fires.
+One request can run for a long time: deep reasoning can take around ten minutes. The script enforces its own `--timeout` (default 600s), and when cancelled it stops its local child processes and saves nothing. The caller's shell tool has its own wait limit, though (Claude Code's foreground Bash: 2 minutes by default, 10 at most), and can kill the script before the script's timeout fires.
+
+A custom Claude executor gets the requested timeout for execution. The local script allows an extra 20 seconds to collect the result. A disconnect can leave remote work running. If the executor writes a line of the form `RUN_ID=<32 lowercase hex digits>` to stderr, check that ID after a timeout or transport failure before considering a retry.
 
 So run any request that may not be quick through the host's managed background execution: in Claude Code, Bash with `run_in_background` (you are notified when it finishes); in Codex, let the managed shell yield and wait on it with a long window. Do not append `&` or otherwise detach the script, which loses the wait and cancel handle. Use the foreground only for requests that are clearly short.
 
@@ -63,7 +65,7 @@ So run any request that may not be quick through the host's managed background e
 Decided from the model id, in this order (a leading `~` is ignored when reading the vendor):
 
 1. Explicit OpenRouter: `openrouter:<vendor>/<model-id>` selects the separately billed API route, including Claude/GPT. Give a confirmed concrete ID; do not infer an API model from a CLI alias. Requires `API_KEY_OPENROUTER` (or `OPENROUTER_API_KEY`).
-2. Claude: `anthropic/<name>` (the prefix is stripped), `claude-*`, or the aliases `opus`, `sonnet`, `haiku`, `fable` (optionally `[1m]`). Runs the local `claude -p` with the subscription login.
+2. Claude: `anthropic/<name>` (the prefix is stripped), `claude-*`, or the aliases `opus`, `sonnet`, `haiku`, `fable` (optionally `[1m]`). Defaults to the local `claude -p` with the subscription login.
 3. GPT: `openai/<name>` (prefix stripped) or `gpt-*`. Runs the local `codex exec` with the subscription login. Use full names such as `gpt-6-luna`.
 4. agy: `gemini-*` or `agy/<slug>` (prefix stripped). Runs the local `agy acp` (Antigravity CLI ACP stdio protocol) with whatever sign-in agy itself is configured for (subscription login by default; see the environment note below). Model and thinking effort are selected via ACP `configOptions` (`model` and `thought_level`). Slugs come from `agy` and change with the sign-in, so look them up instead of guessing (e.g. `agy/gemini-3.8-flash` with `--effort medium`). Full slugs with an effort suffix (such as `gemini-4-argon-high` or `claude-opus-5-5-high`) and fixed-effort slugs without a separate `thought_level` option (such as `gpt-oss-120b-medium` with `--effort medium`) also work; conflicting effort values are rejected before sending. These names do not imply equal compute across providers.
 5. DeepSeek: `deepseek/<name>` (prefix stripped) or `deepseek*`. Calls `https://api.deepseek.com` directly when `API_KEY_DEEPSEEK` (or `DEEPSEEK_API_KEY`) is set. Current ids: `deepseek-flash`, `deepseek-v4-pro` (bare `deepseek` defaults to `deepseek-v4-pro`). When no DeepSeek key is set in the environment and `API_KEY_OPENROUTER` (or `OPENROUTER_API_KEY`) is set, automatically falls back to OpenRouter (`deepseek-flash` → `deepseek/deepseek-v4.1-flash`, `deepseek` / `deepseek-v4-pro` → `deepseek/deepseek-v4-pro`; legacy aliases `deepseek-chat` and `deepseek-reasoner` map to the same models).
@@ -71,7 +73,13 @@ Decided from the model id, in this order (a leading `~` is ignored when reading 
 
 For Gemini, use the agy slugs by default: the subscription already pays for them, and only agy takes attachments. `google/gemini-*` still goes to OpenRouter and is billed per token there; use it when the agy weekly quota is out (`agy -p /usage` shows it without spending any) or when a model is not on agy.
 
-Claude and GPT use local CLIs unless the model starts with explicit `openrouter:`. The implicit OpenRouter path still refuses Claude/GPT IDs. Both OpenRouter paths require a concrete `vendor/model` and reject `openrouter/*`, IDs containing `router` or `@`, variant suffixes and `multi-agent` models; the explicit prefix does not bypass these checks.
+Claude and GPT use the CLI routes unless the model starts with explicit `openrouter:`. The implicit OpenRouter path still refuses Claude/GPT IDs. Both OpenRouter paths require a concrete `vendor/model` and reject `openrouter/*`, IDs containing `router` or `@`, variant suffixes and `multi-agent` models; the explicit prefix does not bypass these checks.
+
+For the Claude CLI route only, `LLM_CHAT_CLAUDE_EXECUTABLE` selects a trusted executable by absolute path. An empty or invalid setting fails without fallback.
+
+- The executor gets Claude's `-p` arguments, stdin, normal CLI environment and optional output cap, plus `LLM_CHAT_TIMEOUT` as floating-point seconds (e.g. `600.0`) and `SSH_AUTH_SOCK` if present. Preserve the subscription, empty workspace, tool isolation and session IDs. Enforce the timeout on any remote process.
+- Check the transcript even when the final answer looks valid. Report an explicit `message.stop_reason` of `refusal` or a `type: "user"` record whose `message.content` contains `safeguard` or `flagged` (case-insensitive) as `is_error: true`, `stop_reason: "refusal"`. Report tool calls or attempts as `is_error: true`, `stop_reason: "tool_use"`. Fail if the transcript cannot be verified.
+- Return Claude's JSON on stdout. Any nonzero exit fails the turn. Put safe error details in the JSON `result`. The script discards non-JSON stdout and all executor stderr except the optional `RUN_ID` line on failure.
 
 Environment isolation and authentication for the three local CLIs:
 
@@ -85,6 +93,7 @@ OpenRouter pins one provider with no fallback: `x-ai` → `xai`, `google` → `g
 ## Sessions
 
 - The first turn fixes the system message. On later turns omit it, or pass the identical text; different text is an error and nothing is sent.
+- Claude sessions also pin the executor. A custom path is recorded as the SHA-256 of its resolved path, so keep that path and its destination stable. Older sessions require the default local CLI.
 - The first turn's concrete model id is locked, so an alias cannot change model mid-conversation. Passing a different model id on a later turn switches model, allowed only within the same exact backend. OpenRouter and direct DeepSeek cannot switch either; changing keys so a DeepSeek ID resolves to a different backend fails before sending. Restore the original route configuration to resume.
 - A failed turn is not saved. Claude, GPT and agy keep their own history, though, so a failed turn there may still have reached their thread.
 - Two calls on the same session at once: the second fails immediately with "in use". Run turns of one session one after another.
@@ -93,7 +102,7 @@ OpenRouter pins one provider with no fallback: `x-ai` → `xai`, `google` → `g
 
 By default each route resends whatever its backend keeps, and for recent Claude and GPT models that includes every earlier turn's thinking. `--drop-thinking` leaves it out, keeping the visible conversation intact. It is fixed on the first turn: later turns may omit the flag or repeat it, but passing it to a session started without it is an error. Turning it on or off mid-way would mix two conditions, and thinking that was already dropped cannot come back.
 
-- Claude:
+- Claude (default local CLI only, custom executors reject `--drop-thinking`):
   - Transcript rewrite: before each resumed turn, the script removes thinking blocks from the Claude transcript read by `--resume` (under `~/.claude/projects/`, see State) and re-links each following record to the record before the removed block. The transcript keeps thinking only for its latest turn (on current Opus, an opaque signature). If the transcript cannot be found or parsed, the turn fails before anything is sent.
   - Cache impact: caching covers one exchange less than usual because the cache entry written at the end of each request stops matching once that turn's thinking is removed. Turn 2 reads nothing from cache; from turn 3 onward, `cache_read` covers everything up to the answer before the latest question, while the latest question and answer are written again (measured on Opus: `cache_read` 0, 550, 651, 761 on turns 2 to 5 of a small session, versus roughly the whole previous prompt without the flag).
 - OpenRouter: earlier answers are sent without their `reasoning` / `reasoning_details`; the session file still stores them.
@@ -110,7 +119,7 @@ Everything lives under `${XDG_STATE_HOME:-~/.local/state}/llm-chat/`, created on
 - `agy/<session>/`: the agy workspace for that session: `.agents/agents/llm-chat-session.md` (the session agent; its prompt is the system message) and `files/turn-<n>/` with the attachments, hard-linked when possible, else copied. Kept with the session.
 - `empty/`: empty working directory for the claude and codex CLIs. It must stay empty; the script refuses to run otherwise.
 
-Claude runs also leave transcripts under `~/.claude/projects/` for that directory; `--drop-thinking` rewrites them as described above.
+Local Claude runs also leave transcripts under `~/.claude/projects/` for that directory. With a custom executable, the executor manages transcripts where Claude runs.
 
 `--sessions-dir DIR` moves only `sessions/` (records, locks, GPT instructions files) to `DIR`, e.g. a run directory that must survive a reboot or a machine move; pass the same `DIR` on every turn of that session. The CLI working directories above stay under the state directory on purpose: Claude's environment note shows its working directory to the model, and the isolation was verified with these paths. Backend conversations themselves stay in each CLI's own store (`~/.claude/projects/`, agy's conversation store, `codex-home/sessions/`).
 

@@ -69,7 +69,8 @@ def load(G, run_dir):
                 ctx['notes'][r['side']].append(r.get('note'))
         elif t == 'attempt' and r.get('session'):
             ctx['sessions'][r['side']] = r['session']
-        elif t == 'session_start' and claude_cli.transcript_path(ctx['cwd'], r['session']).exists():
+        elif (t == 'session_start' and claude_cli.EXECUTOR_ENV not in os.environ
+              and claude_cli.transcript_path(ctx['cwd'], r['session']).exists()):
             ctx['sessions'][r['side']] = r['session']      # 第一次调用没成功回来，但会话已经建好
         elif t == 'flag' and r.get('source') == 'transcript':
             ctx['seen_flags'][r['session']] = r['count']
@@ -103,7 +104,7 @@ def idle_retry_event(blockers):
         return None
     si, start = starts[0]
     fi, fail = fails[0]
-    if (si >= fi or not start.get('call_id')
+    if (_start_provider(start) not in chat.AGY_KINDS or si >= fi or not start.get('call_id')
             or (start.get('side'), start.get('ply')) != (fail.get('side'), fail.get('ply'))
             or fail.get('call_id', start['call_id']) != start['call_id']):
         return None
@@ -213,10 +214,10 @@ def uncertain_records(recs, cfg):
         side = r.get('side')
         kind = player_kind(cfg.get('players', {}).get(side, ''))
         agy = kind in chat.AGY_KINDS
-        codex = kind == 'codex'
-        if r['type'] == 'call_fail' and (agy or (codex and r.get('outcome') == 'uncertain')):
+        protected = kind in chat.FAIL_CLOSED_KINDS or (kind == 'claude' and cfg.get('claude_executor_sha256'))
+        if r['type'] == 'call_fail' and (agy or (protected and r.get('outcome') == 'uncertain')):
             failures[i] = r
-        if r['type'] == 'call_started' and (agy or codex):
+        if r['type'] == 'call_started' and protected:
             pending[i] = r
         if r['type'] == 'attempt':
             if r.get('legal'):
@@ -376,6 +377,7 @@ def model_turn(ctx, side, moves, ban):
     system = cfg['system'][side]
     mem = sc['memory']
     via_chat = cfg.get('backend') == 'llm-chat'
+    external_claude = kind == 'claude' and cfg.get('claude_executor_sha256')
     drop = via_chat and sc.get('drop_thinking') == 'on'     # 旧记录没有这一项，按关
     real = memory.real(sc)
     codex = kind in codex_cli.KINDS and not via_chat
@@ -462,7 +464,7 @@ def model_turn(ctx, side, moves, ban):
             log(ctx, dict({'type': 'limit_wait', 'ply': ply, 'side': side, 'attempt': k + 1}, **ctx.get('tags', {}),
                           **info))
         def refusal_check(d):
-            if kind != 'claude':
+            if kind != 'claude' or external_claude:
                 return []
             checked_sid = (((d or {}).get('meta') or {}).get('session') or sid) if via_chat else sid
             hits = (claude_cli.transcript_flags_at(chat.claude_transcript(checked_sid, ctx.get('chat_sessions'))) if via_chat
@@ -470,7 +472,7 @@ def model_turn(ctx, side, moves, ban):
             return (hits or [])[ctx['seen_flags'].get(checked_sid, 0):]
         extra = {}
         call_options = {}
-        if via_chat and kind in chat.FAIL_CLOSED_KINDS:
+        if via_chat and (kind in chat.FAIL_CLOSED_KINDS or external_claude):
             def on_start():
                 # 停止检查通过后先落盘再发送；写盘失败不得提交请求。每次发送（含自动重发）一个新 call_id。
                 extra['call_id'] = str(uuid.uuid4())
@@ -539,7 +541,8 @@ def model_turn(ctx, side, moves, ban):
         blocked = claude_cli.flagged(d)
         transcript = None
         hits = []
-        if kind == 'claude':
+        # 外部执行器在执行端检查 transcript 并将拦截作为 refusal 返回，不查本地同名会话。
+        if kind == 'claude' and not external_claude:
             if via_chat:
                 hits = claude_cli.transcript_flags_at(chat.claude_transcript(sid, ctx.get('chat_sessions')))
             elif sid:

@@ -4,3 +4,5 @@ import os
 
 for _var in ('AGI_CHESS_LLM_CHAT', 'AGICHESS_LLM_CHAT', 'LLMCHESS_LLM_CHAT'):
     os.environ[_var] = '/nonexistent/agi-chess-tests-must-not-call-llm-chat.py'
+# 仓内脚本的离线用例只可显式装入自己的临时执行器，不能继承用户的外部调用配置。
+os.environ.pop('LLM_CHAT_CLAUDE_EXECUTABLE', None)

@@ -44,6 +44,8 @@ DEEPSEEK_OPENROUTER_MODELS = {
     "deepseek-chat": "deepseek/deepseek-v4.1-flash",
 }
 DEFAULT_TIMEOUT = 600.0
+# Leave time for a custom executor to relay the remote timeout and reap its child.
+CLAUDE_EXECUTOR_MARGIN = 20
 META_PREFIX = "LLM_CHAT_META "
 ERROR_PREFIX = "LLM_CHAT_ERROR "
 # Verified OpenRouter provider slugs for a vendor prefix. Only add entries
@@ -405,10 +407,10 @@ def server_tool_uses(usage, path=""):
     return found
 
 
-def check_no_tools(usage):
+def check_no_tools(usage, error=ChatError):
     used = server_tool_uses(usage or {})
     if used:
-        raise ChatError("the model used server-side tools (" + ", ".join(used) + "); plain chat allows none")
+        raise error("the model used server-side tools (" + ", ".join(used) + "); plain chat allows none")
 
 
 def check_choice(resp):
@@ -519,6 +521,9 @@ def run_process(cmd, stdin_text, cwd, env, timeout, return_on_timeout=False):
         proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 cwd=str(cwd), env=env, start_new_session=True, text=True)
     except FileNotFoundError:
+        if os.path.isabs(cmd[0]):
+            # A missing executor or shebang interpreter is reported without its private path.
+            raise
         raise ChatError(f"{cmd[0]} CLI not found in PATH")
     try:
         out, err = proc.communicate(stdin_text, timeout=timeout)
@@ -678,13 +683,31 @@ def drop_claude_thinking(workdir, backend_session):
     return removed
 
 
+def claude_executor():
+    """Return the configured Claude executable and its path fingerprint, or (None, None) for PATH."""
+    path = os.environ.get("LLM_CHAT_CLAUDE_EXECUTABLE")
+    if path is None:
+        return None, None
+    if not os.path.isabs(path) or not os.path.isfile(path) or not os.access(path, os.X_OK):
+        raise ChatError("LLM_CHAT_CLAUDE_EXECUTABLE must be an absolute path to an executable file")
+    path = os.path.realpath(path)
+    return path, hashlib.sha256(os.fsencode(path)).hexdigest()
+
+
 def call_claude(session, user_text, opts, root):
+    executor, fingerprint = claude_executor()
+    if executor and session.get("drop_thinking"):
+        raise ChatError("--drop-thinking is not supported with LLM_CHAT_CLAUDE_EXECUTABLE")
+    # Sessions predating custom executors always belong to the local CLI.
+    resuming = getattr(opts, "session", None) or session.get("backend_session")
+    if resuming and session.get("claude_executor_sha256") != fingerprint:
+        raise ChatError("Claude executor changed; restore this session's original LLM_CHAT_CLAUDE_EXECUTABLE setting")
     workdir = root / "empty"
     check_empty_dir(workdir)
     dropped = None
     if session.get("drop_thinking"):
         dropped = drop_claude_thinking(workdir, session["backend_session"]) if session.get("backend_session") else 0
-    cmd = ["claude", "-p", *CLAUDE_ISOLATION, "--system-prompt", session["system"],
+    cmd = [executor or "claude", "-p", *CLAUDE_ISOLATION, "--system-prompt", session["system"],
            "--model", session["model"], "--output-format", "json"]
     if opts.effort:
         cmd += ["--effort", opts.effort]
@@ -694,28 +717,52 @@ def call_claude(session, user_text, opts, root):
         session["pending_backend_session"] = str(uuid.uuid4())
         cmd += ["--session-id", session["pending_backend_session"]]
     env = cli_env()
+    if executor:
+        session["claude_executor_sha256"] = fingerprint
+        env["LLM_CHAT_TIMEOUT"] = str(opts.timeout)
+        if "SSH_AUTH_SOCK" in os.environ:
+            env["SSH_AUTH_SOCK"] = os.environ["SSH_AUTH_SOCK"]
     if opts.max_tokens:
         env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(opts.max_tokens)
-    code, out, err = run_process(cmd, user_text, workdir, env, opts.timeout)
+    try:
+        timeout = opts.timeout + (CLAUDE_EXECUTOR_MARGIN if executor else 0)
+        code, out, err = run_process(cmd, user_text, workdir, env, timeout, return_on_timeout=bool(executor))
+    except OSError as exc:
+        raise ChatError(f"cannot run Claude executable: {exc.strerror}") from exc
+
+    # Transport logs can contain private connection details. For custom executors
+    # only retain the optional run ID and structured Claude result for safety checks.
+    run = re.search(r"(?m)^RUN_ID=[0-9a-f]{32}$", err) if executor else None
+    diagnostic = None if executor else err or out
+
+    def failure(message, result=None):
+        if run:
+            message += " " + run[0]
+        return ChatError(f"{message}: {clip(result)}" if result else message)
+
+    status = "Claude executor timed out" if code is None else f"claude failed (exit {code})"
     try:
         data = json.loads(out.strip())
     except ValueError:
-        raise ChatError(f"claude exited {code} without JSON output: {clip(err or out)}")
+        raise failure(f"{status} without JSON output", diagnostic)
     if not isinstance(data, dict):
-        raise ChatError(f"claude exited {code} without JSON object: {clip(err or out)}")
-    check_no_tools(data.get("usage"))
+        raise failure(f"{status} without JSON object", diagnostic)
+    # A refusal ends the game even when the same response also reports tool use.
+    if data.get("stop_reason") == "refusal":
+        raise failure("claude refused (stop_reason=refusal)", data.get("result") or diagnostic)
+    check_no_tools(data.get("usage"), error=failure)
     content = data.get("content")
-    if (data.get("stop_reason") == "tool_call"
+    if (data.get("stop_reason") in ("tool_call", "tool_use")
             or any(data.get(k) for k in ("permission_denials", "denied_actions", "tool_calls"))
             or (isinstance(content, list) and any(
                 isinstance(b, dict) and b.get("type") in ("tool_use", "server_tool_use", "mcp_tool_use")
                 for b in content))):
-        raise ChatError("the model called a tool; plain chat allows none")
+        raise failure("the model called a tool; plain chat allows none")
     if code != 0 or data.get("is_error") or data.get("subtype") != "success":
-        raise ChatError(f"claude failed (exit {code}): {clip(data.get('result') or err or out)}")
+        raise failure(status, data.get("result") or diagnostic)
     text = data.get("result") or ""
     if not text.strip():
-        raise ChatError("claude returned an empty answer")
+        raise failure("claude returned an empty answer")
     usage = data.get("usage") or {}
     model_usage = data.get("modelUsage") or {}
     actual = max(model_usage, key=lambda k: model_usage[k].get("outputTokens", 0)) if model_usage else session["model"]

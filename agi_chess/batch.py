@@ -367,7 +367,8 @@ def cmd_run(a):
     for spec, effort in [(a.player, player_effort), *((o, a.effort) for o in opps)]:
         kind, _, name = spec.partition(':')
         cli.chat.check_effort(kind, name, effort, 'w / --b（batch 我方用 --set）')
-    cli.chat.preflight(dict(enumerate([a.player, *opps])), via_chat=a.protocol == 'real')
+    executor = cli.chat.preflight(dict(enumerate([a.player, *opps])), via_chat=a.protocol == 'real',
+                                  sides={0: set_kv})
     seeds = parse_seeds(a.seeds)
     colors = {'both': 'wb', 'w': 'w', 'b': 'b'}[a.colors]
     bdir = os.path.join(a.out or str(cli.RUNS), a.batch)
@@ -394,17 +395,16 @@ def cmd_run(a):
                     ctx = runner.load(cli.game_module(cfg['game']), os.path.dirname(log_path))
                     if migrate and not (ctx.get('refusal') or ctx.get('tool_call') or ctx.get('uncertain')):
                         cli.migrate_sessions(ctx)
-                    for side, spec in cfg['players'].items():
-                        kind, _, model = spec.partition(':')
-                        cli.chat.check_effort(kind, cfg.get('models', {}).get(side, model), cfg['sides'][side]['effort'], side)
-                    cli.chat.preflight(cfg['players'], cfg.get('models'), ctx['sessions'], cfg.get('backend') == 'llm-chat',
-                                       sessions_dir=ctx.get('chat_sessions') or cli.resolve_session_sources(ctx))
+                    cli.preflight_resume(ctx, ctx.get('chat_sessions') or cli.resolve_session_sources(ctx))
 
     _preflight_unfinished(migrate=False)
     os.makedirs(bdir, exist_ok=True)
     lock = take_lock(bdir)
     try:
-        check_meta(bdir, batch_meta(a))
+        meta = batch_meta(a)
+        if executor:
+            meta['claude_executor_sha256'] = executor
+        check_meta(bdir, meta)
         _preflight_unfinished(migrate=True)
         stop = os.path.join(bdir, STOP)
         if os.path.exists(stop):

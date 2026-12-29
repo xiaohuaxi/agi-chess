@@ -223,11 +223,18 @@ def system_of(G, side, sc):
     return s + '\n\n' + REASON_ASK if sc.get('reason') == 'on' else s
 
 
-def quiz_cfg(G, game, side, effort, model, cwd, sets=None, timeout=None):
+def quiz_player(model):
     if model.split(':', 1)[0] in chat.AGY_KINDS or model.startswith(('agy/', 'gemini-')):
         raise SystemExit('Gemini / agy 棋手只支持 real 整盘，局面题不支持；不能改走 claude -p')
+    player = codex_cli.spec_of(model)
+    if player.startswith('claude:') and claude_cli.EXECUTOR_ENV in os.environ:
+        raise SystemExit('%s 只支持 real 整盘，局面题不支持外部 Claude 执行器' % claude_cli.EXECUTOR_ENV)
+    return player
+
+
+def quiz_cfg(G, game, side, effort, model, cwd, sets=None, timeout=None):
+    player = quiz_player(model)
     sc = side_cfg(G, effort, sets)
-    player = codex_cli.spec_of(model)            # opus → claude:opus；sol / deepseek / codex:… / deepseek:… 走 codex exec
     kind, name = player.split(':', 1)
     shown = claude_cli.shown(claude_cli.command(name, effort, '-')) if kind == 'claude' else \
         codex_cli.shown(kind, name, effort)
@@ -520,6 +527,7 @@ def cmd_run(a):
         print('== 系统提示 ==\n%s\n\n== 用户提示（%s）==\n%s' % (
             system_of(G, G.turn(st), sc), p['id'], prompt_of(G, st, sc)))
         return 0
+    player = quiz_player(a.model)
     out_root = a.out or str(ROOT / 'runs' / ('quiz-' + a.batch))
     out = unit_dir(out_root, a.arm, game)
     meta = read_meta(out)
@@ -547,7 +555,7 @@ def cmd_run(a):
             write_meta(out, meta)
     os.makedirs(meta['claude_cwd'], exist_ok=True)
     batch_meta = {'commit': commit(), 'claude_version': meta['claude_version'], 'model': a.model, 'argv': sys.argv}
-    if codex_cli.spec_of(a.model).split(':', 1)[0] in codex_cli.KINDS:
+    if player.split(':', 1)[0] in codex_cli.KINDS:
         batch_meta['codex_version'] = codex_cli.version()
     # 先答完第 1 遍的全部局面 × 档位，再答第 2 遍：中途撞额度时，已有的数据各档是齐的
     tasks = [(p, e, r) for r in range(1, a.reps + 1) for p in pos_all for e in efforts]

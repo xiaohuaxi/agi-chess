@@ -18,7 +18,7 @@
 | 事后引擎逐手复盘与恶手分析 | `python3 -m agi_chess.analyze runs/demo-random`（多盘汇总加 `--table`；输出 `analysis.jsonl` 与 `analysis-summary.json`） | Python 规则库、本机引擎（国象 `stockfish`，中象 `fairy-stockfish`）及含 `game.jsonl` 的对局目录 | 否 |
 | 跑阅读器 JS 测试 | `node --test 'viewer/test/*.test.js'` | Node.js；33 项浏览器测试另需 `playwright-core` 与 Chromium，3 项往返测试需 Python 规则库（共 36 项，未装自动 skip） | 否 |
 | 把棋谱录成 MP4 | `npm --prefix viewer ci && node viewer/record.mjs runs/g7-c-opus-astra-1 -o /tmp/g7-c-1.mp4 --gap 1.5 --openhold 0.5` | Node.js、`playwright-core`、Chromium、FFmpeg；核对视频另用 FFprobe | 否 |
-| 开模型对弈 | `python3 -m agi_chess play --game chess --tag c1 --white claude:opus --black random --effort medium --max-plies 6 --on-limit pause` | macOS / Linux（含 WSL2；`llm_chat.py` 依赖 `fcntl` 与 POSIX 进程组）、Python 规则库、仓内内置 `llm-chat`（`.agents/skills/llm-chat/`）、本地模型 CLI（`claude`/`codex`/`agy`）或 HTTP API Key（`API_KEY_OPENROUTER` / `API_KEY_DEEPSEEK`）；引擎对手另需引擎 | 是 |
+| 开模型对弈 | `python3 -m agi_chess play --game chess --tag c1 --white claude:opus --black random --effort medium --max-plies 6 --on-limit pause` | macOS / Linux（含 WSL2；`llm_chat.py` 依赖 `fcntl` 与 POSIX 进程组）、Python 规则库、仓内内置 `llm-chat`（`.agents/skills/llm-chat/`）、本地模型 CLI（`claude`/`codex`/`agy`）、[Claude 执行器](#claude-executor)或 HTTP API Key（`API_KEY_OPENROUTER` / `API_KEY_DEEPSEEK`）；引擎对手另需引擎 | 是 |
 
 > **运行环境边界**：静态阅读器（`viewer/`）、评级复算（`analysis/rating/rate.py`）与局面题报表（`quiz report`）跨平台可用；模型对弈调用层（`.agents/skills/llm-chat/scripts/llm_chat.py` 使用 `fcntl` 文件锁与 POSIX 进程组管理）面向 macOS 与 Linux（含 WSL2），不支持原生 Windows。
 
@@ -107,7 +107,7 @@ python -m unittest discover -s tests -t . -v
 
 `python3 data/batch1/select_positions.py check` 与 `python3 data/batch2/select_positions.py check` 仅依赖上述规则库，离线校验已入库的第一批与第二批局面题（`data/batch1/{xiangqi,chess}.jsonl` 与 `data/batch2/{xiangqi,chess}.jsonl` 的 FEN、行棋方与着法合法性），不启动引擎、不读取 `runs/`。
 
-完整单元测试（共 381 项）包含 21 项真引擎握手与走子测试，需要能找到 `stockfish` 和 `fairy-stockfish`。**当本机未安装这两个引擎时，`unittest -v` 会自动跳过这 21 项真引擎测试（其余 360 项全部通过属正常预期）**；安装两个引擎后 381 项全部通过（0 fail / 0 skip）。引擎是单独安装的程序，不会由 `pip` 提供；它们的许可与规则库分开列在[依赖说明](dependencies.md)。
+单元测试包含 21 项真引擎握手与走子测试。本机未安装 `stockfish` 和 `fairy-stockfish` 时，`unittest -v` 会自动跳过这 21 项测试。引擎是单独安装的程序，不会由 `pip` 提供；它们的许可与规则库分开列在[依赖说明](dependencies.md)。
 
 ## 模型对弈：内置 `llm-chat`、本地 CLI 订阅与 HTTP API 配置
 
@@ -115,15 +115,15 @@ python -m unittest discover -s tests -t . -v
 
 `llm-chat` 在整盘对弈中统一驱动两类模型通道：
 
-1. **本地 Agent CLI 订阅通道（主力实验通道）：**
-   - **Claude**：通过本机 `claude` CLI 调用（如 `--white claude:opus`）；
+1. **Agent CLI 订阅通道（主力实验通道）：**
+   - **Claude**：默认通过本机 `claude` CLI 调用（如 `--white claude:opus`），可选用[外部执行器](#claude-executor)。
    - **GPT**：通过本机 `codex` CLI 调用（如 `--black codex:astra`）；
    - **Gemini（或经 agy 路由的模型）**：通过本机 `agy` CLI 调用（如 `--white agy:gemini-3.8-flash --effort medium` 或 `agy:claude-opus-5-5-high`）。
    - agy 用哪种登录方式（订阅账号、`modelProvider: "gemini"` + `GEMINI_API_KEY`、`AGY_ADC_AUTH` 等）完全由 agy 自己的配置决定，仓库不做任何判断，只把 agy 自身的配置变量（`GEMINI_API_KEY`、`GOOGLE_GEMINI_BASE_URL`、`AGY_*` 等）原样传给它；key 只留在环境变量里，不进命令行、会话记录和报错文本。agy 只能靠自定义模型条目识别的型号（例如 API key 下的 Gemini 4 Carbon），请写进 agy 自己的 `~/.gemini/antigravity-cli/settings.json` 的 `customModelsConfig`。用 API key 时 Google 按 token 计费，记录里的成本仍为空。
-   - 该通道直接使用用户本机已安装并登录的对应 CLI 订阅额度（研发实测版本：`claude 2.1.282`、`codex 0.156.1+`；开工前可用 `claude --version`、`codex --version`、`agy --version` 检查版本，并用 `python3 -m agi_chess play --game chess --white claude:opus --black random --dry-run` 离线核对提示生成）。正式开盘前检查双方所需 CLI 与 API Key；配置错误退出码为 2，不先调用任何一方；此检查不验证登录、额度或线上型号可用性。缺 CLI 时给出保留其他参数的 OpenRouter 命令模板，模板保留已知厂商名（`anthropic` / `openai` / `google`），须把 `<model-id>` 等占位项换成已确认的具体值；程序不猜型号、不自动安装或登录 CLI，也不自动换渠道。
+   - 该通道默认使用用户本机已安装并登录的对应 CLI 订阅额度（研发实测版本：`claude 2.1.282`、`codex 0.156.1+`；开工前可用 `claude --version`、`codex --version`、`agy --version` 检查版本，并用 `python3 -m agi_chess play --game chess --white claude:opus --black random --dry-run` 离线核对提示生成）。正式开盘前检查双方所需 CLI 与 API Key；配置错误退出码为 2，不先调用任何一方；此检查不验证登录、额度或线上型号可用性。缺 CLI 时给出保留其他参数的 OpenRouter 命令模板，模板保留已知厂商名（`anthropic` / `openai` / `google`），须把 `<model-id>` 等占位项换成已确认的具体值；程序不猜型号、不自动安装或登录 CLI，也不自动换渠道。
 
 2. **HTTP API 通道（DeepSeek 及 OpenRouter）：**
-   - 显式 `openrouter:<vendor>/<model-id>` 选择另行收费的 API 渠道，包括 Claude/GPT（厂商名 `anthropic` / `openai`）；型号须自行确认。原有 `claude:` / `codex:` 写法仍走本地 CLI，此 API 入口只支持 `real`。
+   - 显式 `openrouter:<vendor>/<model-id>` 选择另行收费的 API 渠道，包括 Claude/GPT（厂商名 `anthropic` / `openai`）；型号须自行确认。原有 `claude:` / `codex:` 写法仍走 CLI 通道，此 API 入口只支持 `real`。
    - 支持设置环境变量 `API_KEY_OPENROUTER`（或别名 `OPENROUTER_API_KEY`）以及 `API_KEY_DEEPSEEK`（或别名 `DEEPSEEK_API_KEY`）。
    - **自动回退机制**：运行 `deepseek:flash`（`deepseek-flash`）或 `deepseek:v4-pro`（`deepseek-v4-pro`）时，若设置了 `API_KEY_DEEPSEEK`（或 `DEEPSEEK_API_KEY`），则直连 DeepSeek 官方 API；若只有 `API_KEY_OPENROUTER`（或 `OPENROUTER_API_KEY`）而没有配置 DeepSeek 官方 Key，`llm-chat` 会自动通过 OpenRouter 访问 DeepSeek 模型（`deepseek-flash` → `deepseek/deepseek-v4.1-flash`，`deepseek-v4-pro` → `deepseek/deepseek-v4-pro`），无需单独申请 DeepSeek 官方 Key。
 
@@ -133,7 +133,21 @@ python -m unittest discover -s tests -t . -v
 
 默认整盘协议（`--protocol real`，含 `play` 与 `batch run`）默认采用**英文提示词（`--lang en`）**，其中 `--reason plain` 请模型在 `Move: <坐标>` 前写出 1–3 句客观第三人称局面短评；传 `--lang zh` 可切回历史中文提示词，传 `--reason off` 则只输出单行着法（`Move: <坐标>`），也可用 `--w` / `--b`（`lang=...`、`reason=...`）按方单设；`resume` 会自动沿用对局 `config` 里记录的语言。
 
-配置与运行示例：
+<a name="claude-executor"></a>
+
+### 可选的 Claude 执行器
+
+使用仓内 `llm-chat` 跑 `--protocol real` 整盘对弈时，可将 `LLM_CHAT_CLAUDE_EXECUTABLE` 设为自备可信执行文件的绝对路径，让 `claude:` 棋手通过它调用 Claude。若在远端执行，本机无需安装 `claude`。设为空值或无效路径会报错，不会回退。
+
+Claude 棋手使用旧协议、直调、局面题、自定义 `AGI_CHESS_LLM_CHAT` 脚本或 `--drop-thinking on` 时，请先取消设置此变量。经 `agy:` 或 `openrouter:` 选择的 Claude 型号不受影响。
+
+- 按[执行器约定](../.agents/skills/llm-chat/SKILL.md#routing)接收 Claude 的 `-p` 参数与标准输入，向标准输出返回 JSON。执行端须沿用会话 ID、保持工作目录为空、禁用工具，并按浮点秒数解析和执行 `LLM_CHAT_TIMEOUT`（如 `600.0`）。
+- 在执行端检查 Claude 会话记录。若 `type` 为 `user` 的记录中，`message.content` 包含 `safeguard` 或 `flagged`（不区分大小写），即使之后有正常答复，也须返回 `is_error: true` 和 `stop_reason: "refusal"`。
+- 执行失败时，`llm-chat` 从执行器的标准错误中只提取独占一行的 `RUN_ID=<32 位小写十六进制数>`。其他诊断请在执行端查看。
+- 单盘与批次续跑均须沿用原执行器和目标环境。程序核对解析后的执行器路径摘要，旧 Claude 记录沿用默认本机 CLI。
+- 断线后远端请求可能仍在执行。结果不确定时停盘，不等额度、不重发，`resume --retry-uncertain` 也无法解锁。若有 `RUN_ID`，用它核查原请求。
+
+### 配置与运行示例
 
 ```sh
 # 方式一：使用已登录的本机 CLI（如 claude / codex / agy）对弈随机对手（短冒烟）

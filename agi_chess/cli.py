@@ -47,6 +47,8 @@ agy 棋手调用失败：结果里已有本轮答复就直接采用（标 recove
   自动重发；其余（工具、拒答、空正文、包装层错误）以及进程中途被杀都停下，resume --retry-uncertain 显式授权才重发。
 codex 棋手整盘调用同样走 fail_closed（0 次自动重发、不走限额等待）：启动前失败或未检出 <turn_aborted> 污染的中断可按
   resume --retry-uncertain 显式授权；若底层 rollout 已写入 <turn_aborted>、外层等待超时、或本半回合合法着法尚未落盘则拒绝解锁。
+外部 Claude 执行器（LLM_CHAT_CLAUDE_EXECUTABLE）仅支持仓内 llm-chat 的 real 整盘。结果未决时立即停盘，
+  不等额度，也不允许 --retry-uncertain 重发。续跑需使用原执行器。
 --on-limit wait|pause：撞额度时在程序里等到解除接着下（默认，起止各记一条 limit_wait），或按旧行为暂停退出（退出码 3）。
   等待中 Ctrl-C / SIGTERM 马上写 pause 退出（退出码 3），resume 接着下；再按一次强退。
 """
@@ -199,8 +201,7 @@ def build_cfg(a):
     for side, spec in players.items():
         kind, _, name = spec.partition(':')
         chat.check_effort(kind, name, sides[side]['effort'], side)
-    if not a.dry_run:
-        chat.preflight(players, via_chat=a.protocol == 'real')
+    executor = None if a.dry_run else chat.preflight(players, via_chat=a.protocol == 'real', sides=sides)
     margin = cap_margin(a, players)
     if margin:
         for s in 'wb':
@@ -216,6 +217,8 @@ def build_cfg(a):
            'forfeit': runner.FORFEIT_NOTE, 'timeout': a.timeout}
     if margin:
         cfg['adjudicate'] = {'margin': margin}
+    if executor:
+        cfg['claude_executor_sha256'] = executor
     cfg['system'] = {s: G.system_prompt(s, sides[s], memory.system_text(sides[s])) for s in 'wb'}
     models = [s for s in 'wb' if runner.player_kind(players[s]) in runner.MODEL_KINDS]
     if a.protocol == 'real':
@@ -407,6 +410,15 @@ def _print_uncertain_hint(event, info, run_dir, retry_requested):
                   '传输类失败' if event['reason'] == 'transport' else '调用中途进程中断', run_dir))
 
 
+def preflight_resume(ctx, resolved):
+    cfg = ctx['cfg']
+    for side, spec in cfg['players'].items():
+        kind, _, name = spec.partition(':')
+        chat.check_effort(kind, cfg.get('models', {}).get(side, name), cfg['sides'][side]['effort'], side)
+    chat.preflight(cfg['players'], cfg.get('models'), ctx['sessions'], cfg.get('backend') == 'llm-chat',
+                   sessions_dir=resolved, sides=cfg['sides'], previous_cfg=cfg)
+
+
 def cmd_resume(a):
     run_dir = pathlib.Path(a.dir)
     log_path = run_dir / 'game.jsonl'
@@ -438,11 +450,7 @@ def cmd_resume(a):
         if a.agy_retries < 0:
             raise SystemExit('--agy-retries 不能是负数')
         ctx['agy_retries'] = a.agy_retries
-    for side, spec in cfg['players'].items():
-        kind, _, name = spec.partition(':')
-        chat.check_effort(kind, cfg.get('models', {}).get(side, name), cfg['sides'][side]['effort'], side)
-    chat.preflight(cfg['players'], cfg.get('models'), ctx['sessions'], cfg.get('backend') == 'llm-chat',
-                   sessions_dir=resolved)
+    preflight_resume(ctx, resolved)
     if ctx.get('uncertain'):
         event, info = runner.retry_decision(ctx, sessions_dir=resolved)
         if event:
@@ -514,7 +522,7 @@ def main(argv=None):
     p.add_argument('--reason', default=None, help='plain（默认）：着法之前写出说明（en 为客观第三人称局面短评，zh 为原中文写理由）；'
                    'brief：同上但更简短；off：只需给出着法；detailed：写详细说明，已弃用（易被安全防护拦下），只为复现保留')
     p.add_argument('--drop-thinking', dest='drop_thinking', default=None,
-                   help='on：续接时不带此前几轮的思考（llm-chat --drop-thinking，只有 Claude 棋手）；默认 off')
+                   help='on：续接时不带此前几轮的思考（llm-chat --drop-thinking，仅限本地 Claude）；默认 off')
     p.add_argument('--w', action='append', metavar='变量=值', help='只改先走一方（红 / 白），可重复')
     p.add_argument('--b', action='append', metavar='变量=值', help='只改黑方，可重复')
     p.add_argument('--retries', type=int, default=None,

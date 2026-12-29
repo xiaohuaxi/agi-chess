@@ -11,10 +11,10 @@ GPT 是 codex exec resume，DeepSeek 是脚本自己回放历史正文，Gemini 
   - 安全分类器拦下（各服务商明确拒答标记）：{'result': 报错, 'stop_reason': 'refusal', 'is_error': True}，
     交给对局循环记 flag 并立即中止，不算非法、不重问。
   - 回答为空（报错文字带 empty answer）：非 fail_closed 后端折成 {'result': '', 'empty_error': 报错}，对局循环照旧记「空回复」；
-    agy / codex 作为 fail_closed 后端不折叠，按结果不确定停下。
+    agy / codex / 外部 Claude 执行器作为 fail_closed 后端不折叠，按结果不确定停下。
   - agy 后端失败（含空正文、缺失/无效 META）结果不确定，默认停止；只有 transport_failure 认定的传输类失败可按
     对局 config 的 agy_retries 有上限地重发（design.md「agy 会话失败不能重发」一节）。
-  - codex 后端失败同样走 fail_closed（0 次自动重发、不走限额等待），由人工核验或有限授权决定是否续跑。
+  - codex 和外部 Claude 执行器失败同样走 fail_closed（0 次自动重发、不走限额等待）。外部 Claude 不支持授权重发。
   - 其余后端沿用原重试行为。
   - 会话记录（llm-chat 的 sessions/）新盘放在对局目录里（--sessions-dir，见 runner.sessions_dir），重启或换机后仍能续接。
 """
@@ -185,11 +185,11 @@ def run(cmd, prompt, cwd, env, timeout):
         if not isinstance(meta, dict) or not isinstance(meta.get('session'), str) or not meta['session']:
             return out, err + '\n（缺少有效 LLM_CHAT_META/session）', 1
         text = out[:-1] if out.endswith('\n') else out
-        if fail_closed_command(cmd) and not text.strip():
-            who = 'agy' if agy_command(cmd) else 'codex'
+        if not text.strip() and fail_closed_command(cmd, env):
+            who = 'agy' if agy_command(cmd) else 'codex' if codex_command(cmd) else 'Claude'
             return out, err + '\n（%s 返回空正文，无法确认本次会话结果）' % who, 1
         return json.dumps({'result': text, 'meta': meta, 'is_error': False}, ensure_ascii=False), err, 0
-    if rc == 1 and not fail_closed_command(cmd) and _EMPTY.search(err) and 'llm-chat: error:' in err:
+    if rc == 1 and not fail_closed_command(cmd, env) and _EMPTY.search(err) and 'llm-chat: error:' in err:
         return json.dumps({'result': '', 'empty_error': err.strip()[-500:], 'is_error': False}), err, 0
     return out, err, rc
 
@@ -244,21 +244,25 @@ def codex_command(cmd):
     return low.startswith('gpt-') or low.lstrip('~').startswith('openai/')
 
 
-def fail_closed_command(cmd):
-    return agy_command(cmd) or codex_command(cmd)
+def fail_closed_command(cmd, env=None):
+    if agy_command(cmd) or codex_command(cmd):
+        return True
+    if claude_cli.EXECUTOR_ENV not in (os.environ if env is None else env) or '-m' not in cmd:
+        return False
+    return backend_module().route(cmd[cmd.index('-m') + 1])[0] == 'claude'
 
 
 def call(cmd, prompt, retry_wait=None, on_retry=None, **kw):
     """返回 (dict, 用时)。agy / codex 后端失败默认即停（fail_closed）；agy 在给出 retry_wait() 时，
     只对 transport_failure 认定的传输类失败有上限地重发，重发前先调 on_retry(info) 落审计记录；
-    codex 永不自动重发也不走限额等待。其他后端带重试/等额度。kw 透传给 claude_cli.call。"""
+    codex、外部 Claude 永不自动重发也不走限额等待。其他后端带重试/等额度。kw 透传给 claude_cli.call。"""
     cwd = tempfile.gettempdir()                 # 脚本自己在它的空目录里起 CLI，这里的运行目录无所谓
     timeout = int(cmd[cmd.index('--timeout') + 1])
     if agy_command(cmd):
         kw['fail_closed'] = True
         if retry_wait:
             kw.update(transient=transport_failure, retry_wait=retry_wait, on_retry=on_retry)
-    elif codex_command(cmd):
+    elif fail_closed_command(cmd):
         kw['fail_closed'] = True
     return claude_cli.call(cmd, prompt, cwd, timeout=timeout, run=run, **kw)
 
@@ -389,14 +393,28 @@ _KIND_BACKENDS = {
 }
 
 
-def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=None):
-    """仅检查可执行文件和 key 是否存在，不证明登录有效，不调用模型或切换渠道。
+def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=None, *, sides=None, previous_cfg=None):
+    """只读校验路由和本机依赖，不证明登录有效，不调用模型或切换渠道。返回外部 Claude 执行器路径摘要或 None。
 
-    自定义脚本拥有自己的后端契约，因此只检查脚本可读；不假设它使用本仓的 CLI/key。
+    自定义脚本拥有自己的后端契约，因此只检查脚本可读；不假设它使用本仓的 CLI/key 或支持外部执行器。
     """
     if not any(spec.partition(':')[0] in KINDS for spec in players.values()):
         return
-    if via_chat and pathlib.Path(SCRIPT).resolve() != _REPO_SCRIPT.resolve():
+    custom = via_chat and pathlib.Path(SCRIPT).resolve() != _REPO_SCRIPT.resolve()
+    digest = None
+    if any(spec.startswith('claude:') for spec in players.values()):
+        if claude_cli.EXECUTOR_ENV in os.environ:
+            if not via_chat or custom:
+                raise ConfigError('%s 仅支持仓内 llm-chat 的 real 整盘，不支持旧直调或自定义脚本' % claude_cli.EXECUTOR_ENV)
+            mod = backend_module()
+            try:
+                _, digest = mod.claude_executor()
+            except mod.ChatError as e:
+                raise ConfigError(str(e)) from e
+        # 尚未轮到 Claude 或每步新开会话时也必须固定执行器。旧盘无摘要，按本地处理。
+        if previous_cfg is not None and previous_cfg.get('claude_executor_sha256') != digest:
+            raise ConfigError('Claude 执行器已变更，续跑请恢复原来的 %s 设置' % claude_cli.EXECUTOR_ENV)
+    if custom:
         if not pathlib.Path(SCRIPT).is_file():
             raise ConfigError('自定义 AGI_CHESS_LLM_CHAT 脚本不存在：%s' % SCRIPT)
         return
@@ -406,6 +424,8 @@ def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=N
         kind, _, name = spec.partition(':')
         if kind not in KINDS:
             continue
+        if kind == 'claude' and digest and (sides or {}).get(side, {}).get('drop_thinking') == 'on':
+            raise ConfigError('外部 Claude 执行器不支持 drop_thinking=on')
         model = (models or {}).get(side)
         if not via_chat:
             backend = 'codex' if kind == 'deepseek' else kind
@@ -439,6 +459,10 @@ def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=N
             if saved['backend'] != backend:
                 raise ConfigError('会话 %s 固定渠道 %s，当前配置路由到 %s；请恢复原渠道配置，不能切换续跑' %
                                   (sid, saved['backend'], backend))
+            if backend == 'claude' and saved.get('claude_executor_sha256') != digest:
+                raise ConfigError('会话 %s 的 Claude 执行器不匹配，不能切换续跑' % sid)
+        if backend == 'claude' and digest:
+            continue
         if backend in ('claude', 'codex', 'agy'):
             if not shutil.which(backend):
                 errors.append('%s CLI not found in PATH（%s）' % (backend, spec))
@@ -457,6 +481,7 @@ def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=N
         error = ConfigError('；'.join(errors))
         error.missing = missing
         raise error
+    return digest
 
 
 def config_error_message(error, argv, module):
