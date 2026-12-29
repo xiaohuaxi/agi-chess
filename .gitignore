@@ -1,4 +1,5 @@
 .agents/worktrees/
+.agents/local/
 .agents/memory/
 .agents/tmp-*
 .agents/settings.local.json
