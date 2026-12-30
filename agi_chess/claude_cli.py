@@ -98,8 +98,9 @@ def version():
 
 
 def limit_hit(text):
-    """撞额度的报错文字。只看 stderr 和结果正文，不看整段 JSON（JSON 的字段名里就有 usage，会误判）。"""
-    t = (text or '').lower()
+    """撞额度的报错文字。只看 stderr 和结果正文，不看整段 JSON 或结构化元数据行（字段名里可能含 usage / rate_limit）。"""
+    clean = '\n'.join(l for l in (text or '').splitlines() if not l.startswith('LLM_CHAT_ERROR '))
+    t = clean.lower()
     return ('limit' in t and any(w in t for w in ('usage', 'reset', 'hit', 'reached', 'rate'))) or ' 429' in t
 
 
@@ -192,10 +193,17 @@ def tool_used(d):
 
 _MONTHS = {m: i + 1 for i, m in enumerate(('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'))}
 _EPOCH = re.compile(r'(?<!\d)(1\d{9})(?!\d)')
+_RUN_ID = re.compile(r'\bRUN_ID=[0-9a-f]{32}\b', re.I)
 _ISO = re.compile(r'(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2}(?::\d{2})?)(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?')
 _IN = re.compile(r'resets?\s+in\s+(?:(\d+)\s*(?:h|hr|hrs|hours?)\b)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?)\b)?', re.I)
 _AT = re.compile(r'resets?\s+(?:at\s+|on\s+)?(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(?:at\s+)?)?'
                  r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b\s*(?:\(([^)]+)\))?', re.I)
+
+
+def _clean_reset_text(text):
+    """剥离 LLM_CHAT_ERROR 元数据行与 RUN_ID 十六进制串，避免 _EPOCH 误匹配其中的数字段。"""
+    lines = [line for line in (text or '').splitlines() if not line.startswith('LLM_CHAT_ERROR ')]
+    return _RUN_ID.sub('', '\n'.join(lines))
 
 
 def _tz(name):
@@ -215,12 +223,13 @@ def reset_time(text, now=None):
     「resets at 17:00」。只有钟点没有日期时，取今天这个钟点，已经过了就取明天。"""
     now = _now() if now is None else now
     try:
+        clean = _clean_reset_text(text)
         t = None
-        m = _EPOCH.search(text or '')
+        m = _EPOCH.search(clean)
         if m:
             t = float(m[1])
         if t is None:
-            m = _ISO.search(text or '')
+            m = _ISO.search(clean)
             if m:
                 tz = m[3]
                 s = '%sT%s%s' % (m[1], m[2], '' if not tz else '+00:00' if tz == 'Z' else
@@ -230,11 +239,11 @@ def reset_time(text, now=None):
                     d = d.replace(tzinfo=_tz(None))
                 t = d.timestamp()
         if t is None:
-            m = _IN.search(text or '')
+            m = _IN.search(clean)
             if m and (m[1] or m[2]):
                 t = now + int(m[1] or 0) * 3600 + int(m[2] or 0) * 60
         if t is None:
-            m = _AT.search(text or '')
+            m = _AT.search(clean)
             if m and (m[5] or m[4] is not None or m[1]):       # 光一个数字不算（免得把「resets 3 times」之类当钟点）
                 tz = _tz(m[6])
                 base = datetime.datetime.fromtimestamp(now, tz)
@@ -266,8 +275,32 @@ def _iso(t):
     return datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
 
 
+def _handle_limit(text, lim, notify, on_wait):
+    """处理撞额度：pause 模式抛 Paused；wait 模式按解除时间或退避等待并记录 limit_wait。返回更新后的 lim。"""
+    if LIMIT_MODE == 'pause':
+        raise Paused('额度限制：%s' % (text or '')[-500:])
+    now = _now()
+    until = reset_time(text, now)
+    planned = max(0.0, until - now) + LIMIT_MARGIN if until else \
+        min(LIMIT_BACKOFF[0] * 2 ** lim, LIMIT_BACKOFF[1])
+    lim += 1
+    info = {'phase': 'start', 'start': _iso(now), 'reset_at': _iso(until) if until else None,
+            'planned': round(planned), 'n': lim, 'reason': (text or '')[-300:]}
+    notify(on_wait, info)
+    print('  撞额度，%s；等 %d 秒（到 %s）再接着调' % (
+        '解除时间 %s' % info['reset_at'] if until else '读不出解除时间，按退避', planned, _iso(now + planned)),
+        flush=True)
+    stopped = _wait(planned)
+    end = _now()
+    notify(on_wait, dict(info, phase='end', end=_iso(end), waited=round(end - now), stopped=bool(stopped)))
+    if stopped:
+        raise Paused('等额度解除时收到停止信号（撞额度：%s）' % (text or '')[-300:])
+    return lim
+
+
 def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, on_fail=None, on_wait=None, parse=None,
-         run=None, refusal_check=None, fail_closed=False, on_start=None, transient=None, retry_wait=None, on_retry=None):
+         run=None, refusal_check=None, fail_closed=False, on_start=None, transient=None, retry_wait=None, on_retry=None,
+         rate_limit=None, on_rate_limit=None):
     """跑一次 claude -p。返回 (解析后的 JSON, 用时秒)。调不通按 waits 重试；撞额度见下。
     rebuild：每次重试前重新拼命令（新会话第一次调用超时时，会话可能已经建好，重试要改用 --resume）。
     timeout：单次调用的超时秒数。
@@ -285,10 +318,13 @@ def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, 
     refusal_check(d)：每次收到返回后、任何重试前检查 transcript，返回新拦截的原文列表。
     fail_closed：失败时结果可能已写进远端会话，记录完整 stdout/stderr 后立即暂停，不走重试或额度等待。
     由 agy、codex 和外部 Claude 执行器的整盘调用启用；明确拒答与工具事件仍优先交回。
-    transient(out, err, rc, timed_out) / retry_wait() / on_retry(info)：fail_closed 下唯一的重发口子。transient 认定是传输类
+    transient(out, err, rc, timed_out) / retry_wait() / on_retry(info)：fail_closed 下受限的传输类重发口子。transient 认定是传输类
     失败、且 retry_wait() 给出等待秒数（调用方按持久记录数的每步上限，None 表示用完）时：on_fail 记下失败（带
     failure_class 与 next_wait），on_retry 落审计记录（出错则不重发，异常照常抛出），等待后重新走 on_start 再发。
     重发不证明上次没执行；记录里保留每次失败与重发。
+    rate_limit(out, err, rc, timed_out) / on_rate_limit(info)：fail_closed 下另一项显式例外（仅外部 Claude 执行器在仓内
+    llm-chat 确认零产出确定性限流时同时注入两者）：必须先经 on_rate_limit 落盘 call_limit 核销本次调用（异常直接传播），
+    再复用 _handle_limit 走 --on-limit wait|pause。
     on_start()：通过停止检查后、真正 dispatch 前持久记录调用；失败直接退出，不发送提示。
     run(cmd, prompt, cwd, env, timeout) -> (stdout, stderr, 退出码)：换掉「提示放在命令行最后一个参数」这种跑法，超时抛
     subprocess.TimeoutExpired。整盘走 llm-chat（chat.run）时用它：提示走 stdin，输出折成一个 JSON 串。"""
@@ -356,6 +392,14 @@ def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, 
         if d is not None and ((rc == 0 and not d.get('is_error')) or flagged(d)):
             return d, dt
         if fail_closed:
+            # 确定性限流例外（仅由受信任调用方同时注入判定器与审计回调）：必须先直写审计核销（不吞异常），再走 --on-limit。
+            if rate_limit and on_rate_limit and rate_limit(out, err, rc, timed_out):
+                info = {'try': calls, 'timeout': timed_out, 'rc': rc, 'elapsed': round(dt, 1),
+                        'stderr': err, 'stdout': out, 'outcome': 'rate_limit', 'failure_class': 'rate_limit'}
+                on_rate_limit(dict(info))
+                msg = '\n'.join(l for l in (err or out).splitlines() if not l.startswith('LLM_CHAT_ERROR '))
+                lim = _handle_limit(msg, lim, notify, on_wait)
+                continue
             # CLI 失败不证明后端没执行；额度错误也可能是恢复会话时重放的旧错误。
             cls = 'transport' if transient and transient(out, err, rc, timed_out) else 'other'
             wait = retry_wait() if cls == 'transport' and retry_wait and not STOP.is_set() else None
@@ -374,24 +418,7 @@ def call(cmd, prompt, cwd, waits=(30, 120, 300), rebuild=None, timeout=TIMEOUT, 
         last = {'rc': rc, 'stdout': out[-2000:], 'stderr': err[-2000:]}
         text = err + ((d.get('result') or '') if d else out)
         if limit_hit(text) or (d and d.get('api_error_status') == 429):
-            if LIMIT_MODE == 'pause':
-                raise Paused('额度限制：%s' % (out + err)[-500:])
-            now = _now()
-            until = reset_time(text, now)
-            planned = max(0.0, until - now) + LIMIT_MARGIN if until else \
-                min(LIMIT_BACKOFF[0] * 2 ** lim, LIMIT_BACKOFF[1])
-            lim += 1
-            info = {'phase': 'start', 'start': _iso(now), 'reset_at': _iso(until) if until else None,
-                    'planned': round(planned), 'n': lim, 'reason': text[-300:]}
-            notify(on_wait, info)
-            print('  撞额度，%s；等 %d 秒（到 %s）再接着调' % (
-                '解除时间 %s' % info['reset_at'] if until else '读不出解除时间，按退避', planned, _iso(now + planned)),
-                flush=True)
-            stopped = _wait(planned)
-            end = _now()
-            notify(on_wait, dict(info, phase='end', end=_iso(end), waited=round(end - now), stopped=bool(stopped)))
-            if stopped:
-                raise Paused('等额度解除时收到停止信号（撞额度：%s）' % text[-300:])
+            lim = _handle_limit(text, lim, notify, on_wait)
             continue
         wait = waits[n]
         n += 1

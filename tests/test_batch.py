@@ -780,5 +780,99 @@ class RunWithOpening(unittest.TestCase):
         self.assertEqual(g['analysed'], 2)
 
 
+class GameBudgetPassThrough(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='agi-chess-batch-budget-')
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_game_budget_validation_passthrough_and_meta_exclusion(self):
+        base = ['run', '--game', 'chess', '--batch', 'bg', '--out', self.tmp, '--player', 'random',
+                '--opp', 'random', '--seeds', '1', '--colors', 'w', '--opening', 'none',
+                '--max-plies', '4', '--no-analyze']
+        for bad in ('0', '-2', 'nan', 'inf'):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit) as cm:
+                run_quiet(base + ['--game-budget-usd', bad])
+            self.assertIn('--game-budget-usd', str(cm.exception))
+        # Valid value is excluded from batch.json and passed to play/resume via pass_through.
+        ns = argparse.Namespace(on_limit='wait', timeout=None, game_budget_usd=1.5)
+        self.assertEqual(B.pass_through(ns), ['--on-limit', 'wait', '--budget-usd', '1.5'])
+        rc1, _ = run_quiet(base + ['--stop-after', '2', '--game-budget-usd', '2.5'])
+        self.assertEqual(rc1, 3)
+        with open(os.path.join(self.tmp, 'bg', 'batch.json'), encoding='utf-8') as f:
+            meta = json.load(f)
+        self.assertNotIn('game_budget_usd', meta)
+        self.assertNotIn('budget_usd', meta)
+        # Changing --game-budget-usd on resume never triggers batch.json conflict.
+        rc2, _ = run_quiet(base + ['--game-budget-usd', '5.0'])
+        self.assertEqual(rc2, 0)
+
+    def test_concurrent_batch_pauses_on_real_cost_budget_and_resumes_with_higher_budget(self):
+        import chess, site
+        from pathlib import Path
+        root = Path(self.tmp) / 'cost-batch'
+        root.mkdir()
+        chess_parent = str(Path(chess.__file__).resolve().parents[1])
+        exe = root / 'fake-claude'
+        exe.write_text(f"""#!{sys.executable}
+import json, re, sys, time
+from pathlib import Path
+sys.path.insert(0, {chess_parent!r})
+import chess
+root = Path(__file__).parent
+args = sys.argv[1:]
+sid = args[args.index('--resume') + 1] if '--resume' in args else args[args.index('--session-id') + 1]
+st_file = root / f'st-{{sid}}.json'
+n = json.loads(st_file.read_text()) if st_file.exists() else 0
+n += 1
+st_file.write_text(json.dumps(n))
+if n == 1:
+    (root / f'arrived-{{sid}}').write_text('1')
+    deadline = time.monotonic() + 10.0
+    while len(list(root.glob('arrived-*'))) < 2 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    if len(list(root.glob('arrived-*'))) < 2:
+        print('barrier timeout waiting for second concurrent game', file=sys.stderr)
+        sys.exit(1)
+prompt = sys.stdin.read()
+fen = re.search(r'FEN:\\s*([^\\n]+)', prompt).group(1).strip()
+mv = next(iter(chess.Board(fen).legal_moves)).uci()
+print(json.dumps({{
+    'subtype': 'success', 'result': f'Move: {{mv}}', 'session_id': sid,
+    'total_cost_usd': round(0.25 * n, 4),
+    'modelUsage': {{'claude-test': {{'outputTokens': 5}}}},
+    'usage': {{'input_tokens': 1, 'output_tokens': 5}},
+}}))
+""")
+        exe.chmod(0o700)
+        env = {'LLM_CHAT_CLAUDE_EXECUTABLE': str(exe), 'XDG_STATE_HOME': str(root / 'state'),
+               'AGI_CHESS_LLM_CHAT': str(B.cli.chat._REPO_SCRIPT)}
+        if site.ENABLE_USER_SITE and site.getuserbase():
+            env['PYTHONUSERBASE'] = site.getuserbase()
+        args = ['run', '--game', 'chess', '--protocol', 'real', '--batch', 'cb', '--out', str(root),
+                '--player', 'claude:opus', '--opp', 'random', '--seeds', '1', '--colors', 'both',
+                '--opening', 'none', '--max-plies', '4', '--jobs', '2', '--no-analyze']
+        with mock.patch.object(B.cli.chat, 'SCRIPT', str(B.cli.chat._REPO_SCRIPT)), \
+                mock.patch.dict(os.environ, env):
+            rc1, _ = run_quiet(args + ['--game-budget-usd', '0.25'])
+            self.assertEqual(rc1, 3)
+            # Both games synchronized on turn 1, paused after 1 paid Claude move ($0.25 >= $0.25).
+            for c in 'wb':
+                recs = records.read(str(root / 'cb' / f'random-s1-{c}' / 'game.jsonl'))
+                self.assertEqual(recs[-1]['type'], 'pause')
+                self.assertAlmostEqual(recs[-1]['budget_usd'], 0.25)
+                self.assertAlmostEqual(recs[-1]['run_cost'], 0.25)
+                self.assertNotIn('--budget-usd', recs[0]['cfg']['argv'])
+            # Batch preflight/migration respects single-game .run.lock when a game is held externally.
+            with B.runner.game_lock(str(root / 'cb' / 'random-s1-w')):
+                with self.assertRaisesRegex(SystemExit, '已有运行中的进程'):
+                    run_quiet(args + ['--game-budget-usd', '1.00'])
+            # Resume with raised per-game budget completes both games cleanly.
+            rc2, _ = run_quiet(args + ['--game-budget-usd', '1.00'])
+            self.assertEqual(rc2, 0)
+            for c in 'wb':
+                recs = records.read(str(root / 'cb' / f'random-s1-{c}' / 'game.jsonl'))
+                self.assertEqual(recs[-1]['type'], 'end')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -133,6 +133,8 @@ python -m unittest discover -s tests -t . -v
 
 默认整盘协议（`--protocol real`，含 `play` 与 `batch run`）默认采用**英文提示词（`--lang en`）**，其中 `--reason plain` 请模型在 `Move: <坐标>` 前写出 1–3 句客观第三人称局面短评；传 `--lang zh` 可切回历史中文提示词，传 `--reason off` 则只输出单行着法（`Move: <坐标>`），也可用 `--w` / `--b`（`lang=...`、`reason=...`）按方单设；`resume` 会自动沿用对局 `config` 里记录的语言。
 
+所有支持计费统计的后端均可按需使用可选预算软上限：`play` / `resume` 传 `--budget-usd <美元>`（不落盘进 `config`），`batch run` 传 `--game-budget-usd <美元>`（透传至各盘、不落盘进 `batch.json`）。程序只按本次运行新增的已知单轮费用累加（Claude 为标价估算、OpenRouter 为真实计费，未报价格的后端按 `0` 计；后端返回非有限/负费用时主动暂停），在两步之间达到或超过上限时优雅暂停（退出码 `3`），不打断已开始的半回合。单盘运行与等待额度期间会对对局目录持有 `.run.lock` 互斥锁，阻止并发 `resume` 误重发。
+
 <a name="claude-executor"></a>
 
 ### 可选的 Claude 执行器
@@ -145,7 +147,7 @@ Claude 棋手使用旧协议、直调、局面题、自定义 `AGI_CHESS_LLM_CHA
 - 在执行端检查 Claude 会话记录。若 `type` 为 `user` 的记录中，`message.content` 包含 `safeguard` 或 `flagged`（不区分大小写），即使之后有正常答复，也须返回 `is_error: true` 和 `stop_reason: "refusal"`。
 - 执行失败时，`llm-chat` 从执行器的标准错误中只提取独占一行的 `RUN_ID=<32 位小写十六进制数>`。其他诊断请在执行端查看。
 - 单盘与批次续跑均须沿用原执行器和目标环境。程序核对解析后的执行器路径摘要，旧 Claude 记录沿用默认本机 CLI。
-- 断线后远端请求可能仍在执行。结果不确定时停盘，不等额度、不重发，`resume --retry-uncertain` 也无法解锁。若有 `RUN_ID`，用它核查原请求。
+- 断线后远端请求可能仍在执行。结果不确定时停盘，不重发，`resume --retry-uncertain` 也无法解锁；若有 `RUN_ID`，用它核查原请求。仅当仓内 `llm-chat` 对外部执行器返回的完整 JSON 确认零产出、无工具/无拒答、纯限流诊断的结构化 `rate_limit`（`category/kind/source: "rate_limit"`、退出码 `1`、`is_error: true`、`api_error_status: 429`、`safety_stops: 0` 且本轮 `usage` 全零、未增费用）时，对弈程序先落盘 `call_limit` 核销该次调用，再按 `--on-limit wait|pause` 等待解除后重发本次原提示或优雅暂停供普通 `resume`。
 
 ### 配置与运行示例
 

@@ -14,11 +14,12 @@ GPT 是 codex exec resume，DeepSeek 是脚本自己回放历史正文，Gemini 
     agy / codex / 外部 Claude 执行器作为 fail_closed 后端不折叠，按结果不确定停下。
   - agy 后端失败（含空正文、缺失/无效 META）结果不确定，默认停止；只有 transport_failure 认定的传输类失败可按
     对局 config 的 agy_retries 有上限地重发（design.md「agy 会话失败不能重发」一节）。
-  - codex 和外部 Claude 执行器失败同样走 fail_closed（0 次自动重发、不走限额等待）。外部 Claude 不支持授权重发。
+  - codex 和外部 Claude 执行器失败同样走 fail_closed（0 次自动重发）。外部 Claude 不支持授权重发；
+    仅当仓内 llm-chat 对外部 Claude 原始响应确认零产出的结构化 rate_limit 时，先核销本次调用记录再走 --on-limit。
   - 其余后端沿用原重试行为。
   - 会话记录（llm-chat 的 sessions/）新盘放在对局目录里（--sessions-dir，见 runner.sessions_dir），重启或换机后仍能续接。
 """
-import hashlib, importlib.util, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile
+import hashlib, importlib.util, json, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile
 from functools import lru_cache
 
 from . import claude_cli
@@ -195,7 +196,7 @@ def run(cmd, prompt, cwd, env, timeout):
 
 
 def error_meta(err):
-    """llm-chat 失败时 stderr 里的 LLM_CHAT_ERROR {json}（agy / codex 失败携带）；没有或格式不对返回 None。"""
+    """llm-chat 失败时 stderr 里的 LLM_CHAT_ERROR {json}（agy / codex / claude 失败携带）；没有或格式不对返回 None。"""
     for line in reversed((err or '').splitlines()):
         if line.startswith(ERROR_META):
             try:
@@ -204,6 +205,45 @@ def error_meta(err):
                 return None
             return d if isinstance(d, dict) else None
     return None
+
+
+def strict_error_meta(err):
+    """严格提取唯一权威 LLM_CHAT_ERROR：必须是 stderr 最后一行非空输出，且全文只出现一次（防重复/伪造）。"""
+    lines = [line for line in (err or '').splitlines() if line.strip()]
+    if not lines or not lines[-1].startswith(ERROR_META):
+        return None
+    if sum(1 for line in lines if line.startswith(ERROR_META)) != 1:
+        return None
+    try:
+        d = json.loads(lines[-1][len(ERROR_META):])
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def is_claude_rate_limit_meta(meta):
+    return (isinstance(meta, dict)
+            and meta.get('backend') == 'claude'
+            and meta.get('category') == 'rate_limit'
+            and meta.get('kind') == 'rate_limit'
+            and meta.get('source') == 'rate_limit'
+            and meta.get('dispatched') is True
+            and meta.get('returncode') == 1
+            and not isinstance(meta.get('returncode'), bool)
+            and meta.get('api_error_status') == 429
+            and not isinstance(meta.get('api_error_status'), bool))
+
+
+def claude_rate_limit(out, err, rc=1, timed_out=False):
+    """外部 Claude 执行器是否命中了仓内 llm-chat 确认零产出的确定性限流（可安全核销并走 --on-limit）。"""
+    if timed_out or rc != 1 or (out or '').strip():
+        return False
+    raw = err or ''
+    if any(line.startswith(META) for line in raw.splitlines()):
+        return False
+    if claude_cli.tool_error_text(raw) or claude_cli.refusal_text(raw):
+        return False
+    return is_claude_rate_limit_meta(strict_error_meta(raw))
 
 
 def transport_failure(out, err, rc=1, timed_out=False):
@@ -244,18 +284,27 @@ def codex_command(cmd):
     return low.startswith('gpt-') or low.lstrip('~').startswith('openai/')
 
 
-def fail_closed_command(cmd, env=None):
-    if agy_command(cmd) or codex_command(cmd):
-        return True
+def external_claude_command(cmd, env=None):
     if claude_cli.EXECUTOR_ENV not in (os.environ if env is None else env) or '-m' not in cmd:
         return False
     return backend_module().route(cmd[cmd.index('-m') + 1])[0] == 'claude'
 
 
-def call(cmd, prompt, retry_wait=None, on_retry=None, **kw):
+def fail_closed_command(cmd, env=None):
+    if agy_command(cmd) or codex_command(cmd):
+        return True
+    return external_claude_command(cmd, env)
+
+
+def _uses_repo_script(cmd):
+    return len(cmd) >= 2 and pathlib.Path(cmd[1]).resolve() == _REPO_SCRIPT.resolve()
+
+
+def call(cmd, prompt, retry_wait=None, on_retry=None, on_rate_limit=None, **kw):
     """返回 (dict, 用时)。agy / codex 后端失败默认即停（fail_closed）；agy 在给出 retry_wait() 时，
     只对 transport_failure 认定的传输类失败有上限地重发，重发前先调 on_retry(info) 落审计记录；
-    codex、外部 Claude 永不自动重发也不走限额等待。其他后端带重试/等额度。kw 透传给 claude_cli.call。"""
+    codex 永不自动重发也不走限额等待；外部 Claude 默认 fail_closed，仅在仓内 llm-chat 确认零产出
+    结构化 rate_limit 且提供 on_rate_limit 时核销后走 --on-limit。其他后端带重试/等额度。kw 透传给 claude_cli.call。"""
     cwd = tempfile.gettempdir()                 # 脚本自己在它的空目录里起 CLI，这里的运行目录无所谓
     timeout = int(cmd[cmd.index('--timeout') + 1])
     if agy_command(cmd):
@@ -264,6 +313,8 @@ def call(cmd, prompt, retry_wait=None, on_retry=None, **kw):
             kw.update(transient=transport_failure, retry_wait=retry_wait, on_retry=on_retry)
     elif fail_closed_command(cmd):
         kw['fail_closed'] = True
+        if external_claude_command(cmd) and _uses_repo_script(cmd) and on_rate_limit:
+            kw.update(rate_limit=claude_rate_limit, on_rate_limit=on_rate_limit)
     return claude_cli.call(cmd, prompt, cwd, timeout=timeout, run=run, **kw)
 
 
@@ -276,11 +327,26 @@ def usage(d, kind):
     cached = m.get('cache_read') or 0
     out = m.get('output_tokens') or 0
     think = m.get('reasoning_tokens') or 0
-    return {'in': inp if kind == 'claude' else max(0, inp - cached), 'cache_read': cached,
-            'cache_write': m.get('cache_write') or 0, 'out': out, 'think': think, 'text_out': out - think,
-            'cost': m.get('cost_usd') or 0, 'duration_ms': None, 'ttft_ms': None, 'session_id': m.get('session'),
-            'model': m.get('model') or '', 'provider': m.get('provider'),
-            'stop_reason': 'refusal' if d.get('stop_reason') == 'refusal' else 'end_turn', 'api_error_status': None}
+    raw_cost = m.get('cost_usd')
+    cost_invalid = True if m.get('cost_invalid') else None
+    if cost_invalid is not None:
+        cost = 0
+    elif raw_cost is None:
+        cost = 0
+    elif (isinstance(raw_cost, (int, float)) and not isinstance(raw_cost, bool)
+          and math.isfinite(raw_cost) and raw_cost >= 0):
+        cost = raw_cost
+    else:
+        cost = 0
+        cost_invalid = raw_cost
+    out_d = {'in': inp if kind == 'claude' else max(0, inp - cached), 'cache_read': cached,
+             'cache_write': m.get('cache_write') or 0, 'out': out, 'think': think, 'text_out': out - think,
+             'cost': cost, 'duration_ms': None, 'ttft_ms': None, 'session_id': m.get('session'),
+             'model': m.get('model') or '', 'provider': m.get('provider'),
+             'stop_reason': 'refusal' if d.get('stop_reason') == 'refusal' else 'end_turn', 'api_error_status': None}
+    if cost_invalid is not None:
+        out_d['cost_invalid'] = cost_invalid
+    return out_d
 
 
 def claude_transcript(session, sessions_dir=None):

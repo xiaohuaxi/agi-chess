@@ -48,11 +48,14 @@ agy 棋手调用失败：结果里已有本轮答复就直接采用（标 recove
 codex 棋手整盘调用同样走 fail_closed（0 次自动重发、不走限额等待）：启动前失败或未检出 <turn_aborted> 污染的中断可按
   resume --retry-uncertain 显式授权；若底层 rollout 已写入 <turn_aborted>、外层等待超时、或本半回合合法着法尚未落盘则拒绝解锁。
 外部 Claude 执行器（LLM_CHAT_CLAUDE_EXECUTABLE）仅支持仓内 llm-chat 的 real 整盘。结果未决时立即停盘，
-  不等额度，也不允许 --retry-uncertain 重发。续跑需使用原执行器。
+  不允许 --retry-uncertain 重发；仅当仓内 llm-chat 确认原始响应为零产出结构化 rate_limit 时，记 call_limit
+  核销当次调用并走 --on-limit（wait 等解除重发本次原提示，或 pause 退出码 3 供普通 resume）。续跑需使用原执行器。
+--budget-usd N：本次运行新增已知费用软上限（美元，按各后端上报的单轮费用累计；Claude 为订阅标价估算、OpenRouter 为真实计费，
+  未报价格的后端按 0 计）。在两步之间检查，已开始的半回合会走完，达到后优雅暂停退出码 3；不写入 config，续跑可自由调整。
 --on-limit wait|pause：撞额度时在程序里等到解除接着下（默认，起止各记一条 limit_wait），或按旧行为暂停退出（退出码 3）。
   等待中 Ctrl-C / SIGTERM 马上写 pause 退出（退出码 3），resume 接着下；再按一次强退。
 """
-import argparse, importlib, json, os, pathlib, random, shutil, subprocess, sys, tempfile, uuid
+import argparse, importlib, json, math, os, pathlib, random, shutil, subprocess, sys, tempfile, uuid
 
 from . import chat, claude_cli, memory, opening, records, runner
 
@@ -250,12 +253,49 @@ def build_cfg(a):
     return G, cfg
 
 
-def play_stoppable(ctx, a):
+def _is_budget_flag(opt):
+    return opt.startswith('--bu') and '--budget-usd'.startswith(opt)
+
+
+def _strip_budget_argv(argv):
+    """记录 config.argv 时剥离单次运行预算参数（含 argparse 允许的 --bu... 缩写及 = 写法），保留独立 --b。"""
+    out, i = [], 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == '--':
+            out.extend(argv[i:])
+            break
+        if _is_budget_flag(tok):
+            i += 2
+            continue
+        opt, eq, _ = tok.partition('=')
+        if eq and _is_budget_flag(opt):
+            i += 1
+            continue
+        out.append(tok)
+        i += 1
+    return out
+
+
+def parse_budget_usd(value, flag='--budget-usd'):
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise SystemExit('%s 必须是有限正数（美元），收到 %r' % (flag, value))
+    if not math.isfinite(v) or v <= 0:
+        raise SystemExit('%s 必须是有限正数（美元），收到 %r' % (flag, value))
+    return v
+
+
+def play_stoppable(ctx, a, budget_usd=None):
     """下一盘：按 --on-limit 设撞额度的行为，装停止信号处理（等额度时 Ctrl-C / SIGTERM 能马上停下写 pause）。"""
     claude_cli.LIMIT_MODE = a.on_limit
     restore = claude_cli.install_stop_handlers()
     try:
-        return 0 if runner.play(ctx, a.stop_after, a.stop_file) else 3
+        args = (ctx, a.stop_after, a.stop_file) if budget_usd is None else (ctx, a.stop_after, a.stop_file, budget_usd)
+        return 0 if runner.play(*args) else 3
     finally:
         restore()
 
@@ -299,6 +339,7 @@ def dry_run_position(G, cfg, tmp):
 
 
 def cmd_play(a):
+    budget_usd = parse_budget_usd(getattr(a, 'budget_usd', None))
     G, cfg = build_cfg(a)
     add_opening(a, G, cfg)
     if a.dry_run:
@@ -320,14 +361,22 @@ def cmd_play(a):
             'game.pgn', 'analysis.jsonl', 'analysis-summary.json', 'summary.json', 'summary.md', 'judged.jsonl', 'report.txt')):
         raise SystemExit('%s 已有已入库或已导出的记录，请换个 --tag' % run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
-    cfg['claude_version'] = claude_cli.version()
-    cfg['commit'] = commit()
-    cfg['argv'] = sys.argv
-    cfg['claude_cwd'] = os.path.join(os.path.realpath(tempfile.gettempdir()), 'agi-chess-cwd',
-                                     '%s-%s' % (a.tag, uuid.uuid4().hex[:8]))
-    ctx = runner.new_ctx(G, cfg, str(run_dir))
-    runner.log(ctx, {'type': 'config', 'cfg': cfg})
-    return play_stoppable(ctx, a)
+    try:
+        with runner.game_lock(str(run_dir)):
+            if (run_dir / 'game.jsonl').exists():
+                raise SystemExit('%s 已有记录，换个 --tag 或用 resume' % run_dir)
+            cfg['claude_version'] = claude_cli.version()
+            cfg['commit'] = commit()
+            cfg['argv'] = _strip_budget_argv(sys.argv)
+            cfg['claude_cwd'] = os.path.join(os.path.realpath(tempfile.gettempdir()), 'agi-chess-cwd',
+                                             '%s-%s' % (a.tag, uuid.uuid4().hex[:8]))
+            ctx = runner.new_ctx(G, cfg, str(run_dir))
+            ctx['_locked'] = True
+            runner.log(ctx, {'type': 'config', 'cfg': cfg})
+            return play_stoppable(ctx, a, budget_usd=budget_usd)
+    except runner.GameLocked as e:
+        print(e)
+        return 3
 
 
 def resolve_session_sources(ctx):
@@ -420,58 +469,67 @@ def preflight_resume(ctx, resolved):
 
 
 def cmd_resume(a):
+    budget_usd = parse_budget_usd(getattr(a, 'budget_usd', None))
     run_dir = pathlib.Path(a.dir)
     log_path = run_dir / 'game.jsonl'
     if not log_path.exists():
         if (run_dir / 'game.pgn').exists():
             raise SystemExit('%s 下没有原始对局记录 game.jsonl（公开仓仅入库导出的 game.pgn），无法续跑' % run_dir)
         raise SystemExit('%s 下没有对局记录 game.jsonl' % run_dir)
-    cfg = records.read(log_path)[0]['cfg']
-    G = game_module(cfg['game'])
-    ctx = runner.load(G, str(run_dir))
-    if ctx['end']:
-        raise SystemExit('这盘已经结束：%s' % json.dumps(ctx['end'], ensure_ascii=False))
-    if ctx.get('refusal'):
-        print('这盘已有拒答拦截记录，已终止；禁止自动续跑，请向用户回报。')
+    try:
+        with runner.game_lock(str(run_dir)):
+            cfg = records.read(log_path)[0]['cfg']
+            G = game_module(cfg['game'])
+            ctx = runner.load(G, str(run_dir))
+            ctx['_locked'] = True
+            if ctx['end']:
+                raise SystemExit('这盘已经结束：%s' % json.dumps(ctx['end'], ensure_ascii=False))
+            if ctx.get('refusal'):
+                print('这盘已有拒答拦截记录，已终止；禁止自动续跑，请向用户回报。')
+                return 3
+            if ctx.get('tool_call'):
+                print(runner.TOOL_MESSAGE)
+                return 3
+            resolved = ctx.get('chat_sessions') or resolve_session_sources(ctx)
+            if ctx.get('uncertain') and not a.retry_uncertain:
+                event, info = runner.retry_decision(ctx, sessions_dir=resolved)
+                print(runner.UNCERTAIN_MESSAGE)
+                _print_uncertain_hint(event, info, run_dir, False)
+                return 3
+            if not ctx.get('uncertain') and a.retry_uncertain:
+                print('没有可明确关联的未完成或失败调用，不能授权重试。')
+                return 3
+            if a.agy_retries is not None:
+                if a.agy_retries < 0:
+                    raise SystemExit('--agy-retries 不能是负数')
+                ctx['agy_retries'] = a.agy_retries
+            preflight_resume(ctx, resolved)
+            if ctx.get('uncertain'):
+                event, info = runner.retry_decision(ctx, sessions_dir=resolved)
+                if event:
+                    migrate_sessions(ctx)
+                    event, info = runner.retry_decision(ctx)
+                if not event:
+                    print(runner.UNCERTAIN_MESSAGE)
+                    _print_uncertain_hint(event, info, run_dir, True)
+                    return 3
+                runner.log(ctx, event)
+                ctx['uncertain'] = None
+            else:
+                migrate_sessions(ctx)
+            rec = {'type': 'resume', 'ply': len(ctx['st']['moves']), 'commit': commit()}
+            if a.agy_retries is not None:                # 只管这次续跑
+                rec['agy_retries'] = a.agy_retries
+            if a.timeout is not None:                    # 只管这次续跑；下次不给就又沿用 config 里的值
+                ctx['cfg']['timeout'] = rec['timeout'] = a.timeout
+            if budget_usd is not None:
+                rec['budget_usd'] = budget_usd
+            runner.log(ctx, rec)
+            print('接着下 %s：已走 %d 个半回合' % (cfg['tag'], len(ctx['st']['moves'])))
+            return play_stoppable(ctx, a, budget_usd=budget_usd)
+    except runner.GameLocked as e:
+        print(e)
         return 3
-    if ctx.get('tool_call'):
-        print(runner.TOOL_MESSAGE)
-        return 3
-    resolved = ctx.get('chat_sessions') or resolve_session_sources(ctx)
-    if ctx.get('uncertain') and not a.retry_uncertain:
-        event, info = runner.retry_decision(ctx, sessions_dir=resolved)
-        print(runner.UNCERTAIN_MESSAGE)
-        _print_uncertain_hint(event, info, run_dir, False)
-        return 3
-    if not ctx.get('uncertain') and a.retry_uncertain:
-        print('没有可明确关联的未完成或失败调用，不能授权重试。')
-        return 3
-    if a.agy_retries is not None:
-        if a.agy_retries < 0:
-            raise SystemExit('--agy-retries 不能是负数')
-        ctx['agy_retries'] = a.agy_retries
-    preflight_resume(ctx, resolved)
-    if ctx.get('uncertain'):
-        event, info = runner.retry_decision(ctx, sessions_dir=resolved)
-        if event:
-            migrate_sessions(ctx)
-            event, info = runner.retry_decision(ctx)
-        if not event:
-            print(runner.UNCERTAIN_MESSAGE)
-            _print_uncertain_hint(event, info, run_dir, True)
-            return 3
-        runner.log(ctx, event)
-        ctx['uncertain'] = None
-    else:
-        migrate_sessions(ctx)
-    rec = {'type': 'resume', 'ply': len(ctx['st']['moves']), 'commit': commit()}
-    if a.agy_retries is not None:                # 只管这次续跑
-        rec['agy_retries'] = a.agy_retries
-    if a.timeout is not None:                    # 只管这次续跑；下次不给就又沿用 config 里的值
-        ctx['cfg']['timeout'] = rec['timeout'] = a.timeout
-    runner.log(ctx, rec)
-    print('接着下 %s：已走 %d 个半回合' % (cfg['tag'], len(ctx['st']['moves'])))
-    return play_stoppable(ctx, a)
 
 
 def cmd_export(a):
@@ -493,6 +551,8 @@ def cmd_export(a):
 
 LIMIT_HELP = ('撞额度时：wait（默认）在程序里等到解除再接着下，每次等待的起止记 limit_wait；'
               'pause 是旧行为，写 pause 后退出码 3')
+BUDGET_HELP = ('本次运行新增已知费用软上限（美元，有限正数；按后端上报单轮费用累计，未报价格的后端按 0 计）。'
+               '两步之间检查，已开始的半回合会走完，达到后优雅暂停退出码 3；不写入 config')
 
 
 def main(argv=None):
@@ -535,6 +595,7 @@ def main(argv=None):
     p.add_argument('--opening', help='random:N：前 N 个半回合由程序替双方走（随机开局），默认不用')
     p.add_argument('--opening-seed', dest='opening_seed', type=int, help='随机开局的种子，默认随机取一个并记进 config')
     p.add_argument('--stop-after', dest='stop_after', type=int, help='本次最多走几个半回合就暂停（测续跑用）')
+    p.add_argument('--budget-usd', dest='budget_usd', type=str, default=None, help=BUDGET_HELP)
     p.add_argument('--timeout', type=int, default=claude_cli.TIMEOUT, help='单次 claude -p 调用的超时秒数，默认 3600')
     p.add_argument('--on-limit', dest='on_limit', choices=('wait', 'pause'), default='wait', help=LIMIT_HELP)
     p.add_argument('--agy-retries', dest='agy_retries', type=int, default=runner.AGY_RETRIES,
@@ -546,6 +607,7 @@ def main(argv=None):
     r = sub.add_parser('resume', help='按记录接着下')
     r.add_argument('dir')
     r.add_argument('--stop-after', dest='stop_after', type=int)
+    r.add_argument('--budget-usd', dest='budget_usd', type=str, default=None, help=BUDGET_HELP)
     r.add_argument('--stop-file', dest='stop_file', help=stop_help)
     r.add_argument('--on-limit', dest='on_limit', choices=('wait', 'pause'), default='wait', help=LIMIT_HELP)
     r.add_argument('--timeout', type=int, help='这次续跑改用的 claude -p 超时秒数（记进 resume 记录），默认沿用 config')

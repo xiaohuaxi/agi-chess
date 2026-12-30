@@ -202,10 +202,12 @@ def resume_cmd(a, gdir):
 
 
 def pass_through(a):
-    """每盘的 play / resume 都带上：撞额度怎么办（默认 wait）、claude -p 单次超时（给了才传；resume 不给就沿用 config）。"""
+    """每盘的 play / resume 都带上：撞额度怎么办（默认 wait）、claude -p 单次超时、单盘本次预算上限。"""
     out = ['--on-limit', a.on_limit]
     if a.timeout is not None:
         out += ['--timeout', str(a.timeout)]
+    if getattr(a, 'game_budget_usd', None) is not None:
+        out += ['--budget-usd', str(a.game_budget_usd)]
     return out
 
 
@@ -329,6 +331,8 @@ def end_text(end, side):
 
 
 def cmd_run(a):
+    if getattr(a, 'game_budget_usd', None) is not None:
+        a.game_budget_usd = cli.parse_budget_usd(a.game_budget_usd, flag='--game-budget-usd')
     G = cli.game_module(a.game)
     a.player = full_spec(a.player)
     cli.check_player(G, a.player, a.protocol)
@@ -387,15 +391,25 @@ def cmd_run(a):
     # 也避免在获取批次锁和 check_meta 之前产生任何写盘副作用。
     def _preflight_unfinished(migrate=False):
         for name, _, _, _ in games:
-            log_path = os.path.join(bdir, name, 'game.jsonl')
+            gdir = os.path.join(bdir, name)
+            log_path = os.path.join(gdir, 'game.jsonl')
             if os.path.isfile(log_path):
                 old = records.read(log_path)
                 cfg = old[0]['cfg']
                 if not any(r.get('type') == 'end' for r in old):
-                    ctx = runner.load(cli.game_module(cfg['game']), os.path.dirname(log_path))
-                    if migrate and not (ctx.get('refusal') or ctx.get('tool_call') or ctx.get('uncertain')):
-                        cli.migrate_sessions(ctx)
-                    cli.preflight_resume(ctx, ctx.get('chat_sessions') or cli.resolve_session_sources(ctx))
+                    if migrate:
+                        try:
+                            with runner.game_lock(gdir):
+                                ctx = runner.load(cli.game_module(cfg['game']), gdir)
+                                if not ctx['end']:
+                                    if not (ctx.get('refusal') or ctx.get('tool_call') or ctx.get('uncertain')):
+                                        cli.migrate_sessions(ctx)
+                                    cli.preflight_resume(ctx, ctx.get('chat_sessions') or cli.resolve_session_sources(ctx))
+                        except runner.GameLocked as e:
+                            raise SystemExit(str(e))
+                    else:
+                        ctx = runner.load(cli.game_module(cfg['game']), gdir)
+                        cli.preflight_resume(ctx, ctx.get('chat_sessions') or cli.resolve_session_sources(ctx))
 
     _preflight_unfinished(migrate=False)
     os.makedirs(bdir, exist_ok=True)
@@ -617,6 +631,9 @@ def main(argv=None):
                    help='透传给每盘：撞额度时 wait（默认）在该盘进程里等到解除接着下；pause 写 pause 退出码 3，驱动随即停下')
     p.add_argument('--no-analyze', dest='no_analyze', action='store_true', help='下完不做引擎分析（引擎标定用）')
     p.add_argument('--stop-after', dest='stop_after', type=int, help='每盘本次最多走几个半回合就暂停（测续跑用）')
+    p.add_argument('--game-budget-usd', dest='game_budget_usd', type=str, default=None,
+                   help='透传给每盘 play / resume 的 --budget-usd（单盘本次运行增量已知费用软上限，不等于整批总预算；'
+                        '任一盘达到上限退出码 3 后整批优雅停下，不计入 batch.json）')
     s = sub.add_parser('summary', help='只重出汇总，不跑盘')
     s.add_argument('dirs', nargs='+', help='批次目录 runs/<批次>')
     s.add_argument('--out', help='另存成 <out>.md / <out>.json；只给一个批次时默认写在批次目录里')

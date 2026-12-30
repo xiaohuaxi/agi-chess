@@ -200,6 +200,38 @@ class ResetTime(unittest.TestCase):
                      'limit reached resets Foo 99, 5am', 'limit reached resets 3', None):
             self.assertIsNone(CL.reset_time(text, NOW), text)
 
+    def test_ignores_run_id_and_error_meta_when_parsing_reset(self):
+        # RUN_ID 含 10 位类似 epoch 的数字串（1790001234），不得压过真实的 resets 时间。
+        run_id = 'ab1790001234cd' + '0' * 18
+        text = (f"llm-chat: error: claude failed (exit 1) RUN_ID={run_id}: "
+                "You've hit your 5-hour limit · resets 1:20am (America/Chicago)\n"
+                'LLM_CHAT_ERROR {"backend":"claude","kind":"rate_limit","api_error_status":429}\n')
+        t = CL.reset_time(text, NOW)
+        self.assertIsNotNone(t)
+        self.assertNotEqual(t, 1790001234.0)
+        from zoneinfo import ZoneInfo
+        import datetime
+        dt = datetime.datetime.fromtimestamp(t, ZoneInfo('America/Chicago'))
+        self.assertEqual((dt.hour, dt.minute), (1, 20))
+
+    def test_limit_hit_ignores_structured_error_meta_and_rate_limit_requires_callback(self):
+        # LLM_CHAT_ERROR metadata containing rate_limit must not trigger legacy text limit_hit().
+        meta_only = 'llm-chat: error: exit 1\nLLM_CHAT_ERROR {"backend":"claude","category":"rate_limit","kind":"rate_limit"}\n'
+        self.assertFalse(CL.limit_hit(meta_only))
+        # fail_closed with rate_limit predicate but without on_rate_limit callback must stay fail-closed (0 resend).
+        calls = []
+
+        def fake_run(cmd, prompt, cwd, env, timeout):
+            calls.append(prompt)
+            return '', meta_only, 1
+
+        with mock.patch.object(CL, '_wait') as wait:
+            with self.assertRaises(CL.Paused):
+                CL.call(['claude'], 'p', '/tmp', run=fake_run, fail_closed=True,
+                        rate_limit=lambda *a: True, on_rate_limit=None)
+        wait.assert_not_called()
+        self.assertEqual(len(calls), 1)
+
 
 class LimitWait(unittest.TestCase):
     """撞额度等解除：不占重试、记起止、能被停止信号打断。时钟和等待都是假的，不真睡。"""

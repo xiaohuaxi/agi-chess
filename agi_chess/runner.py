@@ -4,7 +4,11 @@
 棋种模块 G 提供的函数见 design.md 第二节：start / turn / legal / banned / parse / push / ending / in_check /
 render / last_move_text / system_prompt / recite_score / exports / engine_spec / to_engine / from_engine，常量 SIDES。
 """
-import os, random, re, time, uuid
+import contextlib, math, os, random, re, time, uuid
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None
 
 from . import chat, claude_cli, codex_cli, memory, opening, records
 from .claude_cli import Paused, Refused, ToolAttempt
@@ -21,6 +25,40 @@ AGY_RETRY_WAITS = (30, 120, 300)
 # 新盘 llm-chat 会话记录放在对局目录下的这里（相对对局目录，随目录搬走；.gitignore 忽略 .llm-chat/）
 SESSIONS_SUBDIR = os.path.join('.llm-chat', 'sessions')
 RETRY_EVENTS = ('retry_uncertain', 'agy_retry')
+LOCK_FILE = '.run.lock'
+
+
+class GameLocked(Exception):
+    """同一对局目录已有活跃对弈/等待进程持锁，拒绝并发 play/resume。"""
+
+
+@contextlib.contextmanager
+def game_lock(run_dir):
+    """覆盖完整运行期（含 --on-limit wait）的非阻塞进程互斥锁；进程退出或崩溃时由操作系统自动释放。
+    不删除锁文件本身，避免经典 unlink + 重建新 inode 竞态。"""
+    if fcntl is None:
+        yield
+        return
+    os.makedirs(run_dir, exist_ok=True)
+    path = os.path.join(run_dir, LOCK_FILE)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise GameLocked('对局目录 %s 已有运行中的进程（可能在等待额度），禁止并发续跑' % run_dir)
+        os.ftruncate(fd, 0)
+        os.write(fd, ('%d\n' % os.getpid()).encode('ascii'))
+        yield
+    finally:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
+def _finite_nonneg_cost(val):
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val) and val >= 0
 
 
 def other(side):
@@ -206,7 +244,7 @@ def retry_event(blockers, kind='retry_uncertain', cfg=None, rollout=None):
 
 
 def uncertain_records(recs, cfg):
-    """保留每个未完成调用与失败；只有与之精确对应的审计事件（retry_uncertain / agy_retry / 旧 retry_idle_timeout）能解除。"""
+    """保留每个未完成调用与失败；只有与之精确对应的审计事件（call_limit / retry_uncertain / agy_retry / 旧 retry_idle_timeout）能解除。"""
     pending = {}
     failures = {}
     legal_unmoved = set()
@@ -230,6 +268,26 @@ def uncertain_records(recs, cfg):
             legal_unmoved.discard((r.get('ply'), side))
             pending = {key: value for key, value in pending.items()
                        if (value['ply'], value['side']) != (r['ply'], side)}
+        if r['type'] == 'call_limit':
+            call_id = r.get('call_id')
+            out_s, err_s = r.get('stdout', ''), r.get('stderr', '')
+            if (kind == 'claude' and cfg.get('claude_executor_sha256')
+                    and r.get('outcome') == 'rate_limit' and r.get('provider') == 'claude'
+                    and r.get('rc') == 1 and not isinstance(r.get('rc'), bool)
+                    and r.get('timeout') is False and call_id
+                    and isinstance(out_s, str) and isinstance(err_s, str)
+                    and chat.claude_rate_limit(out_s, err_s, r.get('rc'), False)
+                    and chat.strict_error_meta(err_s) == r.get('error_meta')
+                    and (r.get('ply'), side) not in legal_unmoved
+                    and not any(f.get('call_id') == call_id for f in failures.values())):
+                matched = [key for key, value in pending.items()
+                           if value.get('call_id') == call_id
+                           and value.get('ply') == r.get('ply')
+                           and value.get('side') == side
+                           and _start_provider(value, cfg) == 'claude'
+                           and value.get('session') == r.get('session')]
+                if len(matched) == 1:
+                    pending.pop(matched[0])
         if r['type'] == 'retry_idle_timeout':
             expected = idle_retry_event({**pending, **failures})
             if expected and all(r.get(k) == v for k, v in expected.items()):
@@ -496,6 +554,22 @@ def model_turn(ctx, side, moves, ban):
                     event.update(n=retries_used(recs, ply, side) + 1, limit=agy_retry_limit(ctx), wait=info['next_wait'])
                     log(ctx, event)
                 call_options.update(retry_wait=retry_wait, on_retry=on_retry)
+            elif external_claude:
+                def on_rate_limit(info, k=k):
+                    # 确定性限流先直写 call_limit 审计记录再清内存锁；写盘失败直接中止、保留 call_started 锁。
+                    em = chat.strict_error_meta(info.get('stderr'))
+                    if not (extra.get('call_id') and chat.is_claude_rate_limit_meta(em)):
+                        raise Paused(UNCERTAIN_MESSAGE)
+                    rec = {'type': 'call_limit', 'ply': ply, 'side': side, 'attempt': k + 1,
+                           'call_id': extra['call_id'], 'provider': kind, 'session': sid,
+                           'outcome': 'rate_limit', 'rc': info['rc'], 'timeout': info['timeout'],
+                           'elapsed': info['elapsed'], 'error_meta': em,
+                           'stdout': info.get('stdout', ''), 'stderr': info['stderr'],
+                           **ctx.get('tags', {})}
+                    log(ctx, rec)
+                    ctx.pop('uncertain', None)
+                call_options['on_rate_limit'] = on_rate_limit
+        bad_cost = None
         if via_chat:
             resumed = bool(sid)
             d, dt = chat.call(cmd, prompt, on_fail=on_fail, on_wait=on_wait, refusal_check=refusal_check,
@@ -503,6 +577,8 @@ def model_turn(ctx, side, moves, ban):
             if claude_cli.tool_used(d):
                 stop_tools(ctx, side, ply, sid, d.get('tool_evidence') or d)
             u = chat.usage(d, kind)
+            if 'cost_invalid' in u:
+                bad_cost = u.pop('cost_invalid')
             if drop and d.get('meta') is not None:
                 extra['thinking_dropped'] = d['meta'].get('thinking_dropped')
                 if resumed and not extra['thinking_dropped']:
@@ -532,11 +608,33 @@ def model_turn(ctx, side, moves, ban):
         reply = d.get('result') or ''
         if mem == 'session' and not via_chat:
             # --resume 返回的花费是整段会话的累计值：本次花费 = 累计值 − 同一会话上一次调用的累计值（被拦、空回复也算一次），
-            # 原始累计值另存 cost_total 以便核对
-            total = u['cost']
-            u['cost'] = records.cost_delta(total, ctx['cost_total'].get(sid))
-            u['cost_total'] = ctx['cost_total'][sid] = total
+            # 原始累计值另存 cost_total 以便核对；缺失或异常费用保留上次有效基线、不归零覆盖。
+            raw_total = d.get('total_cost_usd') if not codex else u.get('cost')
+            if raw_total is None:
+                u['cost'] = 0.0
+                if sid and sid in ctx['cost_total']:
+                    u['cost_total'] = ctx['cost_total'][sid]
+            elif _finite_nonneg_cost(raw_total):
+                u['cost'] = records.cost_delta(raw_total, ctx['cost_total'].get(sid))
+                u['cost_total'] = ctx['cost_total'][sid] = raw_total
+            else:
+                bad_cost = raw_total
+                u['cost'] = 0.0
+                if sid and sid in ctx['cost_total']:
+                    u['cost_total'] = ctx['cost_total'][sid]
+        elif not via_chat and not codex:
+            raw_total = d.get('total_cost_usd')
+            if raw_total is not None and not _finite_nonneg_cost(raw_total):
+                bad_cost = raw_total
+                u['cost'] = 0.0
+        if not _finite_nonneg_cost(u.get('cost', 0)):
+            if bad_cost is None:
+                bad_cost = u.get('cost')
+            u['cost'] = 0.0
         records.add_usage(stat, u, dt)
+        ctx['run_cost'] = ctx.get('run_cost', 0.0) + u['cost']
+        if bad_cost is not None:
+            ctx['cost_error'] = bad_cost
         # 收到明确拒答就停止；transcript 可能表明 CLI 在本次调用内部已自动重试过。
         blocked = claude_cli.flagged(d)
         transcript = None
@@ -670,9 +768,10 @@ TURNS = {**dict.fromkeys(MODEL_KINDS, model_turn), 'engine': engine_turn, 'rando
 
 
 # ---------------------------------------------------------------- 一盘
-def play(ctx, stop_after=None, stop_file=None):
+def play(ctx, stop_after=None, stop_file=None, budget_usd=None):
     """下到终局或暂停。返回终局 dict；暂停返回 None（已写 pause）。stop_after：本次最多再走几个半回合（冒烟测续跑用）；
-    stop_file：每步走之前看一眼这个文件，在了就暂停（批量驱动用它让在跑的盘停在两步之间）。"""
+    stop_file：每步走之前看一眼这个文件，在了就暂停（批量驱动用它让在跑的盘停在两步之间）；
+    budget_usd：本次运行新增已知费用软上限（美元），在两步之间达到或超过时优雅暂停。"""
     G, cfg, st = ctx['G'], ctx['cfg'], ctx['st']
     if ctx.get('refusal'):
         print('这盘已有拒答拦截记录，已终止；禁止自动续跑，请向用户回报。', flush=True)
@@ -685,67 +784,80 @@ def play(ctx, stop_after=None, stop_file=None):
         return None
     n_open = len(opening.moves_of(cfg))
     os.makedirs(ctx['cwd'], exist_ok=True)
+    ctx['run_cost'] = 0.0
+    ctx['cost_error'] = None
     end, moved = ctx['end'], 0
-    try:
-        for side in 'wb':
-            spec = cfg['players'][side]
-            if player_kind(spec) == 'engine':
-                ctx['engines'][side] = Engine(G.engine_spec(spec.split(':', 1)[1])).start()
-        while end is None:
-            end = G.ending(st)
-            if end is None and len(st['moves']) >= cfg['max_plies']:
-                if cfg.get('adjudicate'):
-                    # 有引擎一方的对局到上限按引擎评分判（用户 2026-10-04 定）；旧记录没有这一项，照旧判和
-                    from . import analyze       # analyze 导入 cli、cli 导入本模块，放在这里免得循环导入
-                    end = analyze.adjudicate(G, cfg['game'], st, cfg['adjudicate']['margin'], cfg['max_plies'])
-                else:
-                    end = {'winner': None, 'reason': '满 %d 个半回合（研究设的上限），判和' % cfg['max_plies']}
-            if end is not None:
-                break
-            if stop_after is not None and moved >= stop_after:
-                raise Paused('按 --stop-after %d 停下' % stop_after)
-            if stop_file and os.path.exists(stop_file):
-                raise Paused('批量驱动要求停下（%s）' % stop_file)
-            side = G.turn(st)
-            moves = G.legal(st)
-            ban = G.banned(st, moves)
-            in_open = len(st['moves']) < n_open
-            turn = opening_turn if in_open else TURNS[player_kind(cfg['players'][side])]
-            mv, stat, note = turn(ctx, side, moves, ban)
-            stat['side'] = side
-            if mv is None:
-                end = {'winner': other(side), 'reason': '%s连续 %d 次给出非法着法，判负' % (G.SIDES[side], cfg['retries'] + 1)}
+    lock_cm = contextlib.nullcontext() if ctx.get('_locked') else game_lock(ctx['dir'])
+    with lock_cm:
+        try:
+            for side in 'wb':
+                spec = cfg['players'][side]
+                if player_kind(spec) == 'engine':
+                    ctx['engines'][side] = Engine(G.engine_spec(spec.split(':', 1)[1])).start()
+            while end is None:
+                end = G.ending(st)
+                if end is None and len(st['moves']) >= cfg['max_plies']:
+                    if cfg.get('adjudicate'):
+                        # 有引擎一方的对局到上限按引擎评分判（用户 2026-10-04 定）；旧记录没有这一项，照旧判和
+                        from . import analyze       # analyze 导入 cli、cli 导入本模块，放在这里免得循环导入
+                        end = analyze.adjudicate(G, cfg['game'], st, cfg['adjudicate']['margin'], cfg['max_plies'])
+                    else:
+                        end = {'winner': None, 'reason': '满 %d 个半回合（研究设的上限），判和' % cfg['max_plies']}
+                if end is not None:
+                    break
+                if stop_after is not None and moved >= stop_after:
+                    raise Paused('按 --stop-after %d 停下' % stop_after)
+                if stop_file and os.path.exists(stop_file):
+                    raise Paused('批量驱动要求停下（%s）' % stop_file)
+                if budget_usd is not None and ctx.get('cost_error') is not None:
+                    raise Paused('后端返回异常费用（%r），为保预算安全已暂停' % (ctx['cost_error'],))
+                if (budget_usd is not None and ctx.get('run_cost', 0.0) > 0
+                        and ctx['run_cost'] + min(1e-9, budget_usd * 1e-9) >= budget_usd):
+                    raise Paused('已达本次预算上限（本次已花 $%.4f >= $%.4f）' % (ctx['run_cost'], budget_usd))
+                side = G.turn(st)
+                moves = G.legal(st)
+                ban = G.banned(st, moves)
+                in_open = len(st['moves']) < n_open
+                turn = opening_turn if in_open else TURNS[player_kind(cfg['players'][side])]
+                mv, stat, note = turn(ctx, side, moves, ban)
+                stat['side'] = side
+                if mv is None:
+                    end = {'winner': other(side), 'reason': '%s连续 %d 次给出非法着法，判负' % (G.SIDES[side], cfg['retries'] + 1)}
+                    ctx['stats'].append(stat)
+                    log(ctx, {'type': 'forfeit', 'ply': len(st['moves']) + 1, 'side': side, 'stat': stat, 'end': end})
+                    break
+                G.push(st, mv)
                 ctx['stats'].append(stat)
-                log(ctx, {'type': 'forfeit', 'ply': len(st['moves']) + 1, 'side': side, 'stat': stat, 'end': end})
-                break
-            G.push(st, mv)
-            ctx['stats'].append(stat)
-            if cfg['sides'][side]['memory'] == 'notes':
-                ctx['notes'][side].append(note)
-            moved += 1
-            rec = {'type': 'move', 'ply': len(st['moves']), 'side': side, 'move': mv, 'text': st['record'][-1],
-                   'check': G.in_check(st), 'note': note, 'stat': stat}
-            if in_open:
-                rec['opening'] = True              # 这一步是随机开局程序替双方走的，不算棋手的着法
+                if cfg['sides'][side]['memory'] == 'notes':
+                    ctx['notes'][side].append(note)
+                moved += 1
+                rec = {'type': 'move', 'ply': len(st['moves']), 'side': side, 'move': mv, 'text': st['record'][-1],
+                       'check': G.in_check(st), 'note': note, 'stat': stat}
+                if in_open:
+                    rec['opening'] = True              # 这一步是随机开局程序替双方走的，不算棋手的着法
+                log(ctx, rec)
+                print('第 %d 步 %s %s（%s）%s' % (len(st['moves']), G.SIDES[side], st['record'][-1], mv,
+                                               '　【随机开局】' if in_open else ''), flush=True)
+        except Refused as e:
+            print('对弈已终止：%s。请向用户回报。' % e, flush=True)
+            return None
+        except Paused as e:
+            rec = {'type': 'pause', 'ply': len(st['moves']), 'why': str(e)}
+            if budget_usd is not None:
+                rec['budget_usd'] = budget_usd
+                rec['run_cost'] = round(ctx.get('run_cost', 0.0), 6)
             log(ctx, rec)
-            print('第 %d 步 %s %s（%s）%s' % (len(st['moves']), G.SIDES[side], st['record'][-1], mv,
-                                           '　【随机开局】' if in_open else ''), flush=True)
-    except Refused as e:
-        print('对弈已终止：%s。请向用户回报。' % e, flush=True)
-        return None
-    except Paused as e:
-        log(ctx, {'type': 'pause', 'ply': len(st['moves']), 'why': str(e)})
-        hint = (TOOL_MESSAGE if ctx.get('tool_call') else UNCERTAIN_MESSAGE if ctx.get('uncertain')
-                else '接着下：python3 -m agi_chess resume %s' % ctx['dir'])
-        print('停在第 %d 个半回合之后：%s\n%s' % (len(st['moves']), e, hint))
-        return None
-    finally:
-        for eng in ctx['engines'].values():
-            eng.close()
-        ctx['engines'] = {}
-    ctx['end'] = end
-    finish(ctx)
-    return end
+            hint = (TOOL_MESSAGE if ctx.get('tool_call') else UNCERTAIN_MESSAGE if ctx.get('uncertain')
+                    else '接着下：python3 -m agi_chess resume %s' % ctx['dir'])
+            print('停在第 %d 个半回合之后：%s\n%s' % (len(st['moves']), e, hint))
+            return None
+        finally:
+            for eng in ctx['engines'].values():
+                eng.close()
+            ctx['engines'] = {}
+        ctx['end'] = end
+        finish(ctx)
+        return end
 
 
 def finish(ctx):

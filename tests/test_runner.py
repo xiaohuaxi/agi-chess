@@ -413,3 +413,137 @@ class GameShow(unittest.TestCase):
         self.assertEqual(self.dry_user('chess', '--lang', 'zh'), self.dry_user('chess', '--lang', 'zh', '--show', 'all'))
         self.assertIn('FEN：', self.dry_user('chess', '--lang', 'zh'))
 
+
+class BudgetControl(unittest.TestCase):
+    """路线 A：--budget-usd 按本次运行新增已知费用软上限在两步之间优雅暂停。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='agi-chess-budget-')
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def _run_play(self, tag, responses, *extra):
+        it = iter(responses)
+
+        def fake_call(cmd, prompt, cwd, **k):
+            text, cost = next(it)
+            return {'result': text, 'stop_reason': 'end_turn', 'total_cost_usd': cost,
+                    'usage': {'input_tokens': 10, 'output_tokens': 20}}, 0.5
+
+        with mock.patch.object(cli.chat.shutil, 'which', return_value='/fake/claude'), \
+                mock.patch.object(claude_cli, 'call', fake_call):
+            return run_quiet(['play', '--game', 'chess', '--tag', tag, '--out', self.tmp,
+                              '--protocol', 'legacy', '--white', 'claude:opus', '--black', 'random',
+                              '--seed', '1', '--max-plies', '6', *extra])
+
+    def test_invalid_budget_rejected_before_creating_dir(self):
+        for bad in ('0', '-1', 'nan', 'inf', '-inf', 'abc'):
+            with self.subTest(bad=bad), self.assertRaises(SystemExit):
+                run_quiet(['play', '--game', 'chess', '--tag', 'bad', '--out', self.tmp,
+                           '--white', 'random', '--black', 'random', '--budget-usd', bad])
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, 'bad')))
+
+    def test_budget_pauses_between_moves_and_finishes_illegal_retries(self):
+        # Ply 1: illegal ($0.10) + legal ($0.20) => $0.30 total; hits --budget-usd 0.30 (float boundary) cleanly!
+        # Ply 2 (random) must NOT run.
+        with mock.patch.object(cli.sys, 'argv', ['agi_chess', 'play', '--budget-usd', '0.30',
+                                                 '--budget-usd=0.30', '--budget', '0.30', '--bu=0.30',
+                                                 '--b', 'effort=high', '--tag', 'b1']):
+            rc = self._run_play('b1', [('着法: a1a1', 0.10), ('着法: e2e4', 0.20)], '--budget-usd', '0.30')
+        self.assertEqual(rc, 3)
+        run_dir = os.path.join(self.tmp, 'b1')
+        recs = records.read(os.path.join(run_dir, 'game.jsonl'))
+        self.assertNotIn('budget_usd', recs[0]['cfg'])
+        argv = recs[0]['cfg']['argv']
+        self.assertFalse(any(str(x).startswith('--bu') for x in argv))
+        self.assertNotIn('0.30', argv)
+        self.assertIn('--b', argv)
+        self.assertIn('effort=high', argv)
+        moves = [r for r in recs if r['type'] == 'move']
+        self.assertEqual(len(moves), 1)
+        self.assertEqual(moves[0]['move'], 'e2e4')
+        self.assertEqual(recs[-1]['type'], 'pause')
+        self.assertAlmostEqual(recs[-1]['budget_usd'], 0.30)
+        self.assertAlmostEqual(recs[-1]['run_cost'], 0.30)
+
+        # Resume resets incremental run_cost to 0: allows ply 2 (random, $0) + ply 3 (white, $0.15 < $0.25)
+        # + ply 4 (random, $0) + ply 5 (white, $0.10 => run_cost $0.25 >= $0.25) -> pauses after ply 5!
+        it = iter([('着法: g1f3', 0.15), ('着法: b1c3', 0.10)])
+        with mock.patch.object(cli.chat.shutil, 'which', return_value='/fake/claude'), \
+                mock.patch.object(claude_cli, 'call', lambda cmd, p, cwd, **k: (
+                    {'result': (x := next(it))[0], 'stop_reason': 'end_turn', 'total_cost_usd': x[1],
+                     'usage': {'input_tokens': 10, 'output_tokens': 20}}, 0.5)):
+            rc2 = run_quiet(['resume', run_dir, '--budget-usd', '0.25'])
+        self.assertEqual(rc2, 3)
+        recs2 = records.read(os.path.join(run_dir, 'game.jsonl'))
+        self.assertEqual(len([r for r in recs2 if r['type'] == 'move']), 5)
+        self.assertEqual([r.get('budget_usd') for r in recs2 if r['type'] == 'resume'], [0.25])
+
+    def test_tiny_budget_does_not_pause_before_first_move_and_ending_wins(self):
+        # 1e-10 must not trigger at run_cost=0 before ply 1; max-plies 1 hits ending before budget pause.
+        rc = self._run_play('b-end', [('着法: e2e4', 0.50)], '--max-plies', '1', '--budget-usd', '1e-10')
+        self.assertEqual(rc, 0)
+        recs = records.read(os.path.join(self.tmp, 'b-end', 'game.jsonl'))
+        self.assertEqual(recs[-1]['type'], 'end')
+        self.assertFalse(any(r['type'] == 'pause' for r in recs))
+
+    def test_resume_does_not_double_count_pending_ply_cost(self):
+        # Pre-pause ply 1 spent $0.50 on an illegal attempt, then paused before completing ply 1.
+        # On resume with --budget-usd 0.40, legal attempt costs $0.20 (run_cost=0.20 < 0.40), so ply 2 & ply 3 still run!
+        run_dir = os.path.join(self.tmp, 'b-pend')
+        os.makedirs(run_dir)
+        sc = dict(quiz.side_cfg(C, 'medium'), memory='stateless')
+        cfg = {'game': 'chess', 'tag': 'b-pend', 'players': {'w': 'claude:opus', 'b': 'random'},
+               'sides': {'w': sc, 'b': dict(sc)}, 'retries': 3, 'max_plies': 3, 'seed': 1,
+               'system': {'w': 'sys', 'b': 'sys'}, 'claude_cwd': os.path.join(run_dir, 'cwd')}
+        log_path = os.path.join(run_dir, 'game.jsonl')
+        records.write(log_path, {'type': 'config', 'cfg': cfg})
+        records.write(log_path, {'type': 'attempt', 'ply': 1, 'side': 'w', 'try': 1, 'player': 'claude:opus',
+                                 'legal': False, 'move_text': 'a1a1', 'reason': 'bad',
+                                 'usage': {'cost': 0.50}, 'elapsed': 1.0})
+        records.write(log_path, {'type': 'pause', 'ply': 0, 'why': 'prev'})
+        it = iter([('着法: e2e4', 0.20), ('着法: g1f3', 0.15)])
+        with mock.patch.object(cli.chat.shutil, 'which', return_value='/fake/claude'), \
+                mock.patch.object(claude_cli, 'call', lambda cmd, p, cwd, **k: (
+                    {'result': (x := next(it))[0], 'stop_reason': 'end_turn', 'total_cost_usd': x[1],
+                     'usage': {'input_tokens': 10, 'output_tokens': 20}}, 0.5)):
+            rc = run_quiet(['resume', run_dir, '--budget-usd', '0.40'])
+        self.assertEqual(rc, 0)
+        recs = records.read(log_path)
+        self.assertEqual(len([r for r in recs if r['type'] == 'move']), 3)
+
+    def test_abnormal_backend_cost_pauses_budget_and_preserves_session_baseline(self):
+        # NaN and negative costs must pause when --budget-usd is active, never poison/offset run_cost.
+        for tag, bad in (('b-nan', float('nan')), ('b-neg', -0.40)):
+            with self.subTest(tag=tag):
+                rc = self._run_play(tag, [('着法: e2e4', bad), ('着法: g1f3', 0.30)], '--budget-usd', '0.25')
+                self.assertEqual(rc, 3)
+                recs = records.read(os.path.join(self.tmp, tag, 'game.jsonl'))
+                self.assertEqual(len([r for r in recs if r['type'] == 'move']), 1)
+                self.assertEqual(recs[-1]['type'], 'pause')
+                self.assertIn('异常费用', recs[-1]['why'])
+                self.assertEqual(recs[-1]['run_cost'], 0.0)
+
+        # Direct Claude session: missing total_cost_usd ($0.50 -> None -> $0.60) keeps $0.50 baseline (delta $0.10).
+        it = iter([('着法: e2e4', 0.50), ('着法: g1f3', None), ('着法: b1c3', 0.60)])
+
+        def fake_session_call(cmd, prompt, cwd, **k):
+            text, total = next(it)
+            d = {'result': text, 'stop_reason': 'end_turn', 'session_id': 's-direct',
+                 'usage': {'input_tokens': 10, 'output_tokens': 20}}
+            if total is not None:
+                d['total_cost_usd'] = total
+            return d, 0.5
+
+        with mock.patch.object(cli.chat.shutil, 'which', return_value='/fake/claude'), \
+                mock.patch.object(claude_cli, 'call', fake_session_call):
+            rc = run_quiet(['play', '--game', 'chess', '--tag', 'b-base', '--out', self.tmp,
+                            '--protocol', 'legacy', '--white', 'claude:opus', '--black', 'random',
+                            '--w', 'memory=session', '--seed', '1', '--max-plies', '6', '--budget-usd', '0.70'])
+        self.assertEqual(rc, 0)
+        recs = records.read(os.path.join(self.tmp, 'b-base', 'game.jsonl'))
+        costs = [r['usage']['cost'] for r in recs if r['type'] == 'attempt' and r['side'] == 'w']
+        self.assertEqual([round(c, 4) for c in costs], [0.5, 0.0, 0.1])
+        ac = records.attempt_costs(recs)[0]
+        w_replayed = [round(ac[id(r)], 4) for r in recs if r['type'] == 'attempt' and r['side'] == 'w']
+        self.assertEqual(w_replayed, [0.5, 0.0, 0.1])
+

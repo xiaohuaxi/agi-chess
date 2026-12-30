@@ -4,13 +4,14 @@
 Standard library only. The user message comes from stdin, the answer goes to
 stdout, and one metadata line (prefixed ``LLM_CHAT_META``) goes to stderr.
 Every failure is loud: a message on stderr and a non-zero exit, no retries.
-agy and codex failures add one ``LLM_CHAT_ERROR {json}`` line naming which check failed.
+agy, codex, and claude failures add one ``LLM_CHAT_ERROR {json}`` line naming which check failed.
 """
 
 import argparse
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -24,6 +25,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 OPENROUTER_ENDPOINTS_URL = "https://openrouter.ai/api/v1/models/{}/endpoints"
@@ -694,16 +696,180 @@ def claude_executor():
     return path, hashlib.sha256(os.fsencode(path)).hexdigest()
 
 
+def _claude_err(message, kind="error", source="error", dispatched=True, **extra):
+    return ChatError(message, {"backend": "claude", "kind": kind, "source": source,
+                               "dispatched": dispatched, **extra})
+
+
+def _is_zero_int(val):
+    return isinstance(val, int) and not isinstance(val, bool) and val == 0
+
+
+def _is_finite_nonneg(val):
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val) and val >= 0
+
+
+def _is_claude_zero_usage(usage):
+    if not isinstance(usage, dict):
+        return False
+    if not (_is_zero_int(usage.get("input_tokens")) and _is_zero_int(usage.get("output_tokens"))):
+        return False
+    for key in ("cache_read_input_tokens", "cache_creation_input_tokens", "reasoning_tokens", "thinking_tokens"):
+        if key in usage and usage[key] is not None and not _is_zero_int(usage[key]):
+            return False
+    details = usage.get("output_tokens_details")
+    if details is not None:
+        if not isinstance(details, dict):
+            return False
+        if any(v is not None and not _is_zero_int(v) for v in details.values()):
+            return False
+    cc = usage.get("cache_creation")
+    if cc is not None:
+        if not isinstance(cc, dict):
+            return False
+        if any(v is not None and not _is_zero_int(v) for v in cc.values()):
+            return False
+    stu = usage.get("server_tool_use")
+    if stu is not None:
+        if not isinstance(stu, dict):
+            return False
+        if any(not _is_zero_int(v) for v in stu.values()):
+            return False
+    iters = usage.get("iterations")
+    if iters is not None and (not isinstance(iters, list) or len(iters) > 0):
+        return False
+    return not server_tool_uses(usage)
+
+
+_LINE_BREAKS = ("\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
+_CLAUDE_RATE_LIMIT_TEXT = re.compile(
+    r"(?i)^(?:"
+    r"(?:you(?:'ve| have)\s+)?hit\s+your\s+(?:(?:5-hour|weekly|daily|monthly|session|usage|rate)\s+)?limit"
+    r"|(?:claude(?:\s+ai)?\s+)?(?:usage|rate|5-hour|weekly|daily|monthly|session)\s+limit(?:\s+(?:reached|exceeded|hit))?"
+    r"|(?:api\s+error|http)\s*:\s*429(?:\s+rate[_ ]limit(?:_error)?)?"
+    r"|http\s+429(?:\s+rate[_ ]limit(?:_error)?)?"
+    r")"
+    r"(?:\s*[·∙\-–—|,]\s*(?:"
+    r"resets?\s+(?:at\s+|in\s+)?"
+    r"(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{1,2},?\s+)?"
+    r"(?:\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})"
+    r"|\d{1,2}(?::\d{2})?\s*(?:am|pm)"
+    r"|\d{1,2}:\d{2}"
+    r"|\d+\s*[hdms](?:\s*\d+\s*[hdms])*)"
+    r"(?:\s*\((?P<tz>[A-Za-z0-9_/+:-]{1,40})\))?"
+    r"|\d{9,11}))?\.?$"
+)
+
+
+def _is_valid_claude_rate_limit_text(text):
+    if any(ch in text for ch in _LINE_BREAKS):
+        return False
+    m = _CLAUDE_RATE_LIMIT_TEXT.fullmatch(text)
+    if not m:
+        return False
+    tz = m.group("tz")
+    if tz is not None and tz not in ("UTC", "GMT"):
+        try:
+            ZoneInfo(tz)
+        except (ZoneInfoNotFoundError, ValueError, KeyError):
+            return False
+    return True
+_MODEL_USAGE_META_KEYS = {"canonicalmodel", "contextwindow", "maxoutputtokens"}
+_MODEL_USAGE_COUNTER_HINTS = ("token", "request", "tool", "search", "fetch", "cost")
+
+
+def _is_zero_model_usage(model_usage):
+    if model_usage is None:
+        return True
+    if not isinstance(model_usage, dict):
+        return False
+    for entry in model_usage.values():
+        if not isinstance(entry, dict):
+            return False
+        for key, val in entry.items():
+            low = str(key).lower()
+            if low in _MODEL_USAGE_META_KEYS or val is None:
+                continue
+            if any(h in low for h in _MODEL_USAGE_COUNTER_HINTS):
+                if "cost" in low:
+                    if not _is_finite_nonneg(val) or val != 0:
+                        return False
+                elif not _is_zero_int(val):
+                    return False
+    return True
+
+
+def _is_claude_rate_limit(code, data, expected_session, prev_cost, is_resumed, core):
+    if code != 1 or not isinstance(data, dict):
+        return False
+    if data.get("is_error") is not True:
+        return False
+    if data.get("type") != "result" or data.get("subtype") != "success":
+        return False
+    if data.get("stop_reason") not in (None, "", "stop_sequence"):
+        return False
+    if data.get("finish_reason") not in (None, "", "stop_sequence"):
+        return False
+    if not _is_zero_int(data.get("safety_stops")):
+        return False
+    if data.get("terminal_reason") != "api_error":
+        return False
+    status = data.get("api_error_status")
+    if not (isinstance(status, int) and not isinstance(status, bool) and status == 429):
+        return False
+    if data.get("api_error_type") != "rate_limit_error":
+        return False
+    if data.get("api_error") not in ("usage_limit_reached", "rate_limit_error"):
+        return False
+    for key in ("content", "permission_denials", "denied_actions", "tool_calls"):
+        val = data.get(key)
+        if val is not None and (not isinstance(val, list) or len(val) > 0):
+            return False
+    if not _is_claude_zero_usage(data.get("usage")):
+        return False
+    if not is_resumed and not _is_zero_model_usage(data.get("modelUsage")):
+        return False
+    total_cost = data.get("total_cost_usd")
+    if not _is_finite_nonneg(total_cost):
+        return False
+    if not is_resumed or prev_cost is None:
+        if total_cost != 0:
+            return False
+    else:
+        if not _is_finite_nonneg(prev_cost) or total_cost < prev_cost or total_cost - prev_cost > 1e-9:
+            return False
+    resp_sid = data.get("session_id")
+    if resp_sid is not None and (not isinstance(resp_sid, str) or (expected_session and resp_sid != expected_session)):
+        return False
+    res = data.get("result")
+    if res is not None:
+        if not isinstance(res, str) or len(res) > 400:
+            return False
+        stripped = res.strip()
+        if stripped:
+            if core._has_refusal_marker(stripped) or not _is_valid_claude_rate_limit_text(stripped):
+                return False
+    return True
+
+
 def call_claude(session, user_text, opts, root):
-    executor, fingerprint = claude_executor()
+    try:
+        executor, fingerprint = claude_executor()
+    except ChatError as exc:
+        raise _claude_err(str(exc), "config", "config", dispatched=False) from exc
     if executor and session.get("drop_thinking"):
-        raise ChatError("--drop-thinking is not supported with LLM_CHAT_CLAUDE_EXECUTABLE")
+        raise _claude_err("--drop-thinking is not supported with LLM_CHAT_CLAUDE_EXECUTABLE",
+                          "config", "config", dispatched=False)
     # Sessions predating custom executors always belong to the local CLI.
     resuming = getattr(opts, "session", None) or session.get("backend_session")
     if resuming and session.get("claude_executor_sha256") != fingerprint:
-        raise ChatError("Claude executor changed; restore this session's original LLM_CHAT_CLAUDE_EXECUTABLE setting")
+        raise _claude_err("Claude executor changed; restore this session's original LLM_CHAT_CLAUDE_EXECUTABLE setting",
+                          "config", "config", dispatched=False)
     workdir = root / "empty"
-    check_empty_dir(workdir)
+    try:
+        check_empty_dir(workdir)
+    except ChatError as exc:
+        raise _claude_err(str(exc), "config", "config", dispatched=False) from exc
     dropped = None
     if session.get("drop_thinking"):
         dropped = drop_claude_thinking(workdir, session["backend_session"]) if session.get("backend_session") else 0
@@ -712,10 +878,11 @@ def call_claude(session, user_text, opts, root):
     if opts.effort:
         cmd += ["--effort", opts.effort]
     if session.get("backend_session"):
-        cmd += ["--resume", session["backend_session"]]
+        expected_session = session["backend_session"]
+        cmd += ["--resume", expected_session]
     else:
-        session["pending_backend_session"] = str(uuid.uuid4())
-        cmd += ["--session-id", session["pending_backend_session"]]
+        expected_session = session["pending_backend_session"] = str(uuid.uuid4())
+        cmd += ["--session-id", expected_session]
     env = cli_env()
     if executor:
         session["claude_executor_sha256"] = fingerprint
@@ -728,48 +895,66 @@ def call_claude(session, user_text, opts, root):
         timeout = opts.timeout + (CLAUDE_EXECUTOR_MARGIN if executor else 0)
         code, out, err = run_process(cmd, user_text, workdir, env, timeout, return_on_timeout=bool(executor))
     except OSError as exc:
-        raise ChatError(f"cannot run Claude executable: {exc.strerror}") from exc
+        raise _claude_err(f"cannot run Claude executable: {exc.strerror}",
+                          "config", "config", dispatched=False) from exc
 
     # Transport logs can contain private connection details. For custom executors
     # only retain the optional run ID and structured Claude result for safety checks.
     run = re.search(r"(?m)^RUN_ID=[0-9a-f]{32}$", err) if executor else None
     diagnostic = None if executor else err or out
 
-    def failure(message, result=None):
+    def failure(message, result=None, *, kind="error", source="error", **extra):
         if run:
             message += " " + run[0]
-        return ChatError(f"{message}: {clip(result)}" if result else message)
+        return _claude_err(f"{message}: {clip(result)}" if result else message, kind, source, **extra)
 
     status = "Claude executor timed out" if code is None else f"claude failed (exit {code})"
+    err_kind = "timeout" if code is None else "protocol"
+    err_source = "hard_timeout" if code is None else "non_json"
     try:
         data = json.loads(out.strip())
     except ValueError:
-        raise failure(f"{status} without JSON output", diagnostic)
+        raise failure(f"{status} without JSON output", diagnostic, kind=err_kind, source=err_source)
     if not isinstance(data, dict):
-        raise failure(f"{status} without JSON object", diagnostic)
+        raise failure(f"{status} without JSON object", diagnostic, kind=err_kind, source=err_source)
+    core = agy_core()
+    raw_result = data.get("result")
     # A refusal ends the game even when the same response also reports tool use.
-    if data.get("stop_reason") == "refusal":
-        raise failure("claude refused (stop_reason=refusal)", data.get("result") or diagnostic)
-    check_no_tools(data.get("usage"), error=failure)
+    if data.get("stop_reason") == "refusal" or data.get("finish_reason") == "refusal":
+        raise failure("claude refused (stop_reason=refusal)", raw_result or diagnostic,
+                      kind="refusal", source="refusal")
+    if isinstance(raw_result, str) and core._has_refusal_marker(raw_result):
+        raise failure("claude refused (stop_reason=refusal)", _safe_refusal_snippet(core, raw_result),
+                      kind="refusal", source="refusal")
+    check_no_tools(data.get("usage"), error=lambda msg: failure(msg, kind="tool", source="tool"))
     content = data.get("content")
     if (data.get("stop_reason") in ("tool_call", "tool_use")
+            or data.get("finish_reason") in ("tool_call", "tool_use")
             or any(data.get(k) for k in ("permission_denials", "denied_actions", "tool_calls"))
             or (isinstance(content, list) and any(
                 isinstance(b, dict) and b.get("type") in ("tool_use", "server_tool_use", "mcp_tool_use")
                 for b in content))):
-        raise failure("the model called a tool; plain chat allows none")
+        raise failure("the model called a tool; plain chat allows none", kind="tool", source="tool")
+    if code is None:
+        raise failure(status, raw_result or diagnostic, kind="timeout", source="hard_timeout")
+    if executor and _is_claude_rate_limit(code, data, expected_session, session.get("claude_cost_total"),
+                                          bool(session.get("backend_session")), core):
+        raise failure(status, raw_result, category="rate_limit", kind="rate_limit", source="rate_limit",
+                      returncode=1, api_error_status=429)
     if code != 0 or data.get("is_error") or data.get("subtype") != "success":
-        raise failure(status, data.get("result") or diagnostic)
-    text = data.get("result") or ""
+        raise failure(status, raw_result or diagnostic, kind="error",
+                      source="exit" if code != 0 else "status")
+    text = raw_result or ""
     if not text.strip():
-        raise failure("claude returned an empty answer")
+        raise failure("claude returned an empty answer", kind="empty", source="empty")
     usage = data.get("usage") or {}
     model_usage = data.get("modelUsage") or {}
     actual = max(model_usage, key=lambda k: model_usage[k].get("outputTokens", 0)) if model_usage else session["model"]
     session["backend_session"] = data.get("session_id") or session.get("backend_session") \
         or session.get("pending_backend_session")
     session.pop("pending_backend_session", None)
-    cost = claude_turn_cost(session, data.get("total_cost_usd"))
+    raw_total_cost = data.get("total_cost_usd")
+    cost = claude_turn_cost(session, raw_total_cost)
     result = {
         "text": text, "model": actual, "provider": "anthropic (claude subscription)",
         "cost_usd": cost, "cost_basis": "list-price estimate, not charged on subscription",
@@ -778,6 +963,8 @@ def call_claude(session, user_text, opts, root):
         "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
         "reasoning_tokens": (usage.get("output_tokens_details") or {}).get("thinking_tokens"),
     }
+    if raw_total_cost is not None and not _is_finite_nonneg(raw_total_cost):
+        result["cost_invalid"] = True
     if dropped is not None:
         result["thinking_dropped"] = dropped
     return result
@@ -787,11 +974,14 @@ def claude_turn_cost(session, total):
     """claude -p reports total_cost_usd (and modelUsage) summed over the whole
     session, while `usage` is this turn only. Return this turn's cost and keep
     the running total as the next turn's baseline. A total that drops (e.g.
-    after compaction) is taken as this turn's cost.
+    after compaction) is taken as this turn's cost. Non-finite or negative
+    values are ignored without corrupting the stored baseline.
     """
-    if total is None:
+    if total is None or not _is_finite_nonneg(total):
         return None
-    before = session.get("claude_cost_total") or 0.0
+    before = session.get("claude_cost_total")
+    if not _is_finite_nonneg(before):
+        before = 0.0
     session["claude_cost_total"] = total
     return round(total - before, 10) if total >= before else total
 

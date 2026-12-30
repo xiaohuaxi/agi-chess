@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import shlex
+import site
 import subprocess
 import sys
 import tempfile
@@ -223,7 +224,10 @@ class ExternalClaudeGame(unittest.TestCase):
         self.addCleanup(stack.close)
         stack.enter_context(mock.patch.object(chat, 'SCRIPT', str(chat._REPO_SCRIPT)))
         stack.enter_context(mock.patch.object(tempfile, 'tempdir', str(self.root)))
-        stack.enter_context(mock.patch.dict(os.environ, {'TMPDIR': str(self.root)}))
+        env_patch = {'TMPDIR': str(self.root)}
+        if site.ENABLE_USER_SITE and site.getuserbase():
+            env_patch['PYTHONUSERBASE'] = site.getuserbase()
+        stack.enter_context(mock.patch.dict(os.environ, env_patch))
         stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
 
@@ -322,6 +326,213 @@ class ExternalClaudeGame(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'claude_executor_sha256'):
             batch.main([*args, '--seeds', '2'])
         self.assertEqual(len(self.calls()), 1)
+
+    def _plan_seq(self, items):
+        """重写假执行器按调用序号依次返回 items 中的 (code, payload) 列表。"""
+        (self.root / 'seq').write_text(json.dumps(items))
+        (self.root / 'idx').write_text('0')
+        script = f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+root = Path(__file__).parent
+with (root / 'calls').open('a') as log:
+    print(json.dumps(dict(exe=__file__, args=sys.argv[1:], stdin=sys.stdin.read(),
+                          env=dict(os.environ), cwd=os.getcwd())), file=log)
+i = int((root / 'idx').read_text())
+items = json.loads((root / 'seq').read_text())
+(root / 'idx').write_text(str(i + 1))
+code, data = items[min(i, len(items) - 1)]
+print('private diagnostic', file=sys.stderr)
+print('RUN_ID=' + 'b' * 32, file=sys.stderr)
+print(json.dumps(data))
+sys.exit(code)
+"""
+        self.custom.write_text(script)
+        self.custom.chmod(0o700)
+
+    def _ok_payload(self, move, cost):
+        return dict(subtype='success', result=f'Move: {move}', total_cost_usd=cost,
+                    modelUsage={'claude-test': {'outputTokens': 3}},
+                    usage={'output_tokens': 3, 'cache_read_input_tokens': 2})
+
+    def _limit_payload(self, cost=0.0):
+        return dict(
+            type='result', subtype='success', is_error=True, stop_reason='stop_sequence',
+            terminal_reason='api_error', api_error_status=429, api_error_type='rate_limit_error',
+            api_error='usage_limit_reached', safety_stops=0, permission_denials=[],
+            result="You've hit your 5-hour limit · resets 1:20am (America/Chicago)",
+            total_cost_usd=cost,
+            usage={'input_tokens': 0, 'output_tokens': 0, 'cache_read_input_tokens': 0,
+                   'cache_creation_input_tokens': 0, 'output_tokens_details': {'thinking_tokens': 0},
+                   'cache_creation': {'ephemeral_1h_input_tokens': 0, 'ephemeral_5m_input_tokens': 0},
+                   'server_tool_use': {'web_search_requests': 0, 'web_fetch_requests': 0},
+                   'iterations': []},
+            modelUsage={'claude-test': {'outputTokens': 100}} if cost else {},
+        )
+
+    def test_deterministic_rate_limit_wait_and_prefix_replay(self):
+        # Turn 1 hits rate limit -> wait -> succeeds (0.50); Turn 2 (ply 3, resumed) hits rate limit -> wait -> succeeds (0.75).
+        self._plan_seq([
+            (1, self._limit_payload(cost=0.0)),
+            (0, self._ok_payload('e2e4', 0.50)),
+            (1, self._limit_payload(cost=0.50)),
+            (0, self._ok_payload('g1f3', 0.75)),
+        ])
+        slept = []
+        now = 1798590000.0
+        with mock.patch.object(claude_cli, '_now', lambda: now), \
+                mock.patch.object(claude_cli, '_wait', lambda s: (slept.append(s), False)[1]):
+            self.assertEqual(self.play('rl-wait', '--on-limit', 'wait'), 0)
+        self.assertEqual(len(slept), 2)
+        calls = self.calls()
+        self.assertEqual(len(calls), 4)
+        # Resent prompt is identical to original Move prompt (never "continue").
+        self.assertEqual(calls[0]['stdin'], calls[1]['stdin'])
+        self.assertEqual(calls[2]['stdin'], calls[3]['stdin'])
+        self.assertIn('--session-id', calls[0]['args'])
+        self.assertIn('--session-id', calls[1]['args'])
+        self.assertIn('--resume', calls[2]['args'])
+        self.assertIn('--resume', calls[3]['args'])
+        recs = records.read(self.root / 'rl-wait' / 'game.jsonl')
+        cfg = recs[0]['cfg']
+        self.assertEqual([r['type'] for r in recs if r['type'] in ('call_started', 'call_limit', 'limit_wait', 'call_fail')],
+                         ['call_started', 'call_limit', 'limit_wait', 'limit_wait', 'call_started',
+                          'call_started', 'call_limit', 'limit_wait', 'limit_wait', 'call_started'])
+        # Cost delta across rate limit stays exact: 0.50 then 0.25.
+        w_atts = [r for r in recs if r['type'] == 'attempt' and r['side'] == 'w']
+        self.assertAlmostEqual(w_atts[0]['usage']['cost'], 0.50)
+        self.assertAlmostEqual(w_atts[1]['usage']['cost'], 0.25)
+        # Prefix-truncation crash replay invariant at every step of ply 1.
+        idx_cs1 = next(i for i, r in enumerate(recs) if r['type'] == 'call_started')
+        idx_cl1 = next(i for i, r in enumerate(recs) if r['type'] == 'call_limit')
+        idx_cs2 = next(i for i, r in enumerate(recs) if i > idx_cl1 and r['type'] == 'call_started')
+        idx_att1 = next(i for i, r in enumerate(recs) if r['type'] == 'attempt' and r['side'] == 'w')
+        idx_mv1 = next(i for i, r in enumerate(recs) if r['type'] == 'move' and r['side'] == 'w')
+        self.assertIsNotNone(runner.uncertain_record(recs[:idx_cs1 + 1], cfg))    # after call_started(A): locked
+        self.assertIsNone(runner.uncertain_record(recs[:idx_cl1 + 1], cfg))       # after call_limit(A): unlocked
+        self.assertIsNone(runner.uncertain_record(recs[:idx_cs2], cfg))           # after limit_wait: unlocked
+        self.assertIsNotNone(runner.uncertain_record(recs[:idx_cs2 + 1], cfg))    # after call_started(B): locked
+        self.assertIsNotNone(runner.uncertain_record(recs[:idx_att1 + 1], cfg))   # legal attempt before move: locked
+        self.assertIsNone(runner.uncertain_record(recs[:idx_mv1 + 1], cfg))       # after move: unlocked
+
+    def test_deterministic_rate_limit_pause_and_stop_during_wait_resume_cleanly(self):
+        # pause mode: exits 3, no uncertain lock, normal resume succeeds without --retry-uncertain.
+        self._plan_seq([(1, self._limit_payload(0.0)), (0, self._ok_payload('e2e4', 0.50)), (0, self._ok_payload('g1f3', 0.75))])
+        self.assertEqual(self.play('rl-pause', '--on-limit', 'pause'), 3)
+        path = self.root / 'rl-pause'
+        recs = records.read(path / 'game.jsonl')
+        self.assertIsNone(runner.uncertain_record(recs, recs[0]['cfg']))
+        self.assertEqual([r['type'] for r in recs[1:]], ['call_started', 'call_limit', 'pause'])
+        self.assertEqual(cli.main(['resume', str(path)]), 0)
+
+        # wait mode interrupted by STOP: exits 3, no uncertain lock, normal resume succeeds.
+        self._plan_seq([(1, self._limit_payload(0.0)), (0, self._ok_payload('e2e4', 0.50)), (0, self._ok_payload('g1f3', 0.75))])
+        with mock.patch.object(claude_cli, '_wait', return_value=True):
+            self.assertEqual(self.play('rl-stop', '--on-limit', 'wait'), 3)
+        path2 = self.root / 'rl-stop'
+        recs2 = records.read(path2 / 'game.jsonl')
+        self.assertIsNone(runner.uncertain_record(recs2, recs2[0]['cfg']))
+        self.assertEqual(cli.main(['resume', str(path2)]), 0)
+
+    def test_call_limit_write_failure_aborts_without_wait_or_resend(self):
+        self._plan_seq([(1, self._limit_payload(0.0)), (0, self._ok_payload('e2e4', 0.50))])
+        real_write = records.write
+
+        def fail_on_call_limit(path, rec):
+            if rec.get('type') == 'call_limit':
+                raise OSError('disk full')
+            return real_write(path, rec)
+
+        with mock.patch.object(records, 'write', side_effect=fail_on_call_limit), \
+                mock.patch.object(claude_cli, '_wait', return_value=False) as wait:
+            with self.assertRaises(OSError):
+                self.play('rl-io', '--on-limit', 'wait')
+        wait.assert_not_called()
+        self.assertEqual(len(self.calls()), 1)
+        recs = records.read(self.root / 'rl-io' / 'game.jsonl')
+        self.assertIsNotNone(runner.uncertain_record(recs, recs[0]['cfg']))
+
+    def test_call_limit_replay_rejects_tampered_records(self):
+        cfg = {'players': {'w': 'claude:opus', 'b': 'random'}, 'claude_executor_sha256': 'abc'}
+        start = {'type': 'call_started', 'ply': 1, 'side': 'w', 'session': 's1', 'call_id': 'c1',
+                 'provider': 'claude', 'outcome': 'uncertain'}
+        good_meta = {'backend': 'claude', 'category': 'rate_limit', 'kind': 'rate_limit', 'source': 'rate_limit',
+                     'dispatched': True, 'returncode': 1, 'api_error_status': 429}
+        good_line = chat.ERROR_META + json.dumps(good_meta)
+        good_err = "llm-chat: error: claude failed (exit 1): You've hit your 5-hour limit\n" + good_line + '\n'
+        good_limit = {'type': 'call_limit', 'ply': 1, 'side': 'w', 'session': 's1', 'call_id': 'c1',
+                      'provider': 'claude', 'outcome': 'rate_limit', 'rc': 1, 'timeout': False,
+                      'error_meta': good_meta, 'stdout': '', 'stderr': good_err}
+        self.assertIsNone(runner.uncertain_record([start, good_limit], cfg))
+        bad_cases = [
+            dict(good_limit, call_id='other'),
+            dict(good_limit, ply=2),
+            dict(good_limit, side='b'),
+            dict(good_limit, session='other'),
+            dict(good_limit, timeout=True),
+            dict(good_limit, timeout=0),
+            dict(good_limit, rc=255),
+            dict(good_limit, stdout='Move: e2e4'),
+            dict(good_limit, stderr='5-hour limit'),
+            dict(good_limit, stderr='timeout'),
+            dict(good_limit, stderr=good_line + '\n' + good_err),
+            dict(good_limit, error_meta={'backend': 'claude', 'kind': 'error', 'source': 'exit'}),
+            dict(good_limit, error_meta={**good_meta, 'dispatched': False},
+                 stderr="llm-chat: error: 429\n" + chat.ERROR_META + json.dumps({**good_meta, 'dispatched': False}) + '\n'),
+            dict(good_limit, stderr='safeguards flagged\n' + good_line + '\n'),
+            dict(good_limit, stderr='the model called a tool; plain chat allows none\n' + good_line + '\n'),
+        ]
+        for bad in bad_cases:
+            self.assertEqual(runner.uncertain_record([start, bad], cfg), start, bad)
+        # Uncommitted legal attempt prevents call_limit from clearing pending.
+        legal_att = {'type': 'attempt', 'ply': 1, 'side': 'w', 'legal': True, 'call_id': 'c0'}
+        self.assertEqual(runner.uncertain_record([start, legal_att, good_limit], cfg), start)
+        # Legacy unstructured call_fail with rate-limit stderr stays locked even with --retry-uncertain.
+        legacy_fail = {'type': 'call_fail', 'ply': 1, 'side': 'w', 'call_id': 'c1', 'rc': 1, 'timeout': False,
+                       'outcome': 'uncertain', 'stderr': "llm-chat: error: claude failed (exit 1): You've hit your 5-hour limit"}
+        self.assertIsNone(runner.retry_event({0: start, 1: legacy_fail}, cfg=cfg))
+
+    def test_game_lock_blocks_concurrent_resume_during_limit_wait(self):
+        # Simulate Process A waiting on rate limit after writing call_limit; Process B tries resume concurrently.
+        self._plan_seq([
+            (1, self._limit_payload(cost=0.0)),
+            (0, self._ok_payload('e2e4', 0.50)),
+            (0, self._ok_payload('g1f3', 0.75)),
+        ])
+        path = self.root / 'rl-lock'
+        concurrent_rc = []
+        recs_before_concurrent = []
+
+        def fake_wait(secs):
+            recs_before_concurrent.append(len(records.read(path / 'game.jsonl')))
+            concurrent_rc.append(cli.main(['resume', str(path)]))
+            # Concurrent resume must not append any record (not even 'resume' or 'pause') while locked.
+            self.assertEqual(len(records.read(path / 'game.jsonl')), recs_before_concurrent[-1])
+            return False
+
+        with mock.patch.object(claude_cli, '_wait', side_effect=fake_wait):
+            self.assertEqual(self.play('rl-lock', '--on-limit', 'wait'), 0)
+        self.assertEqual(concurrent_rc, [3])
+        self.assertEqual(len(self.calls()), 3)
+        recs = records.read(path / 'game.jsonl')
+        self.assertEqual([r['ply'] for r in recs if r['type'] == 'move'], [1, 2, 3])
+
+    def test_claude_llm_chat_abnormal_cost_pauses_budget(self):
+        # End-to-end llm-chat -> chat.usage -> runner: negative / bool / NaN total_cost_usd pauses on --budget-usd.
+        for tag, bad_cost in (('bad-neg', -0.40), ('bad-bool', False)):
+            with self.subTest(tag=tag):
+                self._plan_seq([(0, self._ok_payload('e2e4', bad_cost)), (0, self._ok_payload('g1f3', 0.35))])
+                self.assertEqual(self.play(tag, '--budget-usd', '0.25'), 3)
+                recs = records.read(self.root / tag / 'game.jsonl')
+                self.assertEqual(len([r for r in recs if r['type'] == 'move']), 1)
+                self.assertEqual(recs[-1]['type'], 'pause')
+                self.assertIn('异常费用', recs[-1]['why'])
+                self.assertEqual(recs[-1]['run_cost'], 0.0)
+        # Missing cost (None) is normal unpriced response and continues.
+        p1 = self._ok_payload('e2e4', 0.0)
+        p1.pop('total_cost_usd')
+        self._plan_seq([(0, p1), (0, self._ok_payload('g1f3', 0.10))])
+        self.assertEqual(self.play('unpriced-ok', '--budget-usd', '0.25'), 0)
 
 
 class OpenRouterGame(unittest.TestCase):
