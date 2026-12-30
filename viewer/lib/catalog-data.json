@@ -1,13 +1,13 @@
 {
   "counts": {
-    "total": 197,
-    "chess": 113,
-    "xiangqi": 84,
-    "h2h": 69,
+    "total": 205,
+    "chess": 117,
+    "xiangqi": 88,
+    "h2h": 77,
     "engine": 128,
     "vsEngineOnly": 126,
     "vsRandom": 2,
-    "analyzed": 196
+    "analyzed": 204
   },
   "roundRobin": {
     "chess20261119": {
@@ -102,6 +102,128 @@
     }
   },
   "series": [
+    {
+      "id": "opus56-xhigh-vs-astra63-max-ch-20261230",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "lang": "en",
+      "selfPlay": false,
+      "sideA": {
+        "raw": "claude:opus",
+        "techName": "Claude Opus",
+        "effort": "xhigh",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 xhigh"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "techName": "GPT-6.3 Astra",
+        "effort": "max",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/opus56-xhigh-vs-astra63-max-20261230-1",
+        "runs/opus56-xhigh-vs-astra63-max-20261230-2",
+        "runs/opus56-xhigh-vs-astra63-max-20261230-3",
+        "runs/opus56-xhigh-vs-astra63-max-20261230-4"
+      ],
+      "gamesCount": 4,
+      "scoreA": 2.5,
+      "scoreB": 1.5,
+      "aFirst": {
+        "w": 0,
+        "d": 1,
+        "l": 1,
+        "pts": 0.5,
+        "total": 2
+      },
+      "aSecond": {
+        "w": 2,
+        "d": 0,
+        "l": 0,
+        "pts": 2,
+        "total": 2
+      },
+      "acplA": 18.9,
+      "acplB": 21.8,
+      "blundersA": 5,
+      "blundersB": 5,
+      "games": [
+        {
+          "no": 1,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-1",
+          "aSide": "w",
+          "result": "1/2-1/2",
+          "aScore": 0.5,
+          "plies": 187,
+          "aAcpl": 19.7,
+          "bAcpl": 19,
+          "aBlunders": 2,
+          "bBlunders": 2
+        },
+        {
+          "no": 2,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-2",
+          "aSide": "w",
+          "result": "0-1",
+          "aScore": 0,
+          "plies": 98,
+          "aAcpl": 34.1,
+          "bAcpl": 16.1,
+          "aBlunders": 2,
+          "bBlunders": 0
+        },
+        {
+          "no": 3,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-3",
+          "aSide": "b",
+          "result": "0-1",
+          "aScore": 1,
+          "plies": 124,
+          "aAcpl": 6.4,
+          "bAcpl": 21.5,
+          "aBlunders": 0,
+          "bBlunders": 1
+        },
+        {
+          "no": 4,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-4",
+          "aSide": "b",
+          "result": "0-1",
+          "aScore": 1,
+          "plies": 140,
+          "aAcpl": 18.4,
+          "bAcpl": 29.6,
+          "aBlunders": 1,
+          "bBlunders": 2
+        }
+      ],
+      "reportUrl": "https://github.com/xiaohuaxi/agi-chess/blob/main/docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md",
+      "protocol": "real",
+      "sessionMode": "session",
+      "roundRobinGroup": null,
+      "keyBlunders": [
+        {
+          "file": "runs/opus56-xhigh-vs-astra63-max-20261230-2",
+          "gameNo": 2,
+          "ply": 45,
+          "labelZh": "G2 · 23.Ne4??",
+          "labelEn": "G2 · 23.Ne4??"
+        },
+        {
+          "file": "runs/opus56-xhigh-vs-astra63-max-20261230-4",
+          "gameNo": 4,
+          "ply": 69,
+          "labelZh": "G4 · 35.Nxd6??",
+          "labelEn": "G4 · 35.Nxd6??"
+        }
+      ],
+      "noteZh": null,
+      "noteEn": null
+    },
     {
       "id": "neon-vs-astra63-20261217",
       "variant": "chess",
@@ -1211,6 +1333,128 @@
           "ply": 85,
           "labelZh": "G5 · 43.Nc2??",
           "labelEn": "G5 · 43.Nc2??"
+        }
+      ],
+      "noteZh": null,
+      "noteEn": null
+    },
+    {
+      "id": "opus56-xhigh-vs-astra63-max-xq-20261230",
+      "variant": "xiangqi",
+      "date": "2026-12-30",
+      "lang": "en",
+      "selfPlay": false,
+      "sideA": {
+        "raw": "claude:opus",
+        "techName": "Claude Opus",
+        "effort": "xhigh",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 xhigh"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "techName": "GPT-6.3 Astra",
+        "effort": "max",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-1",
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-2",
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-3",
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-4"
+      ],
+      "gamesCount": 4,
+      "scoreA": 4,
+      "scoreB": 0,
+      "aFirst": {
+        "w": 2,
+        "d": 0,
+        "l": 0,
+        "pts": 2,
+        "total": 2
+      },
+      "aSecond": {
+        "w": 2,
+        "d": 0,
+        "l": 0,
+        "pts": 2,
+        "total": 2
+      },
+      "acplA": 31.2,
+      "acplB": 64,
+      "blundersA": 2,
+      "blundersB": 10,
+      "games": [
+        {
+          "no": 1,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-1",
+          "aSide": "w",
+          "result": "1-0",
+          "aScore": 1,
+          "plies": 77,
+          "aAcpl": 48.2,
+          "bAcpl": 73.1,
+          "aBlunders": 1,
+          "bBlunders": 3
+        },
+        {
+          "no": 2,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-2",
+          "aSide": "w",
+          "result": "1-0",
+          "aScore": 1,
+          "plies": 55,
+          "aAcpl": 24.1,
+          "bAcpl": 62.6,
+          "aBlunders": 0,
+          "bBlunders": 3
+        },
+        {
+          "no": 3,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-3",
+          "aSide": "b",
+          "result": "0-1",
+          "aScore": 1,
+          "plies": 46,
+          "aAcpl": 37.1,
+          "bAcpl": 79.9,
+          "aBlunders": 1,
+          "bBlunders": 3
+        },
+        {
+          "no": 4,
+          "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-4",
+          "aSide": "b",
+          "result": "0-1",
+          "aScore": 1,
+          "plies": 64,
+          "aAcpl": 12.5,
+          "bAcpl": 43,
+          "aBlunders": 0,
+          "bBlunders": 1
+        }
+      ],
+      "reportUrl": "https://github.com/xiaohuaxi/agi-chess/blob/main/docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md",
+      "protocol": "real",
+      "sessionMode": "session",
+      "roundRobinGroup": null,
+      "keyBlunders": [
+        {
+          "file": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-1",
+          "gameNo": 1,
+          "ply": 68,
+          "labelZh": "G1 · 34...炮８平５??",
+          "labelEn": "G1 · 34.C8.5??"
+        },
+        {
+          "file": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-3",
+          "gameNo": 3,
+          "ply": 21,
+          "labelZh": "G3 · 11.车四平三??",
+          "labelEn": "G3 · 11.R4.3??"
         }
       ],
       "noteZh": null,
@@ -2382,6 +2626,422 @@
     }
   },
   "games": [
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-1",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1/2-1/2",
+      "termination": "同一局面出现三次，程序替棋手申诉，判和",
+      "plies": 187,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md",
+      "w": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 94,
+        "acpl": 19.7,
+        "blunders": 2,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      },
+      "b": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 93,
+        "acpl": 19,
+        "blunders": 2,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-2",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 98,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md",
+      "w": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 49,
+        "acpl": 34.1,
+        "blunders": 2,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      },
+      "b": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 49,
+        "acpl": 16.1,
+        "blunders": 0,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-3",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 124,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md",
+      "w": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 62,
+        "acpl": 21.5,
+        "blunders": 1,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      },
+      "b": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 62,
+        "acpl": 6.4,
+        "blunders": 0,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-4",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 140,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md",
+      "w": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 70,
+        "acpl": 29.6,
+        "blunders": 2,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      },
+      "b": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 70,
+        "acpl": 18.4,
+        "blunders": 1,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-1",
+      "variant": "xiangqi",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1-0",
+      "termination": "将死",
+      "plies": 77,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md",
+      "w": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 39,
+        "acpl": 48.2,
+        "blunders": 1,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      },
+      "b": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 38,
+        "acpl": 73.1,
+        "blunders": 3,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-2",
+      "variant": "xiangqi",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1-0",
+      "termination": "将死",
+      "plies": 55,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md",
+      "w": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 28,
+        "acpl": 24.1,
+        "blunders": 0,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      },
+      "b": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 27,
+        "acpl": 62.6,
+        "blunders": 3,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-3",
+      "variant": "xiangqi",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 46,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md",
+      "w": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 23,
+        "acpl": 79.9,
+        "blunders": 3,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      },
+      "b": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 23,
+        "acpl": 37.1,
+        "blunders": 1,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      }
+    },
+    {
+      "dir": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-4",
+      "variant": "xiangqi",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 64,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "astra",
+        "opus"
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md",
+      "w": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 32,
+        "acpl": 43,
+        "blunders": 1,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      },
+      "b": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 32,
+        "acpl": 12.5,
+        "blunders": 0,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      }
+    },
     {
       "dir": "runs/neon-xhigh-vs-astra63-max-20261217-1",
       "variant": "chess",
@@ -3757,7 +4417,9 @@
         "aliases": [
           "Gemini 4 Argon（白）",
           "Gemini 4 Argon (White)"
-        ]
+        ],
+        "displayLabelZh": "Gemini 4 Argon（白）",
+        "displayLabelEn": "Gemini 4 Argon (White)"
       },
       "b": {
         "raw": "gemini:gemini-4-argon-high",
@@ -3772,7 +4434,9 @@
         "aliases": [
           "Gemini 4 Argon（黑）",
           "Gemini 4 Argon (Black)"
-        ]
+        ],
+        "displayLabelZh": "Gemini 4 Argon（黑）",
+        "displayLabelEn": "Gemini 4 Argon (Black)"
       }
     },
     {
@@ -3807,7 +4471,9 @@
         "aliases": [
           "Gemini 4 Argon（红）",
           "Gemini 4 Argon (Red)"
-        ]
+        ],
+        "displayLabelZh": "Gemini 4 Argon（红）",
+        "displayLabelEn": "Gemini 4 Argon (Red)"
       },
       "b": {
         "raw": "gemini:gemini-4-argon-high",
@@ -3822,7 +4488,9 @@
         "aliases": [
           "Gemini 4 Argon（黑）",
           "Gemini 4 Argon (Black)"
-        ]
+        ],
+        "displayLabelZh": "Gemini 4 Argon（黑）",
+        "displayLabelEn": "Gemini 4 Argon (Black)"
       }
     },
     {
@@ -3900,7 +4568,9 @@
         "aliases": [
           "Gemini 3.8 Flash（红）",
           "Gemini 3.8 Flash (Red)"
-        ]
+        ],
+        "displayLabelZh": "Gemini 3.8 Flash（红）",
+        "displayLabelEn": "Gemini 3.8 Flash (Red)"
       },
       "b": {
         "raw": "gemini:gemini-3.8-flash-high",
@@ -3915,7 +4585,9 @@
         "aliases": [
           "Gemini 3.8 Flash（黑）",
           "Gemini 3.8 Flash (Black)"
-        ]
+        ],
+        "displayLabelZh": "Gemini 3.8 Flash（黑）",
+        "displayLabelEn": "Gemini 3.8 Flash (Black)"
       }
     },
     {
@@ -6764,7 +7436,9 @@
         "blunders": 5,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       },
       "b": {
         "raw": "claude:opus",
@@ -6778,7 +7452,9 @@
         "blunders": 6,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       }
     },
     {
@@ -6813,7 +7489,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       },
       "b": {
         "raw": "claude:opus",
@@ -6827,7 +7505,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       }
     },
     {
@@ -6862,7 +7542,9 @@
         "blunders": 1,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       },
       "b": {
         "raw": "codex:astra",
@@ -6876,7 +7558,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       }
     },
     {
@@ -6911,7 +7595,9 @@
         "blunders": 1,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       },
       "b": {
         "raw": "codex:astra",
@@ -6925,7 +7611,9 @@
         "blunders": 1,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       }
     },
     {
@@ -6960,7 +7648,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       },
       "b": {
         "raw": "claude:opus",
@@ -6974,7 +7664,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       }
     },
     {
@@ -7009,7 +7701,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       },
       "b": {
         "raw": "claude:opus",
@@ -7023,7 +7717,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       }
     },
     {
@@ -7058,7 +7754,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7072,7 +7770,9 @@
         "blunders": 5,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       }
     },
     {
@@ -7107,7 +7807,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (drop_thinking)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (drop_thinking)",
+        "displayLabelEn": "Claude Opus 5.5 (drop_thinking)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7121,7 +7823,9 @@
         "blunders": 7,
         "aliases": [
           "GPT-6 Astra (session)"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra (session)",
+        "displayLabelEn": "GPT-6 Astra (session)"
       }
     },
     {
@@ -7156,7 +7860,9 @@
         "blunders": 7,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7170,7 +7876,9 @@
         "blunders": 5,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7205,7 +7913,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7219,7 +7929,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7254,7 +7966,9 @@
         "blunders": 4,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7268,7 +7982,9 @@
         "blunders": 4,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7303,7 +8019,9 @@
         "blunders": 1,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7317,7 +8035,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7352,7 +8072,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7366,7 +8088,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7401,7 +8125,9 @@
         "blunders": 5,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7415,7 +8141,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7450,7 +8178,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7464,7 +8194,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7499,7 +8231,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7513,7 +8247,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7548,7 +8284,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7562,7 +8300,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7597,7 +8337,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7611,7 +8353,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7646,7 +8390,9 @@
         "blunders": 1,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7660,7 +8406,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7695,7 +8443,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7709,7 +8459,9 @@
         "blunders": 3,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7744,7 +8496,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7758,7 +8512,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7793,7 +8549,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7807,7 +8565,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7842,7 +8602,9 @@
         "blunders": 0,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7856,7 +8618,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7891,7 +8655,9 @@
         "blunders": 7,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -7905,7 +8671,9 @@
         "blunders": 7,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -7940,7 +8708,9 @@
         "blunders": 9,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -7954,7 +8724,9 @@
         "blunders": 9,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -7989,7 +8761,9 @@
         "blunders": 4,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -8003,7 +8777,9 @@
         "blunders": 8,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -8038,7 +8814,9 @@
         "blunders": 1,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -8052,7 +8830,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -8087,7 +8867,9 @@
         "blunders": 0,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -8101,7 +8883,9 @@
         "blunders": 1,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -8136,7 +8920,9 @@
         "blunders": 7,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -8150,7 +8936,9 @@
         "blunders": 5,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -8185,7 +8973,9 @@
         "blunders": 2,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -8199,7 +8989,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -8234,7 +9026,9 @@
         "blunders": 8,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -8248,7 +9042,9 @@
         "blunders": 5,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -8283,7 +9079,9 @@
         "blunders": 1,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       },
       "b": {
         "raw": "claude:opus",
@@ -8297,7 +9095,9 @@
         "blunders": 0,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       }
     },
     {
@@ -8332,7 +9132,9 @@
         "blunders": 3,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -8346,7 +9148,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -8381,7 +9185,9 @@
         "blunders": 1,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:astra",
@@ -8395,7 +9201,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Astra"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Astra",
+        "displayLabelEn": "GPT-6 Astra"
       }
     },
     {
@@ -8430,7 +9238,9 @@
         "blunders": 1,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:sol",
@@ -8444,7 +9254,9 @@
         "blunders": 2,
         "aliases": [
           "GPT-6 Sol"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Sol",
+        "displayLabelEn": "GPT-6 Sol"
       }
     },
     {
@@ -8479,7 +9291,9 @@
         "blunders": 4,
         "aliases": [
           "Claude Opus 5.5 (CLI)"
-        ]
+        ],
+        "displayLabelZh": "Claude Opus 5.5 (CLI)",
+        "displayLabelEn": "Claude Opus 5.5 (CLI)"
       },
       "b": {
         "raw": "codex:sol",
@@ -8493,7 +9307,9 @@
         "blunders": 7,
         "aliases": [
           "GPT-6 Sol"
-        ]
+        ],
+        "displayLabelZh": "GPT-6 Sol",
+        "displayLabelEn": "GPT-6 Sol"
       }
     },
     {

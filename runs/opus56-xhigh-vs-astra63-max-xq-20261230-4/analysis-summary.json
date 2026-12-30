@@ -1,0 +1,104 @@
+{
+ "game": "xiangqi",
+ "sides": {
+  "w": {
+   "player": "codex:gpt-6.3-astra",
+   "plies": 32,
+   "undecided": 21,
+   "blunders": 1,
+   "mistakes": 4,
+   "events": 1,
+   "acpl": 43.0,
+   "acpl_undecided": 65.5,
+   "blunder_rate": 0.0476,
+   "mistake_rate": 0.1905,
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 32.0
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 6,
+     "blunders": 1,
+     "acpl": 59.7
+    },
+    {
+     "range": "31-45",
+     "plies": 2,
+     "undecided": 0,
+     "blunders": 0,
+     "acpl": 0.0
+    },
+    {
+     "range": "46-",
+     "plies": 0,
+     "undecided": 0,
+     "blunders": 0,
+     "acpl": null
+    }
+   ]
+  },
+  "b": {
+   "player": "claude:opus",
+   "plies": 32,
+   "undecided": 20,
+   "blunders": 0,
+   "mistakes": 2,
+   "events": 0,
+   "acpl": 12.5,
+   "acpl_undecided": 20.0,
+   "blunder_rate": 0.0,
+   "mistake_rate": 0.1,
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 21.9
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 5,
+     "blunders": 0,
+     "acpl": 4.8
+    },
+    {
+     "range": "31-45",
+     "plies": 2,
+     "undecided": 0,
+     "blunders": 0,
+     "acpl": 0.0
+    },
+    {
+     "range": "46-",
+     "plies": 0,
+     "undecided": 0,
+     "blunders": 0,
+     "acpl": null
+    }
+   ]
+  }
+ },
+ "opening_plies": 0,
+ "events_global": 1,
+ "params": {
+  "version": 1,
+  "game": "xiangqi",
+  "engine": "Fairy-Stockfish 14.0.1 XQ",
+  "depth": 16,
+  "hash": 64,
+  "threads": 1,
+  "clip": 1000,
+  "big": 250,
+  "mistake": 100,
+  "opening": 0
+ },
+ "plies": 64
+}

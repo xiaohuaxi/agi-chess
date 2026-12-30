@@ -1,4 +1,4 @@
-// 全部 197 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
+// 全部 205 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
 import { T, langOf } from './lib/i18n.js';
 import { cleanReason } from './lib/match.js';
 import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref, withAssetVer } from './lib/nav.js';
@@ -178,7 +178,9 @@ function renderGameRow(g) {
   const players = h('div', 'cat-players');
   const makePlayer = (p, discCls) => {
     const sp = h('span', 'cat-side');
-    const disp = LANG === 'en' ? (p.labelEn || p.name) : (p.labelZh || p.name);
+    const disp = LANG === 'en'
+      ? (p.displayLabelEn || p.labelEn || p.name)
+      : (p.displayLabelZh || p.labelZh || p.name);
     sp.append(h('span', `disc ${discCls}`), h('span', 'cat-pname', disp));
     if (p.effort) sp.append(h('span', 'cat-peff', `+${p.effort}`));
     return sp;

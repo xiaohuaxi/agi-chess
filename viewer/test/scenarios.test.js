@@ -316,13 +316,13 @@ test('S2：榜单名复制搜目录、空态恢复、三页往返保态与切语
     assert.deepEqual(emptyState, { rows: 0, emptyText: 'No games match the current filters.' });
 
     await page.fill('#cat-q', '');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 197);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 205);
 
     // 筛选 Xiangqi + Model vs Model → 点第一局 → 返回保留筛选与英文
     await page.click('.filter-row .pill-group:nth-child(1) .f-pill[data-val="xiangqi"]');
     await page.click('.filter-row .pill-group:nth-child(2) .f-pill[data-val="h2h"]');
     const beforeEnter = await page.evaluate(() => document.querySelectorAll('.cat-row').length);
-    assert.ok(beforeEnter > 0 && beforeEnter < 84);
+    assert.ok(beforeEnter > 0 && beforeEnter < 88);
     await Promise.all([page.waitForNavigation(), page.click('.cat-row')]);
     await page.evaluate(() => window.viewer.ready);
     await Promise.all([page.waitForNavigation(), page.click('#s-head .back-link')]);
@@ -592,7 +592,7 @@ test('S6：真实 HTTP 404 恢复 + 非法 files 容错 + 错配文件拖入现�
   page.on('pageerror', (e) => pageErrors.push(String(e?.message || e)));
 
   try {
-    // 1) 真实 HTTP 404（_site/404.html）：三个入口分别跳到 200 的英文首页、Series Board、All Games (197)
+    // 1) 真实 HTTP 404（_site/404.html）：三个入口分别跳到 200 的英文首页、Series Board、All Games (205)
     const missingUrl = `${pagesBase}ladder/missing?lang=en`;
     const r404 = await page.goto(missingUrl);
     assert.equal(r404.status(), 404);
@@ -612,7 +612,7 @@ test('S6：真实 HTTP 404 恢复 + 非法 files 容错 + 错配文件拖入现�
     const [catRes] = await Promise.all([page.waitForNavigation(), page.click('#link-catalog')]);
     assert.equal(catRes.status(), 200);
     await page.evaluate(() => window.pageReady);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 197);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 205);
 
     // 2) 非法 files 容错：单语可见错误卡 + 有效返回链接 + 零未捕获异常
     await page.goto(`${pagesBase}?files=runs/not-exist-999&lang=en`);
@@ -769,13 +769,13 @@ test('S7：移动端视觉防裁切与几何硬断言（360×740 & 375×667）�
   }
 });
 
-test('S8：_site/ 197 盘全量健康体检、394 席命名净度与静态产物许可合规校验', async () => {
+test('S8：_site/ 205 盘全量健康体检、410 席命名净度与静态产物许可合规校验', async () => {
   const catRes = await fetch(`${pagesBase}lib/catalog-data.json`);
   assert.equal(catRes.status, 200);
   const catalog = await catRes.json();
-  assert.equal(catalog.games.length, 197);
-  assert.equal(catalog.games.filter((g) => g.variant === 'chess').length, 113);
-  assert.equal(catalog.games.filter((g) => g.variant === 'xiangqi').length, 84);
+  assert.equal(catalog.games.length, 205);
+  assert.equal(catalog.games.filter((g) => g.variant === 'chess').length, 117);
+  assert.equal(catalog.games.filter((g) => g.variant === 'xiangqi').length, 88);
 
   let analyzedOk = 0;
   let seatCount = 0;
@@ -809,8 +809,8 @@ test('S8：_site/ 197 盘全量健康体检、394 席命名净度与静态产物
       analyzedOk++;
     }
   }
-  assert.equal(seatCount, 394);
-  assert.equal(analyzedOk, 196);
+  assert.equal(seatCount, 410);
+  assert.equal(analyzedOk, 204);
 
   // _site/ 零 quiz-* 泄漏，且根 LICENSE 与所有 vendor LICENSE/SOURCE.md 全部存在
   const leakedQuiz = [];

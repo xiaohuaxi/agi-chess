@@ -107,7 +107,7 @@ test('国际象棋走不下去时停在那步并给原因', () => {
   assert.equal(r.error.ply, 3);
 });
 
-test('zhMove：xq-roundtrip 全集与入库全部 84 盘中象 PGN + 83 份引擎最佳着 100% 精确吻合', () => {
+test('zhMove：xq-roundtrip 全集与入库全部 88 盘中象 PGN + 87 份引擎最佳着 100% 精确吻合', () => {
   const data = readJson('xq-roundtrip.json');
   let roundCount = 0;
   for (const { fen, moves } of data) {
@@ -163,7 +163,7 @@ test('zhMove：xq-roundtrip 全集与入库全部 84 盘中象 PGN + 83 份引�
       }
     }
   }
-  assert.equal(xqGames, 84);
+  assert.equal(xqGames, 88);
   assert.ok(xqMoves >= 7600, `checked ${xqMoves} moves`);
   assert.ok(bestChecked >= 7500, `checked ${bestChecked} engine best moves`);
 });

@@ -1,0 +1,187 @@
+[Game "Chinese Chess"]
+[Event "agi-chess opus56-xhigh-vs-astra63-max-xq-20261230-3"]
+[Red "codex:gpt-6.3-astra"]
+[Black "claude:opus"]
+[RedEffort "max"]
+[BlackEffort "xhigh"]
+[Result "0-1"]
+[Termination "将死"]
+
+1. 炮二平五 { [%emt 0:00:09] [%think 30] [%out 63] [%in 2837] [%cacheread 0]
+[%cachewrite 0] Red opens with the central cannon, exerting immediate pressure
+on Black’s central soldier and preparing rapid development. } 马８进７ {
+[%emt 0:00:05] [%think 0] [%out 95] [%in 2] [%cacheread 0] [%cachewrite 1299]
+Red has opened with the Central Cannon, putting immediate pressure on Black's
+central soldier at e6. Black develops the right-side horse to g7, defending the
+central soldier and preparing to bring the chariot into play, leading toward
+the standard Screen Horses defence. } 2. 马二进三 { [%emt 0:00:07] [%think 11]
+[%out 49] [%in 248] [%cacheread 2834] [%cachewrite 0] Black’s horse guards the
+central soldier. Red develops the right horse, supporting the center and
+clearing the way for the chariot. } 车９平８ { [%emt 0:00:06] [%think 93]
+[%out 183] [%in 4] [%cacheread 1299] [%cachewrite 344] Red has developed the
+right-side horse behind the Central Cannon and is ready to bring the chariot to
+the h-file. Black takes the open h-file first with the right chariot, which
+supports the cannon on h7 and keeps the Screen Horses setup available. } 3.
+车一平二 { [%emt 0:00:10] [%think 90] [%out 126] [%in 234] [%cacheread 3079]
+[%cachewrite 0] Red brings the right chariot onto the open h-file, opposing
+Black’s chariot and putting pressure on the cannon. } 马２进３ { [%emt 0:00:05]
+[%think 45] [%out 131] [%in 4] [%cacheread 1643] [%cachewrite 434] Both sides
+have their right chariots on the h-file, with Black's cannon on h7 shielded by
+the chariot behind it. Black brings out the second horse to complete the Screen
+Horses formation, giving the central soldier on e6 double protection. } 4.
+兵七进一 { [%emt 0:00:12] [%think 211] [%out 246] [%in 311] [%cacheread 3310]
+[%cachewrite 0] Black has established the screen horses defense. Red advances
+the c-file soldier to give the left horse room to develop. } 卒７进１ {
+[%emt 0:00:05] [%think 14] [%out 100] [%in 4] [%cacheread 2077]
+[%cachewrite 382] Red has advanced the c-file soldier, restraining Black's
+horse on c7 and opening a path for the b0 horse. Black replies with the
+standard g-file soldier push, which frees the g7 horse and limits Red's horse
+on g2. } 5. 车二进六 { [%emt 0:00:10] [%think 86] [%out 119] [%in 431]
+[%cacheread 3618] [%cachewrite 0] Red advances the chariot to the sixth rank,
+restricting Black’s development and attacking the i-file soldier. } 炮８平９ {
+[%emt 0:00:07] [%think 243] [%out 342] [%in 4] [%cacheread 2459]
+[%cachewrite 351] Red's chariot has crossed the river to h6, pressing the g7
+horse and pinning down Black's right flank. Black slides the cannon to the edge
+to offer a chariot exchange, with the g7 horse guarding h9, which is the main
+line of this Screen Horses variation. } 6. 车二平三 { [%emt 0:00:10]
+[%think 26] [%out 60] [%in 304] [%cacheread 4046] [%cachewrite 0] Black
+uncovers the h-file chariot. Red sidesteps the exchange and attacks the horse
+on g7. } 炮９退１ { [%emt 0:00:07] [%think 220] [%out 315] [%in 4]
+[%cacheread 2810] [%cachewrite 593] Red declined the exchange and moved the
+chariot to g6, where it eyes the g7 horse, currently protected by the b7 cannon
+over the c7 horse. Black retreats the edge cannon one step, planning to swing
+it to g8 and harass the Red chariot. } 7. 马八进七 { [%emt 0:00:14]
+[%think 317] [%out 357] [%in 245] [%cacheread 4347] [%cachewrite 0] Black’s
+cannon is poised to challenge the advanced chariot. Red develops the left
+horse, reinforcing the center and freeing the other chariot. } 士４进５ {
+[%emt 0:00:07] [%think 233] [%out 312] [%in 4] [%cacheread 3403]
+[%cachewrite 566] Red completes the development of the second horse, reaching a
+well-known position in this Screen Horses line. Black plays the advisor up to
+e8 to solidify the centre before moving the cannon to g8 against the Red
+chariot. } 8. 炮八进二 { [%emt 0:00:44] [%think 1610] [%out 1650] [%in 542]
+[%cacheread 4589] [%cachewrite 0] Black reinforces the palace with an advisor.
+Red advances the left cannon to defend the c-file soldier and prepare the left
+chariot’s development. } 炮９平７ { [%emt 0:00:17] [%think 1284] [%out 1392]
+[%in 4] [%cacheread 3969] [%cachewrite 563] Red has lifted the left cannon to
+b4, where it uses the c4 soldier as a screen to cover the fourth rank and
+discourages a Black chariot from landing on h4. Black carries out the planned
+cannon shift to g8, attacking the g6 chariot over the g7 horse and forcing it
+to move. } 9. 车三平四 { [%emt 0:00:10] [%think 45] [%out 87] [%in 1835]
+[%cacheread 5128] [%cachewrite 0] Black’s cannon attacks through the g7 horse.
+Red shifts the chariot to f6, escaping the attack while keeping pressure on the
+central soldier. } 马７进８ { [%emt 0:00:47] [%think 4259] [%out 4357] [%in 4]
+[%cacheread 4532] [%cachewrite 1643] Red's chariot has settled on f6, watching
+the central soldier and the f-file. Black leaps the horse to h5, supported by
+the h9 chariot, which opens the g-file so the g8 cannon threatens the g3
+soldier over g5 and then the g0 elephant. } 10. 车四退一 { [%emt 0:01:11]
+[%think 2320] [%out 2365] [%in 272] [%cacheread 6960] [%cachewrite 0] Black’s
+horse threatens the g3 soldier. Red withdraws the chariot one rank to attack
+Black’s g5 soldier and prepare counterplay on the g-file. } 炮７进５ {
+[%emt 0:00:16] [%think 1072] [%out 1162] [%in 4] [%cacheread 6175]
+[%cachewrite 4608] Red's chariot has dropped to f5, attacking the g5 soldier
+with the h5 horse behind it. Black captures the g3 soldier over the g5 screen,
+winning material while threatening to take the g0 elephant with check through
+the g2 horse. } 11. 车四平三 { [%emt 0:02:25] [%think 5081] [%out 5169]
+[%in 7337] [%cacheread 17003] [%cachewrite 0] [%illegal 1] The cannon on g3
+blocks Red’s horse from advancing. Red recovers the soldier and attacks both
+the cannon and Black’s h5 horse. } 炮７进３ { [%emt 0:00:18] [%think 1321]
+[%out 1420] [%in 4] [%cacheread 10783] [%cachewrite 1407] Red took the g5
+soldier, forking the g3 cannon and the h5 horse, but the horse is guarded by
+the h9 chariot. Black captures the elephant on g0 over the g2 horse, giving
+check through the f0 advisor and taking the cannon out of the fork. } 12.
+仕四进五 { [%emt 0:00:12] [%think 148] [%out 187] [%in 597] [%cacheread 14560]
+[%cachewrite 0] Black’s cannon checks through the f0 advisor. Red moves that
+advisor into the palace center, removing the screen and ending the check. }
+马８进９ { [%emt 0:03:01] [%think 17734] [%out 17862] [%in 4]
+[%cacheread 12190] [%cachewrite 1662] Black has won an elephant, and the g0
+cannon ties down Red's king and the g2 horse, which must keep shielding it from
+the g5 chariot. Black captures the i3 soldier, attacking the g2 horse and
+opening the h-file for the h9 chariot. If Red recaptures on i3, h9h0 backs up
+the cannon with a discovered check threat. } 13. 马三进四 { [%emt 0:00:30]
+[%think 853] [%out 904] [%in 364] [%cacheread 15154] [%cachewrite 0] Black’s
+horse has taken the i3 soldier and attacks Red’s g2 horse. Red advances the
+threatened horse, uncovering an attack on the g0 cannon and adding pressure to
+e6. } 车８进９ { [%emt 0:00:11] [%think 587] [%out 695] [%in 4]
+[%cacheread 13852] [%cachewrite 18101] Red's horse left g2, uncovering the g5
+chariot's attack on the g0 cannon but giving up its guard of h0. Black drops
+the chariot to h0, protecting the cannon and lining up a discovered check along
+the back rank, so a capture on g0 costs Red a chariot for a cannon. } 14.
+炮五进四 { [%emt 0:01:00] [%think 2263] [%out 2304] [%in 1081]
+[%cacheread 15515] [%cachewrite 0] Black threatens a discovered check that
+would also attack the c2 horse. Red removes the cannon from that line by
+capturing the central soldier with check. } 马３进５ { [%emt 0:00:14]
+[%think 715] [%out 813] [%in 4] [%cacheread 31953] [%cachewrite 931] Red has
+given check with the cannon on e6 over the e8 advisor, trying to gain time
+while the g0 cannon and the back rank are under pressure. Black captures the
+cannon with the c7 horse, ending the check and attacking both the g5 chariot
+and the f4 horse. } 15. 马四进五 { [%emt 0:00:11] [%think 33] [%out 71]
+[%in 2477] [%cacheread 16593] [%cachewrite 0] Red recaptures the horse on e6,
+restoring material parity among the attacking pieces and placing a horse near
+Black’s palace. } 炮７平４ { [%emt 0:00:25] [%think 2022] [%out 2132] [%in 4]
+[%cacheread 32884] [%cachewrite 1043] Red recaptured on e6 but left the back
+rank exposed to the h0 chariot. Black takes the d0 advisor with the cannon,
+uncovering check from h0 so that neither the king nor the e1 advisor can
+legally recapture. The cannon also threatens the a0 chariot over the c0
+elephant. } 16. 仕五退四 { [%emt 0:00:19] [%think 366] [%out 412] [%in 240]
+[%cacheread 19067] [%cachewrite 0] Black’s cannon has taken an advisor and
+uncovered a chariot check. Red interposes the remaining advisor, leaving the
+cannon under attack by the c2 horse. } 炮４平１ { [%emt 0:00:08] [%think 235]
+[%out 339] [%in 4] [%cacheread 33927] [%cachewrite 2359] Red blocked the check
+with the advisor on f0, leaving the a0 chariot unprotected and exposed to the
+d0 cannon over the c0 elephant. Black captures the chariot, going far ahead
+with two chariots, two cannons and a horse against a chariot, a cannon and two
+horses. } 17. 相七进五 { [%emt 0:00:33] [%think 999] [%out 1045] [%in 579]
+[%cacheread 19304] [%cachewrite 0] Black’s cannon has taken Red’s second
+chariot with check. Red moves the elephant to e2, removing the cannon’s screen
+and keeping the horse free to develop. } 象３进５ { [%emt 0:01:25]
+[%think 7724] [%out 7850] [%in 4] [%cacheread 36286] [%cachewrite 563] Black is
+far ahead in material, and Red's f0 advisor is pinned to the king by the h0
+chariot. Only the g5 chariot's control of g2 stops i3g2, which would threaten
+mate by h0xf0. Black develops the elephant to e7, attacking that chariot across
+the empty f6 point and clearing the back rank for the a9 chariot. } 18.
+车三平一 { [%emt 0:00:53] [%think 1769] [%out 1813] [%in 1212]
+[%cacheread 19880] [%cachewrite 0] Black’s elephant attacks the chariot on g5.
+Red shifts to the i-file, threatening both the horse on i3 and the soldier on
+i6. } 马９进７ { [%emt 0:00:17] [%think 1116] [%out 1204] [%in 4]
+[%cacheread 36849] [%cachewrite 8074] Red's chariot escaped the elephant's
+attack by moving to i5, giving up its guard of g2. Black jumps the horse to g2,
+where it covers e1 and supports the attack on f0, threatening h0xf0 checkmate
+at once. } 19. 车一平四 { [%emt 0:00:45] [%think 1573] [%out 1612] [%in 1980]
+[%cacheread 21089] [%cachewrite 0] Black threatens mate by taking the f0
+advisor with the chariot. Red brings the chariot to f5 to defend f0. } 车１平４
+{ [%emt 0:02:14] [%think 12699] [%out 12813] [%in 4] [%cacheread 44923]
+[%cachewrite 1428] Red's chariot returned to f5 to cover f0 and stop the
+immediate mate, and it is now tied to the f-file. Black swings the last chariot
+to d9, taking control of d0. With the g2 horse covering e1 and the f0 advisor
+pinned, Red's king has no safe squares and d9d1 can follow. } 20. 车四退三 {
+[%emt 0:00:38] [%think 1353] [%out 1400] [%in 1779] [%cacheread 23066]
+[%cachewrite 0] Red attacks the g2 horse while maintaining the defense of f0.
+The chariot also blocks the horse’s path to e1, freeing an escape square for
+the king. } 车４进８ { [%emt 0:00:38] [%think 3326] [%out 3447] [%in 4]
+[%cacheread 46351] [%cachewrite 13037] Red's chariot dropped to f2, attacking
+the g2 horse and blocking its cover of e1. Black brings the d-file chariot to
+d1, covering both d0 and e1 so the king still cannot move. If Red takes the
+horse on g2, the chariot leaves the f-file and d1f1 follows, threatening h0xf0
+mate. } 21. 车四平三 { [%emt 0:00:30] [%think 983] [%out 1013] [%in 1567]
+[%cacheread 24842] [%cachewrite 0] Red captures the advanced horse, removing a
+key attacker from Black’s assault on the palace. } 车４平６ { [%emt 0:00:07]
+[%think 243] [%out 348] [%in 4] [%cacheread 59388] [%cachewrite 3662] Red took
+the horse on g2, leaving f0 guarded only by the king. Black slides the chariot
+from d1 to f1, supporting the h0 chariot's attack on f0 and still covering e1.
+The threat is h0xf0 checkmate, and the pinned advisor cannot move out of it. }
+22. 车三退二 { [%emt 0:00:40] [%think 1552] [%out 1592] [%in 1173]
+[%cacheread 26406] [%cachewrite 0] Black’s two chariots threaten mate on f0.
+Red interposes the remaining chariot on g0 to block the immediate capture. }
+车８平７ { [%emt 0:00:10] [%think 382] [%out 485] [%in 4] [%cacheread 63050]
+[%cachewrite 563] Red interposed the chariot on g0, but it is unprotected
+because the black chariot on f1 blocks the e2 elephant's path back to g0. Black
+captures it with the h0 chariot, keeping the f0 advisor pinned and renewing the
+threat of g0xf0 checkmate. } 23. 帅五平六 { [%emt 0:00:12] [%think 160]
+[%out 204] [%in 264] [%cacheread 29056] [%cachewrite 0] Black’s chariots
+threaten mate on f0. Red shifts the king to d0, but Black can still force mate
+with the g0 chariot. } 车７平６ { [%emt 0:00:07] [%think 127] [%out 224]
+[%in 4] [%cacheread 63613] [%cachewrite 690] Red's king stepped to d0, leaving
+the f0 advisor without protection. Black captures it with the g0 chariot,
+giving check along the back rank. The f1 chariot covers d1, and no Red piece
+can block on e0 or capture on f0, so this is checkmate. } 0-1
+

@@ -1,4 +1,4 @@
-// 共享评分纯函数模块（viewer/lib/eval.js）单元测试 + 全仓 197 盘入库对局离线方向回归测试。
+// 共享评分纯函数模块（viewer/lib/eval.js）单元测试 + 全仓 205 盘入库对局离线方向回归测试。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -231,14 +231,14 @@ test('computeEvalState：中国象棋红方视角、独立单调饱和映射且�
   assert.equal(formatStepEval({ side: 'w', eval: { before: 'cp 0', after: 'cp -705', wp_before: 50, wp_after: 5 } }, false, 'en').score, '0.00 → -7.05');
 });
 
-test('全仓 197 盘入库对局离线方向回归：113 盘国象 wp_after 与 83 盘中象厘兵零反转、零越界、终局严格对齐 Result', (t) => {
+test('全仓 205 盘入库对局离线方向回归：117 盘国象 wp_after 与 87 盘中象厘兵零反转、零越界、终局严格对齐 Result', (t) => {
   const pgns = execFileSync('git', ['ls-files', '-z', 'runs/'], { cwd: ROOT, maxBuffer: 16 * 1024 * 1024 })
     .toString('utf8')
     .split('\0')
     .filter((f) => /^runs\/(?!quiz-).+\/game\.pgn$/.test(f))
     .sort();
 
-  assert.equal(pgns.length, 197, '入库正式对局应为 197 盘');
+  assert.equal(pgns.length, 205, '入库正式对局应为 205 盘');
 
   let chessGames = 0, chessPlies = 0;
   let xqGames = 0, xqWithAna = 0, xqPlies = 0, noAnaGames = 0;
@@ -354,9 +354,9 @@ test('全仓 197 盘入库对局离线方向回归：113 盘国象 wp_after 与 
     if (rep.kind === 'xiangqi') assert.equal(sEnd.isWinProb, false, `${rel} end`);
   }
 
-  assert.equal(chessGames, 113);
-  assert.equal(xqGames, 84);
-  assert.equal(xqWithAna, 83);
+  assert.equal(chessGames, 117);
+  assert.equal(xqGames, 88);
+  assert.equal(xqWithAna, 87);
   assert.equal(noAnaGames, 1);
-  t.diagnostic(`全仓 197 盘回归通过：国象 ${chessGames} 盘（${chessPlies} 半回合），中象 ${xqWithAna}/${xqGames} 盘带分析（${xqPlies} 半回合），无分析 ${noAnaGames} 盘`);
+  t.diagnostic(`全仓 205 盘回归通过：国象 ${chessGames} 盘（${chessPlies} 半回合），中象 ${xqWithAna}/${xqGames} 盘带分析（${xqPlies} 半回合），无分析 ${noAnaGames} 盘`);
 });

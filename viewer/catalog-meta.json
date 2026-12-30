@@ -2,6 +2,26 @@
   "repoBlobBase": "https://github.com/xiaohuaxi/agi-chess/blob/main/",
   "batchRules": [
     {
+      "prefix": "runs/opus56-xhigh-vs-astra63-max-xq-20261230",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "h2h",
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md"
+    },
+    {
+      "prefix": "runs/opus56-xhigh-vs-astra63-max-20261230",
+      "date": "2026-12-30",
+      "batch": "2026-12-30",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "h2h",
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md"
+    },
+    {
       "prefix": "runs/neon-xhigh-vs-astra63-max-20261217",
       "date": "2026-12-17",
       "batch": "2026-12-17",
@@ -384,6 +404,37 @@
   ],
   "series": [
     {
+      "id": "opus56-xhigh-vs-astra63-max-ch-20261230",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "lang": "en",
+      "protocol": "real",
+      "sessionMode": "session",
+      "sideA": {
+        "raw": "claude:opus",
+        "effort": "xhigh",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 xhigh"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "effort": "max",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/opus56-xhigh-vs-astra63-max-20261230-1",
+        "runs/opus56-xhigh-vs-astra63-max-20261230-2",
+        "runs/opus56-xhigh-vs-astra63-max-20261230-3",
+        "runs/opus56-xhigh-vs-astra63-max-20261230-4"
+      ],
+      "keyBlunders": [
+        { "file": "runs/opus56-xhigh-vs-astra63-max-20261230-2", "ply": 45, "labelZh": "G2 · 23.Ne4??", "labelEn": "G2 · 23.Ne4??" },
+        { "file": "runs/opus56-xhigh-vs-astra63-max-20261230-4", "ply": 69, "labelZh": "G4 · 35.Nxd6??", "labelEn": "G4 · 35.Nxd6??" }
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-chess-20261230.md"
+    },
+    {
       "id": "neon-vs-astra63-20261217",
       "variant": "chess",
       "date": "2026-12-17",
@@ -580,6 +631,37 @@
         { "file": "runs/g5-c-opus-astra", "ply": 85, "labelZh": "G5 · 43.Nc2??", "labelEn": "G5 · 43.Nc2??" }
       ],
       "report": "docs/results/game-opus-vs-astra-1.md"
+    },
+    {
+      "id": "opus56-xhigh-vs-astra63-max-xq-20261230",
+      "variant": "xiangqi",
+      "date": "2026-12-30",
+      "lang": "en",
+      "protocol": "real",
+      "sessionMode": "session",
+      "sideA": {
+        "raw": "claude:opus",
+        "effort": "xhigh",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 xhigh"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "effort": "max",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-1",
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-2",
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-3",
+        "runs/opus56-xhigh-vs-astra63-max-xq-20261230-4"
+      ],
+      "keyBlunders": [
+        { "file": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-1", "ply": 68, "labelZh": "G1 · 34...炮８平５??", "labelEn": "G1 · 34.C8.5??" },
+        { "file": "runs/opus56-xhigh-vs-astra63-max-xq-20261230-3", "ply": 21, "labelZh": "G3 · 11.车四平三??", "labelEn": "G3 · 11.R4.3??" }
+      ],
+      "report": "docs/results/opus56-xhigh-vs-astra63-max-xq-20261230.md"
     },
     {
       "id": "carbon-vs-agy-opus-xq-20261114",

@@ -1,0 +1,122 @@
+{
+ "game": "chess",
+ "sides": {
+  "w": {
+   "player": "codex:gpt-6.3-astra",
+   "plies": 70,
+   "undecided": 60,
+   "blunders": 2,
+   "mistakes": 2,
+   "events": 2,
+   "acpl": 29.6,
+   "acpl_undecided": 34.6,
+   "blunder_rate": 0.0333,
+   "mistake_rate": 0.0333,
+   "lichess": {
+    "Inaccuracy": 2,
+    "Mistake": 0,
+    "Blunder": 2,
+    "Inaccuracy_rate": 0.0286,
+    "Mistake_rate": 0.0,
+    "Blunder_rate": 0.0286,
+    "avg_wp_loss": 1.8
+   },
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 4.0
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 1,
+     "acpl": 29.4
+    },
+    {
+     "range": "31-45",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 1,
+     "acpl": 82.3
+    },
+    {
+     "range": "46-",
+     "plies": 25,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 13.5
+    }
+   ]
+  },
+  "b": {
+   "player": "claude:opus",
+   "plies": 70,
+   "undecided": 60,
+   "blunders": 1,
+   "mistakes": 4,
+   "events": 1,
+   "acpl": 18.4,
+   "acpl_undecided": 21.4,
+   "blunder_rate": 0.0167,
+   "mistake_rate": 0.0667,
+   "lichess": {
+    "Inaccuracy": 3,
+    "Mistake": 2,
+    "Blunder": 1,
+    "Inaccuracy_rate": 0.0429,
+    "Mistake_rate": 0.0286,
+    "Blunder_rate": 0.0143,
+    "avg_wp_loss": 1.2
+   },
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 4.3
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 1,
+     "acpl": 45.5
+    },
+    {
+     "range": "31-45",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 26.5
+    },
+    {
+     "range": "46-",
+     "plies": 25,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 5.6
+    }
+   ]
+  }
+ },
+ "opening_plies": 0,
+ "events_global": 2,
+ "params": {
+  "version": 1,
+  "game": "chess",
+  "engine": "Stockfish 19",
+  "depth": 18,
+  "hash": 64,
+  "threads": 1,
+  "clip": 1000,
+  "big": 250,
+  "mistake": 100,
+  "opening": 0
+ },
+ "plies": 140
+}
