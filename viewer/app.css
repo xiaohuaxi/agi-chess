@@ -1163,10 +1163,11 @@ html.theme-broadcast .eval-readout {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 52px;
+  min-width: 56px;
   height: 22px;
   padding: 0 8px;
   border-radius: 5px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 13.5px;
   font-weight: 700;
   line-height: 1;
@@ -1175,7 +1176,7 @@ html.theme-broadcast .eval-readout {
   box-sizing: border-box;
 }
 html.theme-broadcast #stage.mobile .eval-readout {
-  min-width: 46px;
+  min-width: 50px;
   height: 21px;
   padding: 0 7px;
   font-size: 12.5px;
@@ -2236,7 +2237,7 @@ html.theme-broadcast .eval-readout.adv-red {
 }
 html.theme-broadcast #stage.compact.xq .eval-readout {
   height: 20px;
-  min-width: 48px;
+  min-width: 52px;
   padding: 0 7px;
   font-size: 13px;
 }

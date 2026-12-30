@@ -2239,7 +2239,7 @@ test('短切片真实录屏（国象广播暗场默认）：/rec/<i>/analysis.js
 
 test('棋手条 .think 防抖、零 +0 闪动、上下累计右缘对齐与无增量/引擎降级（compact / wide / mobile）', { skip }, async () => {
   // 1) .compact (540×720)、.wide (1440×900)、.mobile (390×844 默认与 eval=1) 中英文：
-  //    同宽段 .think-main.x 与 .eval-readout.x 零跳动，绝不渲染 +0，上下累计右缘严格对齐
+  //    同宽段 .think-main.x 与 .eval-readout.right/.x 零跳动，绝不渲染 +0，上下累计右缘严格对齐
   const shapeKey = (s) => s.replace(/\d/g, '0');
   const thinkModes = [
     ['compact', 'layout=compact', { viewport: { width: 540, height: 720 } }, 80],
@@ -2263,13 +2263,15 @@ test('棋手条 .think 防抖、零 +0 闪动、上下累计右缘对齐与无�
               const tot = b.querySelector('.think-total');
               const del = b.querySelector('.delta');
               const ev = b.querySelector('.eval-readout');
+              const evRect = ev ? ev.getBoundingClientRect() : null;
               return {
                 totalText: tot?.textContent || '',
                 mainX: main ? main.getBoundingClientRect().x : null,
                 mainRight: main ? main.getBoundingClientRect().right : null,
                 deltaText: del ? del.textContent : null,
                 hasEmptyDelta: Boolean(del && !del.textContent.trim()),
-                evalX: ev ? ev.getBoundingClientRect().x : null,
+                evalX: evRect ? evRect.x : null,
+                evalRight: evRect ? evRect.right : null,
               };
             };
             return { top: read('#bar-top'), bot: read('#bar-bottom') };
@@ -2280,6 +2282,9 @@ test('棋手条 .think 防抖、零 +0 闪动、上下累计右缘对齐与无�
             assert.equal(cur[k].hasEmptyDelta, false, `${modeLabel} ${lang} ply=${p} ${k} 不得渲染空 .delta`);
             if (prev[k] && shapeKey(cur[k].totalText) === shapeKey(prev[k].totalText)) {
               assert.ok(Math.abs(cur[k].mainX - prev[k].mainX) <= 0.5, `${modeLabel} ${lang} ply=${p} ${k} .think-main.x 跳动`);
+              if (cur[k].evalRight !== null && prev[k].evalRight !== null) {
+                assert.ok(Math.abs(cur[k].evalRight - prev[k].evalRight) <= 0.5, `${modeLabel} ${lang} ply=${p} ${k} .eval-readout.right 跳动`);
+              }
               if (cur[k].evalX !== null && prev[k].evalX !== null) {
                 assert.ok(Math.abs(cur[k].evalX - prev[k].evalX) <= 0.5, `${modeLabel} ${lang} ply=${p} ${k} .eval-readout.x 跳动`);
               }

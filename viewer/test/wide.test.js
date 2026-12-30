@@ -315,24 +315,65 @@ test('宽版零纵跳与棋盘零 24px 跳动（1440×900 / 1280×760 / 1024×70
         assert.ok(Math.abs(reopened.noteH - noteBefore) <= 0.5);
         assert.ok(Math.abs(reopened.movesH - 124) <= 0.5);
 
-        // 长评步 ply=142：验证 .why-warn 默认折叠 + .has-more 渐隐提示滚到底部自动消除
+        // 长评步 ply=142：验证 .why-warn 默认折叠，点击展开触发 toggle 后必溢出并点亮 .has-more，滚底自动消除
+        await page.evaluate(() => window.viewer.show(0, 142));
+        const initState = await page.evaluate(() => {
+          const det = document.querySelector('#s-note details.why-warn');
+          return { hasDet: !!det, detOpen: det?.open };
+        });
+        assert.equal(initState.hasDet, true);
+        assert.equal(initState.detOpen, false);
+
+        await page.click('#s-note details.why-warn > summary');
+        await page.waitForFunction(() => {
+          const note = document.getElementById('s-note');
+          const body = note?.querySelector('.n-body');
+          const det = note?.querySelector('details.why-warn');
+          return Boolean(det?.open && body && body.scrollHeight > body.clientHeight + 4 && note.classList.contains('has-more'));
+        });
+        const expandedState = await page.evaluate(() => {
+          const note = document.getElementById('s-note');
+          const body = note.querySelector('.n-body');
+          const det = note.querySelector('details.why-warn');
+          const overflows = body.scrollHeight > body.clientHeight + 4;
+          const beforeMore = note.classList.contains('has-more');
+          body.scrollTop = body.scrollHeight;
+          body.dispatchEvent(new Event('scroll'));
+          return {
+            detOpen: det?.open,
+            overflows,
+            beforeMore,
+            afterMore: note.classList.contains('has-more'),
+          };
+        });
+        assert.equal(expandedState.detOpen, true);
+        assert.equal(expandedState.overflows, true);
+        assert.equal(expandedState.beforeMore, true);
+        assert.equal(expandedState.afterMore, false);
+      }
+
+      // 1024×700 较矮视口下，ply=142 即使折叠 .why-warn 也跨平台稳定溢出：验证默认 .has-more 与滚底消除
+      if (label === 'single-1024') {
         await page.evaluate(() => window.viewer.show(0, 142));
         const longState = await page.evaluate(() => {
           const note = document.getElementById('s-note');
           const body = note.querySelector('.n-body');
           const det = note.querySelector('details.why-warn');
+          const overflowPx = body.scrollHeight - body.clientHeight;
           const beforeMore = note.classList.contains('has-more');
           body.scrollTop = body.scrollHeight;
           body.dispatchEvent(new Event('scroll'));
           return {
             hasDet: !!det,
             detOpen: det?.open,
+            overflowPx,
             beforeMore,
             afterMore: note.classList.contains('has-more'),
           };
         });
         assert.equal(longState.hasDet, true);
         assert.equal(longState.detOpen, false);
+        assert.ok(longState.overflowPx > 4, `single-1024 ply=142 预期必然溢出：overflowPx=${longState.overflowPx}`);
         assert.equal(longState.beforeMore, true);
         assert.equal(longState.afterMore, false);
       }
