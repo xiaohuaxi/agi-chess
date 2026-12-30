@@ -548,19 +548,31 @@ test('S5：特殊归档局（唯一无分析局 + 重试告警局 + 随机/引�
     assert.match(await page.evaluate(() => document.querySelector('#s-note .n-eval')?.textContent || ''), /R2\+6/);
     assert.equal(await page.evaluate(() => document.querySelectorAll('#board-xq svg text').length), 0);
 
-    // 3) 重试告警局 ply=70：.why-warn 与 .why-body 分段可见、棋盘实际落子 Rf6
+    // 3) 重试告警局 ply=70：.why-warn 折叠摘要与 .why-body 分段可见、点击展开完整原文、棋盘实际落子 Rf6
     await page.goto(`${pagesBase}?files=runs/neon-xhigh-vs-carbon-high-20261119-2&ply=70&lang=en`);
     await page.evaluate(() => window.viewer.ready);
-    const warn70 = await page.evaluate(() => ({
-      warnVisible: [...document.querySelectorAll('#s-note .why-warn')].some((e) => e.getBoundingClientRect().height > 0),
-      bodyVisible: [...document.querySelectorAll('#s-note .why-body')].some((e) => e.getBoundingClientRect().height > 0),
-      head: document.querySelector('#s-note .n-head')?.firstChild?.textContent || '',
-      f6Piece: document.querySelector('#board-chess .pieces [data-square="f6"]')?.getAttribute('data-piece') || '',
-    }));
+    const warn70 = await page.evaluate(() => {
+      const det = document.querySelector('#s-note details.why-warn');
+      return {
+        warnVisible: [...document.querySelectorAll('#s-note .why-warn')].some((e) => e.getBoundingClientRect().height > 0),
+        defaultClosed: Boolean(det && !det.open),
+        bodyVisible: [...document.querySelectorAll('#s-note .why-body')].some((e) => e.getBoundingClientRect().height > 0),
+        head: document.querySelector('#s-note .n-head')?.firstChild?.textContent || '',
+        f6Piece: document.querySelector('#board-chess .pieces [data-square="f6"]')?.getAttribute('data-piece') || '',
+      };
+    });
     assert.equal(warn70.warnVisible, true);
+    assert.equal(warn70.defaultClosed, true);
     assert.equal(warn70.bodyVisible, true);
     assert.match(warn70.head, /35\.\.\. Rf6/);
     assert.equal(warn70.f6Piece, 'br');
+    await page.click('#s-note details.why-warn > summary');
+    const warnExpanded = await page.evaluate(() => ({
+      open: Boolean(document.querySelector('#s-note details.why-warn')?.open),
+      text: document.querySelector('#s-note .why-warn-text')?.textContent || '',
+    }));
+    assert.equal(warnExpanded.open, true);
+    assert.match(warnExpanded.text, /⚠ /);
 
     // 4) vs Random：中文「随机棋手」↔ 英文「Random」
     await page.goto(`${pagesBase}?files=${randomGame.dir}`);
@@ -734,7 +746,7 @@ test('S7：移动端视觉防裁切与几何硬断言（360×740 & 375×667）�
         };
       });
       assert.equal(r.overflow, false, `reader ${vp.width} overflow`);
-      assert.ok(r.rowH > 0 && r.movesClientH === 8 * r.rowH && r.movesScrollTop % r.rowH === 0, `moves align ${vp.width}: ${JSON.stringify(r)}`);
+      assert.ok(r.rowH > 0 && r.movesClientH === 4 * r.rowH && r.movesScrollTop % r.rowH === 0, `moves align ${vp.width}: ${JSON.stringify(r)}`);
       assert.ok(r.boardBottom <= r.ctrlTop + 1, `board overlaps ctrl ${vp.width}`);
       assert.ok(r.botScrollW <= r.botClientW + 1, `longname bar overflow ${vp.width}`);
       assert.ok(r.effRight <= r.botRight + 0.5, `effort clips right ${vp.width}`);

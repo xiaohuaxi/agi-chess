@@ -80,3 +80,44 @@ export function splitWarnings(text) {
   if (pos < s.length) out.push({ warn: false, text: s.slice(pos) });
   return out;
 }
+
+// 连续通道重试告警归组，保留正文与告警的原始先后顺序，供 <details class="why-warn"> 折叠渲染。
+export function groupWarningSegments(text) {
+  const segs = splitWarnings(text);
+  const out = [];
+  for (const s of segs) {
+    if (s.warn) {
+      const prev = out[out.length - 1];
+      if (prev && prev.warn) prev.items.push(s.text);
+      else out.push({ warn: true, items: [s.text] });
+    } else {
+      out.push(s);
+    }
+  }
+  return out;
+}
+
+// 收集对局中所有引擎大错（$4 / ??）的 1-based 半回合号。
+export function blunderPlies(moves, totalPlies = moves?.length || 0) {
+  const out = [];
+  const limit = Math.min(totalPlies, moves?.length || 0);
+  for (let i = 0; i < limit; i++) {
+    if (moves[i]?.nags?.includes(4)) out.push(i + 1);
+  }
+  return out;
+}
+
+// 查找相对当前 ply 最近的前一个（dir < 0）或后一个（dir > 0）恶手半回合号；无目标返回 null。
+export function nearestBlunder(blunders, ply, dir) {
+  if (!blunders?.length) return null;
+  if (dir < 0) {
+    for (let i = blunders.length - 1; i >= 0; i--) {
+      if (blunders[i] < ply) return blunders[i];
+    }
+    return null;
+  }
+  for (let i = 0; i < blunders.length; i++) {
+    if (blunders[i] > ply) return blunders[i];
+  }
+  return null;
+}

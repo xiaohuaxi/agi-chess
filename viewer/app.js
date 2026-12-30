@@ -26,7 +26,7 @@ import { decodeText, moveNote } from './lib/pgn.js';
 import { loadGamesWithAnalysis } from './lib/replay.js';
 import { displayPlayer, playerOf, fullName, startMoveNumber, fmtTokens, thinkTotals, points, scoresBefore, fmtScore, resultParts, resultText, totals, matchTrail } from './lib/match.js';
 import { computeEvalState } from './lib/eval.js';
-import { formatStepEval, moveRows, nagLabel, noteItems, splitWarnings } from './lib/panel.js';
+import { blunderPlies, formatStepEval, groupWarningSegments, moveRows, nagLabel, nearestBlunder, noteItems } from './lib/panel.js';
 import { INTRO_HOLD, playOptions, sequence } from './lib/play.js';
 import { T, langOf, parseNames } from './lib/i18n.js';
 import { VIEWER_DIR, SITE_ROOT, pageHref, consumeReturnContext, persistReturnForReload, clearReturnContext, buildBackHref, withAssetVer } from './lib/nav.js';
@@ -172,8 +172,9 @@ function parseGames(inputs) {
     const notes = game.moves.slice(0, rep.steps.length).map(moveNote);
     const startTurn = rep.kind === 'xiangqi'
       ? (/\sb(\s|$)/.test(rep.start) ? 'b' : 'w')
-      : rep.start.split(' ')[1];
-    return { game, rep, notes, startTurn, tokens: thinkTotals(notes), xiangqi: rep.kind === 'xiangqi' };
+      : (rep.start.split(' ')[1] === 'b' ? 'b' : 'w');
+    const hasAnalysis = rep.steps.some((st) => Boolean(st.eval));
+    return { game, rep, notes, startTurn, tokens: thinkTotals(notes, startTurn), xiangqi: rep.kind === 'xiangqi', hasAnalysis };
   });
 }
 
@@ -208,10 +209,12 @@ function frameData(games, gi, ply, final = true) {
         mate: mate && j === ply - 1,
       };
     }
+    const anyPosDelta = tokens.hasPos.w || tokens.hasPos.b;
+    const rawDelta = ply > 0 && steps[ply - 1].side === s ? notes[ply - 1].cmds.think : undefined;
     const think = tokens.has[s] ? {
       total: fmtTokens(tokens.think[s][ply]),
-      delta: ply > 0 && steps[ply - 1].side === s && notes[ply - 1].cmds.think !== undefined
-        ? '+' + fmtTokens(notes[ply - 1].cmds.think) : null,
+      delta: rawDelta > 0 ? '+' + fmtTokens(rawDelta) : null,
+      hasDeltaSlot: anyPosDelta,
     } : null;
     const score = match ? fmtScore((before[p.key] || 0) + (pts ? pts[s] : 0)) : null;
     return { ...p, disc: s === 'w' ? (xiangqi ? 'red' : 'white') : 'black', move, think, score,
@@ -266,6 +269,15 @@ function fitMiddle(span, full) {
   }
 }
 
+function makeThinkEl(think) {
+  const t = h('span', 'think' + (think.hasDeltaSlot ? '' : ' no-delta-slot'));
+  const main = h('span', 'think-main');
+  main.append(h('span', 'think-lbl', L.thinking), h('span', 'think-total', think.total));
+  t.append(main);
+  if (think.delta) t.append(h('span', 'delta', think.delta));
+  return t;
+}
+
 function renderBar(el, d, evalBadge = null) {
   el.className = 'bar' + (d.active ? ' active' : '') + (d.won ? ' done' : '');
   const row1 = h('div', 'row1');
@@ -286,16 +298,10 @@ function renderBar(el, d, evalBadge = null) {
   if (evalBadge) {
     const right = h('span', 'row2-right');
     right.append(h('span', `eval-readout ${evalBadge.cls}`, evalBadge.text));
-    if (d.think) {
-      const t = h('span', 'think', L.thinking + ' ' + d.think.total);
-      if (d.think.delta) t.append(h('span', 'delta', d.think.delta));
-      right.append(t);
-    }
+    if (d.think) right.append(makeThinkEl(d.think));
     row2.append(right);
   } else if (d.think) {
-    const t = h('span', 'think', L.thinking + ' ' + d.think.total);
-    if (d.think.delta) t.append(h('span', 'delta', d.think.delta));
-    row2.append(t);
+    row2.append(makeThinkEl(d.think));
   }
   el.replaceChildren(row1, row2);
   fitMiddle(name, d.name);
@@ -620,7 +626,8 @@ function showTitle(gi) {
 
 // ---------------------------------------------------------------- 宽版右栏 / 手机面板与导航链接
 // 换了一盘（或换了棋谱）才重建对局信息和着法列表；同一盘里走动只改高亮和下面的评注。
-let side = { games: null, gi: -1, hasNav: false, backKey: '', showPiecesToggle: false, showXqStyleToggle: false, cells: new Map() };
+let side = { games: null, gi: -1, hasNav: false, backKey: '', showPiecesToggle: false, showXqStyleToggle: false, cells: new Map(), jump: null };
+let movesCollapsed = false;
 let hasUrlFiles = false;
 let manualStepped = false;
 let urlTimer = null;
@@ -722,7 +729,7 @@ function renderSide(gi, ply, final) {
     || side.showPiecesToggle !== showPiecesToggle
     || side.showXqStyleToggle !== showXqStyleToggle
   ) {
-    side = { games, gi, hasNav: wantNav, backKey, showPiecesToggle, showXqStyleToggle, cells: new Map() };
+    side = { games, gi, hasNav: wantNav, backKey, showPiecesToggle, showXqStyleToggle, cells: new Map(), jump: null };
     // 对局信息：棋种（保持第一个 span 为棋种名）、第几局（多盘时是下拉框，可以换盘）、末尾导航与中英切换
     const head = [h('span', null, xiangqi ? L.xiangqi : L.chess)];
     if (games.length > 1) {
@@ -833,11 +840,18 @@ function renderSide(gi, ply, final) {
     }
     list.push(h('div', 'end', res));
     $('s-moves').replaceChildren(...list);
+    const titleEl = $('s-moves-wrap')?.querySelector('.moves-title');
+    if (titleEl) titleEl.textContent = L.movesTitle;
+    const countEl = $('s-moves-wrap')?.querySelector('.moves-count');
+    if (countEl) countEl.textContent = L.movesPlies(steps.length);
+    syncMovesCollapse();
+    side.jump = buildJumpBar(g);
   }
   const sel = $('s-game');
   if (sel) sel.value = gi;
-  // 先更新 #s-note 再量 #s-moves 高度与滚动位置，避免首帧 #s-note 撑高后挤矮 #s-moves 导致当前步落出可视区
+  updateJumpBar(ply);
   $('s-note').replaceChildren(...noteView(g, ply, final));
+  syncNoteMore();
   for (const c of $('s-moves').querySelectorAll('.cur')) c.classList.remove('cur');
   const cell = side.cells.get(ply);
   if (cell) {
@@ -847,92 +861,273 @@ function renderSide(gi, ply, final) {
   syncNavLinks();
 }
 
-function ensureMoveVisible(ply = pos.ply) {
-  const cell = side.cells.get(ply);
-  const box = $('s-moves');
-  if (!cell || !box || box.clientHeight <= 0) return;
-  if (layoutMode === 'mobile') {
-    const row = cell.closest('.r') || cell;
-    const rTop = row.offsetTop, rBot = rTop + row.offsetHeight;
-    if (rTop < box.scrollTop) box.scrollTop = rTop;
-    else if (rBot > box.scrollTop + box.clientHeight) box.scrollTop = rBot - box.clientHeight;
-    return;
+function svgEl(tag, attrs = {}) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+}
+
+// 全局进度 + 局势折线 + 恶手快跳条（单盘初始化构建一次静态 SVG，切步仅移动游标与更新按钮禁用态）
+function buildJumpBar(g) {
+  cancelScrub(true);
+  const total = g.rep.steps.length;
+  const pts = [];
+  for (let p = 0; p <= total; p++) {
+    const st = computeEvalState(g, p, { applyResult: false });
+    pts.push(st.available ? st.firstPct : null);
   }
-  const br = box.getBoundingClientRect();
-  const cr = cell.getBoundingClientRect();
-  const visTop = br.top + box.clientTop;
-  const visBot = visTop + box.clientHeight;
-  const pad = Math.min(8, Math.max(0, Math.floor((box.clientHeight - cr.height) / 2)));
-  if (cr.top < visTop + pad) {
-    box.scrollTop = Math.max(0, box.scrollTop - (visTop + pad - cr.top));
-  } else if (cr.bottom > visBot - pad) {
-    box.scrollTop += cr.bottom - (visBot - pad);
+  const hasEval = total > 0 && pts.some((v) => v !== null);
+  const blunders = blunderPlies(g.game.moves, total);
+
+  const plyWrap = h('span', 'j-ply');
+  const curEl = h('b', 'j-cur', '0');
+  plyWrap.append(curEl, h('span', 'j-sep', ` / ${total}`));
+
+  const track = h('div', 'j-track' + (hasEval ? ' has-eval' : ' no-eval'));
+  track.setAttribute('role', 'slider');
+  track.setAttribute('tabindex', '0');
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', String(total));
+  track.setAttribute('aria-valuenow', '0');
+  track.setAttribute('aria-label', L.jumpAria);
+  track.addEventListener('lostpointercapture', (e) => {
+    if (scrubTrack !== track) return;
+    if (typeof e.pointerId === 'number' && scrubPointerId !== null && e.pointerId !== scrubPointerId) return;
+    cancelScrub(false);
+  });
+
+  let cursorLine = null, progFill = null, progThumb = null;
+  if (hasEval) {
+    const W = 200, H = 22, PAD = 2, SPAN = H - 2 * PAD;
+    const xOf = (p) => (p / total) * W;
+    const yOf = (pct) => PAD + (1 - pct / 100) * SPAN;
+    const svg = svgEl('svg', { class: 'j-svg', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    svg.append(svgEl('line', { class: 'j-mid', x1: 0, y1: H / 2, x2: W, y2: H / 2, 'vector-effect': 'non-scaling-stroke' }));
+
+    let seg = [];
+    const flush = () => {
+      if (!seg.length) return;
+      if (seg.length === 1) {
+        const [x, y] = seg[0];
+        svg.append(svgEl('line', { class: 'j-line', x1: Math.max(0, x - 0.8).toFixed(2), y1: y.toFixed(2), x2: Math.min(W, x + 0.8).toFixed(2), y2: y.toFixed(2), 'vector-effect': 'non-scaling-stroke' }));
+      } else {
+        const lineD = seg.map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+        const areaD = `${lineD} L${seg[seg.length - 1][0].toFixed(2)},${(H - PAD).toFixed(2)} L${seg[0][0].toFixed(2)},${(H - PAD).toFixed(2)} Z`;
+        svg.append(svgEl('path', { class: 'j-area', d: areaD }));
+        svg.append(svgEl('path', { class: 'j-line', d: lineD, 'vector-effect': 'non-scaling-stroke' }));
+      }
+      seg = [];
+    };
+    for (let p = 0; p <= total; p++) {
+      if (pts[p] !== null) seg.push([xOf(p), yOf(pts[p])]);
+      else flush();
+    }
+    flush();
+
+    cursorLine = svgEl('line', { class: 'j-cursor', x1: 0, y1: 1, x2: 0, y2: H - 1, 'vector-effect': 'non-scaling-stroke' });
+    svg.append(cursorLine);
+    track.append(svg);
+
+    for (const bp of blunders) {
+      const dot = h('span', 'j-dot');
+      dot.dataset.ply = String(bp);
+      dot.style.left = `${((bp / total) * 100).toFixed(3)}%`;
+      dot.style.top = `${(pts[bp] !== null ? yOf(pts[bp]) : H / 2).toFixed(2)}px`;
+      track.append(dot);
+    }
+  } else {
+    const prog = h('div', 'j-prog');
+    const rail = h('div', 'j-prog-rail');
+    progFill = h('div', 'j-prog-fill');
+    rail.append(progFill);
+    progThumb = h('span', 'j-prog-thumb');
+    prog.append(rail, progThumb);
+    track.append(prog);
+    if (total > 0) {
+      for (const bp of blunders) {
+        const dot = h('span', 'j-dot j-dot-prog');
+        dot.dataset.ply = String(bp);
+        dot.style.left = `${((bp / total) * 100).toFixed(3)}%`;
+        track.append(dot);
+      }
+    }
+  }
+
+  const bWrap = h('div', 'j-blunders');
+  bWrap.hidden = blunders.length === 0;
+  const prevBtn = h('button', 'j-btn j-bprev', '◀');
+  prevBtn.type = 'button';
+  prevBtn.dataset.jact = 'prev-blunder';
+  prevBtn.title = L.prevBlunder;
+  prevBtn.setAttribute('aria-label', L.prevBlunder);
+  const bLbl = h('span', 'j-blbl', '??');
+  bLbl.setAttribute('aria-hidden', 'true');
+  const nextBtn = h('button', 'j-btn j-bnext', '▶');
+  nextBtn.type = 'button';
+  nextBtn.dataset.jact = 'next-blunder';
+  nextBtn.title = L.nextBlunder;
+  nextBtn.setAttribute('aria-label', L.nextBlunder);
+  bWrap.append(prevBtn, bLbl, nextBtn);
+
+  $('s-jump').replaceChildren(plyWrap, track, bWrap);
+  return { total, ply: 0, hasEval, blunders, plyWrap, curEl, track, cursorLine, progFill, progThumb, prevBtn, nextBtn };
+}
+
+function updateJumpBar(ply) {
+  const j = side.jump;
+  if (!j) return;
+  const clamped = Math.max(0, Math.min(j.total, ply));
+  j.ply = clamped;
+  j.curEl.textContent = String(clamped);
+  j.plyWrap.setAttribute('aria-label', L.plyOf(clamped, j.total));
+  j.track.setAttribute('aria-valuenow', String(clamped));
+  const ratio = j.total > 0 ? clamped / j.total : 0;
+  if (j.cursorLine) {
+    const x = (ratio * 200).toFixed(2);
+    j.cursorLine.setAttribute('x1', x);
+    j.cursorLine.setAttribute('x2', x);
+  }
+  if (j.progFill && j.progThumb) {
+    const pct = `${(ratio * 100).toFixed(3)}%`;
+    j.progFill.style.width = pct;
+    j.progThumb.style.left = pct;
+  }
+  if (j.blunders.length) {
+    j.prevBtn.disabled = nearestBlunder(j.blunders, clamped, -1) === null;
+    j.nextBtn.disabled = nearestBlunder(j.blunders, clamped, 1) === null;
   }
 }
 
-// 当前这步的评注：记谱、标注、谁走的；各项数字（带中文标签）；理由文字；不认识的命令原样列出。
-function noteView(g, ply, final) {
-  const { game, rep, notes, startTurn, xiangqi } = g;
-  if (ply === 0) {
-    const kids = [h('div', 'n-head', L.startPos)];
-    if (game.pre.length) kids.push(h('div', 'lbl', L.comment), h('div', 'why', game.pre.join('\n')));
-    return kids;
+function syncMovesCollapse() {
+  const wrap = $('s-moves-wrap');
+  const box = $('s-moves');
+  const btn = $('s-moves-toggle');
+  if (!wrap || !box || !btn) return;
+  wrap.classList.toggle('collapsed', movesCollapsed);
+  box.hidden = movesCollapsed;
+  btn.textContent = movesCollapsed ? L.movesExpand : L.movesCollapse;
+  btn.setAttribute('aria-expanded', String(!movesCollapsed));
+}
+
+function syncNoteMore() {
+  const note = $('s-note');
+  const body = note?.querySelector('.n-body');
+  if (!note || !body) {
+    note?.classList.remove('has-more');
+    return;
   }
+  const more = body.scrollHeight - body.clientHeight - body.scrollTop > 4;
+  note.classList.toggle('has-more', more);
+}
+
+function ensureMoveVisible(ply = pos.ply) {
+  if (movesCollapsed) return;
+  const cell = side.cells.get(ply);
+  const box = $('s-moves');
+  if (!cell || !box || box.clientHeight <= 0) return;
+  const row = cell.closest('.r') || cell;
+  const rTop = row.offsetTop, rBot = rTop + row.offsetHeight;
+  if (rTop < box.scrollTop) box.scrollTop = rTop;
+  else if (rBot > box.scrollTop + box.clientHeight) box.scrollTop = rBot - box.clientHeight;
+}
+
+// 当前这步的评注：固定顶栏（.n-top：着法/标注/异常徽章/棋手 + 单行 .n-eval）与独立滚动主体（.n-body：首行理由、可展开通道告警、元数据尾注）。
+function noteView(g, ply, final) {
+  const { game, rep, notes, startTurn, xiangqi, hasAnalysis } = g;
+  const top = h('div', 'n-top');
+  const body = h('div', 'n-body');
+
+  if (ply === 0) {
+    const head = h('div', 'n-head');
+    head.append(h('span', 'n-mv', L.startPos));
+    top.append(head);
+    if (hasAnalysis) {
+      const evalBox = h('div', 'n-eval n-eval-empty');
+      evalBox.setAttribute('aria-hidden', 'true');
+      evalBox.append(h('span', 'ev-k', '—'));
+      top.append(evalBox);
+    }
+    if (game.pre.length) body.append(h('div', 'why', game.pre.join('\n')));
+    return [top, body];
+  }
+
   const st = rep.steps[ply - 1], note = notes[ply - 1], move = game.moves[ply - 1];
   const no = startMoveNumber(game) + Math.floor((ply - 1 + (startTurn === 'b' ? 1 : 0)) / 2);
   const text = xiangqi ? (LANG === 'en' ? st.wxf : st.text) : st.san;
-  const head = h('div', 'n-head', `${no}${st.side === 'w' || xiangqi ? '.' : '...'} ${text}`);   // 象棋黑方不带省略号
+  const head = h('div', 'n-head');
+  head.append(h('span', 'n-mv', `${no}${st.side === 'w' || xiangqi ? '.' : '...'} ${text}`));   // 象棋黑方不带省略号
   for (const n of move.nags) head.append(h('span', 'nag' + ([2, 4, 6].includes(n) ? ' bad' : [1, 3, 5].includes(n) ? ' good' : ''), nagLabel(n, LANG)));
   if (st.check) {
     const mateTag = isMateStep(game, rep.steps, ply - 1, xiangqi);
     head.append(h('span', 'nag bad', mateTag ? L.checkmate : L.check));
   }
+  const anomParts = [];
+  if (note.cmds.illegal > 0) anomParts.push(L.anomIllegal(note.cmds.illegal));
+  if (note.cmds.flagged > 0) anomParts.push(L.anomFlagged(note.cmds.flagged));
+  if (note.cmds.empty > 0) anomParts.push(L.anomEmpty(note.cmds.empty));
+  if (anomParts.length) head.append(h('span', 'n-anom', anomParts.join(' · ')));
   const p = plFor(game, st.side);
   head.append(h('span', 'who', p.name + (p.effort ? ' +' + p.effort : '')));
-  const kids = [head];
+  top.append(head);
+
   const ev = formatStepEval(st, xiangqi, LANG);
-  if (ev) {
-    const evalBox = h('div', 'n-eval');
-    const addEv = (cls, kText, vText, strong = false) => {
-      const item = h('span', 'ev-item' + (cls ? ' ' + cls : ''));
-      item.append(h('span', 'ev-k', kText), ' ', h(strong ? 'b' : 'span', 'ev-v', vText));
-      evalBox.append(item);
-    };
-    if (ev.score) addEv('', ev.scoreLabel, ev.score, true);
-    if (ev.wp) addEv('', ev.wpLabel, ev.wp, false);
-    if (ev.best) addEv('ev-best', ev.bestLabel, ev.best, true);
-    kids.push(evalBox);
+  if (hasAnalysis) {
+    if (ev) {
+      const evalBox = h('div', 'n-eval');
+      const addEv = (cls, kText, vText, strong = false) => {
+        const item = h('span', 'ev-item' + (cls ? ' ' + cls : ''));
+        item.append(h('span', 'ev-k', kText), ' ', h(strong ? 'b' : 'span', 'ev-v', vText));
+        evalBox.append(item);
+      };
+      if (ev.score) addEv('', ev.scoreLabel, ev.score, true);
+      if (ev.wp) addEv('', ev.wpLabel, ev.wp, false);
+      if (ev.best) addEv('ev-best', ev.bestLabel, ev.best, true);
+      top.append(evalBox);
+    } else {
+      const evalBox = h('div', 'n-eval n-eval-empty');
+      evalBox.setAttribute('aria-hidden', 'true');
+      evalBox.append(h('span', 'ev-k', '—'));
+      top.append(evalBox);
+    }
   }
+
   const items = noteItems(note, LANG);
+  if (note.text) {
+    const groups = groupWarningSegments(note.text);
+    if (groups.some((s) => s.warn)) {
+      const whyWrap = h('div', 'why why-split');
+      for (const grp of groups) {
+        if (grp.warn) {
+          const det = h('details', 'why-warn');
+          det.append(h('summary', null, L.warnSummary(grp.items.length)));
+          const warnBody = h('div', 'why-warn-body');
+          for (const msg of grp.items) warnBody.append(h('div', 'why-warn-text', msg));
+          det.append(warnBody);
+          whyWrap.append(det);
+        } else {
+          whyWrap.append(h('div', 'why-body', grp.text));
+        }
+      }
+      body.append(whyWrap);
+    } else {
+      body.append(h('div', 'why', note.text));
+    }
+  }
+  if (note.unknown.length) body.append(h('div', 'lbl', L.otherCmds), h('div', 'raw', note.unknown.join(' ')));
+  if (!ev && !items.length && !note.text && !note.unknown.length) body.append(h('div', 'none', L.noNote));
+  if (final && ply === rep.steps.length) {
+    const r = rep.error ? L.unreadable(rep.error.ply, rep.error.text) : resultText(game, xiangqi, LANG);
+    if (r) body.append(h('div', 'lbl', L.finalLbl), h('div', 'n-final', r));
+  }
   if (items.length) {
     const dl = h('dl');
     for (const it of items) {
       dl.append(h('dt', null, it.label));
       dl.append(h('dd', ['illegal', 'flagged', 'empty'].includes(it.key) && it.value !== '0' ? 'warn' : null, it.value));
     }
-    kids.push(dl);
+    body.append(dl);
   }
-  if (note.text) {
-    kids.push(h('div', 'lbl', L.reason));
-    const segs = splitWarnings(note.text);
-    if (segs.some((s) => s.warn)) {
-      const whyWrap = h('div', 'why why-split');
-      segs.forEach((s, idx) => {
-        if (idx > 0) whyWrap.append(' ');
-        whyWrap.append(h('div', s.warn ? 'why-warn' : 'why-body', s.text));
-      });
-      kids.push(whyWrap);
-    } else {
-      kids.push(h('div', 'why', note.text));
-    }
-  }
-  if (note.unknown.length) kids.push(h('div', 'lbl', L.otherCmds), h('div', 'raw', note.unknown.join(' ')));
-  if (!ev && !items.length && !note.text && !note.unknown.length) kids.push(h('div', 'none', L.noNote));
-  if (final && ply === rep.steps.length) {
-    const r = rep.error ? L.unreadable(rep.error.ply, rep.error.text) : resultText(game, xiangqi, LANG);
-    if (r) kids.push(h('div', 'lbl', L.finalLbl), h('div', null, r));
-  }
-  return kids;
+  return [top, body];
 }
 
 let games = [];
@@ -1019,6 +1214,7 @@ async function show(gi, ply, opts = {}) {
   const badges = evalBadgesForBars(evalState, d.xiangqi);
   $('strip').hidden = !d.strip;
   $('strip').textContent = d.strip || '';
+  $('stage').classList.toggle('single', games.length <= 1);
   renderBar($('bar-top'), d.top, badges.top);
   renderBar($('bar-bottom'), d.bottom, badges.bottom);
   $('board-chess').hidden = d.xiangqi;
@@ -1033,13 +1229,18 @@ async function show(gi, ply, opts = {}) {
   if (opts.title) showTitle(gi);
   if (hasSide()) renderSide(gi, ply, opts.final ?? true);
   await document.fonts.ready;
-  // 字体就绪后再对齐一次当前着法可见区与终局横幅水平中心，防止字形宽度/高度回流造成半行裁切
-  if (hasSide()) ensureMoveVisible(ply);
+  // 字体就绪后再对齐一次当前着法可见区、评注渐隐状态与终局横幅水平中心，防止字形宽度/高度回流造成半行裁切
+  if (hasSide()) {
+    ensureMoveVisible(ply);
+    syncNoteMore();
+  }
   syncBannerPosition(d.xiangqi);
   await frames(2);
 }
 
 async function intro() {
+  cancelScrub(true);
+  want = null;
   boards.chess?.moves.stop();
   boards.xq?.moves.stop();
   stopEvalAnim(true);
@@ -1059,6 +1260,8 @@ async function intro() {
 }
 
 async function summary() {
+  cancelScrub(true);
+  want = null;
   boards.chess?.moves.stop();
   boards.xq?.moves.stop();
   stopEvalAnim(true);
@@ -1170,6 +1373,39 @@ function syncPlay() {
 // 先停下自动播放，画「第 gi 盘走完 ply 个半回合」（走完最后一步时带终局横幅），再把播放位置对到这一格，
 // 之后按播放就从这里往下。want 是最近一次要去的位置：连按方向键时按它累加，不等上一格画完。
 let want = null;
+let pendingScrub = null;      // 进度条拖动 / 滑块连按的最新待渲染目标（latest-wins coalescing）
+let scrubQueued = false;
+let scrubEpoch = 0;
+let scrubPromise = Promise.resolve();
+let scrubPointerId = null;
+let scrubTrack = null;
+let lastDragPly = -1;
+let layoutRedrawPending = false;
+
+function cancelScrub(dropPending = false) {
+  if (scrubTrack && scrubPointerId !== null) {
+    try {
+      if (scrubTrack.hasPointerCapture?.(scrubPointerId)) {
+        scrubTrack.releasePointerCapture(scrubPointerId);
+      }
+    } catch { /* 节点已断开或合成事件时忽略 */ }
+  }
+  scrubPointerId = null;
+  scrubTrack = null;
+  lastDragPly = -1;
+  if (dropPending) {
+    if (want === pendingScrub) want = null;
+    pendingScrub = null;
+    scrubEpoch++;
+    scrubQueued = false;
+  }
+}
+
+function jumpCurrentPly() {
+  if (!side.jump) return 0;
+  if (want && want.gi === side.gi) return Math.max(0, Math.min(side.jump.total, want.ply));
+  return side.jump.ply;
+}
 
 function seqIndex(gi, ply) {
   let at = -1;                     // 同一位置有几格时取最后一格：开局有标题格（title=1 时）和开局格，最后一步有走子格和结果格
@@ -1177,9 +1413,52 @@ function seqIndex(gi, ply) {
   return at;
 }
 
+function scrubTo(gi, ply) {
+  if (!games.length) return Promise.resolve();
+  pause();
+  gi = Math.max(0, Math.min(games.length - 1, gi));
+  ply = Math.max(0, Math.min(games[gi].rep.steps.length, ply));
+  const target = { gi, ply, final: true };
+  pendingScrub = target;
+  want = target;
+  if (scrubQueued) return scrubPromise.catch(() => {});
+  scrubQueued = true;
+  const myEpoch = scrubEpoch;
+  const p = chain.then(async () => {
+    let lastTarget = null;
+    try {
+      while (myEpoch === scrubEpoch && pendingScrub) {
+        const nextTarget = pendingScrub;
+        pendingScrub = null;
+        lastTarget = nextTarget;
+        if (!games.length) break;
+        const tGi = Math.max(0, Math.min(games.length - 1, nextTarget.gi));
+        const tPly = Math.max(0, Math.min(games[tGi].rep.steps.length, nextTarget.ply));
+        await show(tGi, tPly, { anim: 0 });
+        if (myEpoch !== scrubEpoch) break;
+        cur = seqIndex(tGi, tPly);
+        setDone(false);
+        if (!REC && hasUrlFiles) {
+          manualStepped = true;
+          syncNavLinks();
+          scheduleReplaceUrl();
+        }
+        if (want === nextTarget) want = null;
+      }
+    } finally {
+      if (myEpoch === scrubEpoch) scrubQueued = false;
+      if (lastTarget && want === lastTarget && !pendingScrub) want = null;
+    }
+  });
+  scrubPromise = p;
+  chain = p.catch(() => {});
+  return p;
+}
+
 function goto(gi, ply) {
   if (!games.length) return Promise.resolve();
   pause();
+  cancelScrub(true);
   gi = Math.max(0, Math.min(games.length - 1, gi));
   ply = Math.max(0, Math.min(games[gi].rep.steps.length, ply));
   const me = want = { gi, ply, final: true };
@@ -1268,6 +1547,9 @@ function applyLang() {
   document.documentElement.lang = L.htmlLang;
   document.title = L.pageTitle;
   for (const b of $('s-ctrl').querySelectorAll('button')) b.title = L.btn[b.dataset.act];
+  const mTitle = $('s-moves-wrap')?.querySelector('.moves-title');
+  if (mTitle) mTitle.textContent = L.movesTitle;
+  syncMovesCollapse();
   syncPlay();
   $('s-keys').replaceChildren(...L.keys.map(([keys, what]) => {
     const sp = h('span');
@@ -1291,11 +1573,23 @@ function applyLayout() {
   lastViewportW = innerWidth;
   boards.chess?.resize();
   syncBannerPosition();
-  if (hasSide() && games.length) ensureMoveVisible();
+  if (hasSide() && games.length) {
+    ensureMoveVisible();
+    syncNoteMore();
+  }
   // 换了版式或手机屏宽变了：棋手条宽度变了（名字从中间省略要重算），面板要补画，把当前这格重画一遍
   if (changed && games.length && !st.classList.contains('summary') && !st.classList.contains('intro') && !st.classList.contains('empty')) {
-    const { gi, ply, opts } = pos;
-    chain = chain.then(() => show(gi, ply, opts)).catch(() => {});
+    if (!layoutRedrawPending) {
+      layoutRedrawPending = true;
+      chain = chain.then(async () => {
+        layoutRedrawPending = false;
+        const stage = $('stage');
+        if (!games.length || stage.classList.contains('summary') || stage.classList.contains('intro') || stage.classList.contains('empty')) return;
+        const curGi = Math.max(0, Math.min(games.length - 1, pos.gi));
+        const curPly = Math.max(0, Math.min(games[curGi].rep.steps.length, pos.ply));
+        await show(curGi, curPly, { ...pos.opts, anim: 0 });
+      }).catch(() => { layoutRedrawPending = false; });
+    }
   }
 }
 
@@ -1446,9 +1740,12 @@ async function useTexts(texts) {
   const gs = parseGames(texts);
   if (!gs.length) throw new Error('棋谱里没有读到对局');
   pause();
+  cancelScrub(true);
+  want = null;
   await chain;
   stopEvalAnim(true);
   $('stage').classList.remove('empty', 'error');
+  $('stage').classList.toggle('single', gs.length <= 1);
   await ensureBoards(gs);
   games = gs;
   resetSequence();
@@ -1606,7 +1903,9 @@ const KEYS = {
 };
 document.addEventListener('keydown', (e) => {
   const act = KEYS[e.code];
-  if (REC || !act || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('select, input, textarea')) return;
+  if (REC || !act || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target.closest?.('select, input, textarea, [contenteditable="true"]')) return;
+  if (e.code === 'Space' && e.target.closest?.('button, summary, a, [role="slider"]')) return;
   e.preventDefault();
   if (!games.length) return;
   Promise.resolve(act()).catch(fail);
@@ -1622,6 +1921,93 @@ $('s-moves').addEventListener('click', (e) => {
   const c = e.target.closest('[data-ply]');
   if (c) goto(side.gi, Number(c.dataset.ply)).catch(fail);
 });
+$('s-moves-toggle').addEventListener('mousedown', (e) => e.preventDefault());
+$('s-moves-toggle').addEventListener('click', () => {
+  movesCollapsed = !movesCollapsed;
+  syncMovesCollapse();
+  if (!movesCollapsed) ensureMoveVisible(pos.ply);
+  syncNoteMore();
+});
+$('s-note').addEventListener('scroll', syncNoteMore, true);
+$('s-note').addEventListener('toggle', syncNoteMore, true);
+$('s-jump').addEventListener('mousedown', (e) => {
+  if (e.target.closest('button')) e.preventDefault();
+});
+$('s-jump').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-jact]');
+  if (!btn || btn.disabled || !side.jump) return;
+  const dir = btn.dataset.jact === 'prev-blunder' ? -1 : 1;
+  const target = nearestBlunder(side.jump.blunders, jumpCurrentPly(), dir);
+  if (target !== null) goto(side.gi, target).catch(fail);
+});
+$('s-jump').addEventListener('keydown', (e) => {
+  if (REC || e.altKey || e.ctrlKey || e.metaKey || !side.jump || !games.length) return;
+  const track = e.target.closest?.('.j-track[role="slider"]');
+  if (!track || track !== side.jump.track) return;
+  const total = side.jump.total;
+  const curPly = jumpCurrentPly();
+  let target = null;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowDown') target = Math.max(0, curPly - 1);
+  else if (e.code === 'ArrowRight' || e.code === 'ArrowUp') target = Math.min(total, curPly + 1);
+  else if (e.code === 'Home') target = 0;
+  else if (e.code === 'End') target = total;
+  else return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (target !== curPly || introShown() || summaryShown()) {
+    scrubTo(side.gi, target).catch(fail);
+  }
+});
+(() => {
+  const jumpToClientX = (track, clientX) => {
+    const j = side.jump;
+    if (!j || !games.length || track !== j.track) return;
+    const rect = track.getBoundingClientRect();
+    const width = track.clientWidth || rect.width;
+    if (width <= 0) return;
+    const left = rect.left + track.clientLeft;
+    const ratio = Math.max(0, Math.min(1, (clientX - left) / width));
+    const target = j.total > 0 ? Math.round(ratio * j.total) : 0;
+    if (target === lastDragPly) return;
+    lastDragPly = target;
+    scrubTo(side.gi, target).catch(fail);
+  };
+  $('s-jump').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const track = e.target.closest?.('.j-track');
+    if (!track || !side.jump || track !== side.jump.track) return;
+    e.preventDefault();
+    scrubPointerId = e.pointerId;
+    scrubTrack = track;
+    lastDragPly = -1;
+    try { track.setPointerCapture(e.pointerId); } catch { /* 合成事件可忽略 */ }
+    jumpToClientX(track, e.clientX);
+  });
+  $('s-jump').addEventListener('pointermove', (e) => {
+    if (scrubPointerId === null || e.pointerId !== scrubPointerId) return;
+    const track = side.jump?.track;
+    if (!track || scrubTrack !== track || !track.isConnected) {
+      cancelScrub(false);
+      return;
+    }
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      cancelScrub(false);
+      return;
+    }
+    jumpToClientX(track, e.clientX);
+  });
+  const endDrag = (e) => {
+    if (scrubPointerId === null || e.pointerId !== scrubPointerId) return;
+    cancelScrub(false);
+  };
+  $('s-jump').addEventListener('pointerup', endDrag);
+  $('s-jump').addEventListener('pointercancel', endDrag);
+  $('s-jump').addEventListener('lostpointercapture', (e) => {
+    if (scrubPointerId === null) return;
+    if (typeof e.pointerId === 'number' && e.pointerId !== scrubPointerId) return;
+    cancelScrub(false);
+  });
+})();
 $('s-head').addEventListener('change', (e) => {
   if (e.target.id !== 's-game') return;
   e.target.blur();

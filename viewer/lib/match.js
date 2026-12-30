@@ -181,17 +181,23 @@ export function fmtTokens(n) {
   return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
 }
 
-// 每个半回合后的思考 token 累计：think[side][ply]（ply 0 = 开局前），has[side] = 这一方有没有给过 %think。
-// notes[i] 是第 i+1 步的 moveNote 结果（pgn.js）。
-export function thinkTotals(notes) {
-  const think = { w: [0], b: [0] }, has = { w: false, b: false };
+// 每个半回合后的思考 token 累计：think[side][ply]（ply 0 = 开局前），
+// has[side] = 这一方有没有给过 %think，hasPos[side] = 这一方有没有给过 > 0 的 %think。
+// notes[i] 是第 i+1 步的 moveNote 结果（pgn.js）；startTurn 是开局先行方（'b' 或 'w'/'r'，默认 'w'）。
+export function thinkTotals(notes, startTurn = 'w') {
+  const think = { w: [0], b: [0] }, has = { w: false, b: false }, hasPos = { w: false, b: false };
+  const first = startTurn === 'b' ? 'b' : 'w';
+  const second = first === 'w' ? 'b' : 'w';
   notes.forEach((n, i) => {
-    const side = i % 2 === 0 ? 'w' : 'b';
+    const side = i % 2 === 0 ? first : second;
     const v = n.cmds.think;
-    if (v !== undefined) has[side] = true;
+    if (v !== undefined) {
+      has[side] = true;
+      if (v > 0) hasPos[side] = true;
+    }
     for (const s of ['w', 'b']) think[s].push(think[s][i] + (s === side && v ? v : 0));
   });
-  return { think, has };
+  return { think, has, hasPos };
 }
 
 // PGN 结果 → 两方得分；未完（'*' 或没写）返回 null。

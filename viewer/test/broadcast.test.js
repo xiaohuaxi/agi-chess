@@ -2237,6 +2237,105 @@ test('短切片真实录屏（国象广播暗场默认）：/rec/<i>/analysis.js
   assert.equal(r.sounds[5].sound, 'capture'); // 3... cxd4
 });
 
+test('棋手条 .think 防抖、零 +0 闪动、上下累计右缘对齐与无增量/引擎降级（compact / wide / mobile）', { skip }, async () => {
+  // 1) .compact (540×720)、.wide (1440×900)、.mobile (390×844 默认与 eval=1) 中英文：
+  //    同宽段 .think-main.x 与 .eval-readout.x 零跳动，绝不渲染 +0，上下累计右缘严格对齐
+  const shapeKey = (s) => s.replace(/\d/g, '0');
+  const thinkModes = [
+    ['compact', 'layout=compact', { viewport: { width: 540, height: 720 } }, 80],
+    ['wide', '', { viewport: { width: 1440, height: 900 } }, 40],
+    ['mobile', '', { viewport: { width: 390, height: 844 }, isMobile: true }, 40],
+    ['mobile-eval', 'eval=1', { viewport: { width: 390, height: 844 }, isMobile: true }, 40],
+  ];
+  for (const [modeLabel, extraQuery, pageOpts, maxPly] of thinkModes) {
+    const wantMode = modeLabel.startsWith('mobile') ? 'mobile' : modeLabel;
+    for (const lang of ['zh', 'en']) {
+      const q = `${extraQuery ? `${extraQuery}&` : ''}lang=${lang}&files=/runs/opus56-xhigh-vs-astra63-max-20261230-1&ply=0`;
+      await withPage(q, async (page) => {
+        assert.equal(await page.evaluate((cls) => document.getElementById('stage').classList.contains(cls), wantMode), true, `${modeLabel}-${lang}`);
+        let prev = { top: null, bot: null };
+        for (let p = 0; p <= maxPly; p++) {
+          await page.evaluate((ply) => window.viewer.show(0, ply), p);
+          const cur = await page.evaluate(() => {
+            const read = (sel) => {
+              const b = document.querySelector(sel);
+              const main = b.querySelector('.think-main');
+              const tot = b.querySelector('.think-total');
+              const del = b.querySelector('.delta');
+              const ev = b.querySelector('.eval-readout');
+              return {
+                totalText: tot?.textContent || '',
+                mainX: main ? main.getBoundingClientRect().x : null,
+                mainRight: main ? main.getBoundingClientRect().right : null,
+                deltaText: del ? del.textContent : null,
+                hasEmptyDelta: Boolean(del && !del.textContent.trim()),
+                evalX: ev ? ev.getBoundingClientRect().x : null,
+              };
+            };
+            return { top: read('#bar-top'), bot: read('#bar-bottom') };
+          });
+          assert.ok(Math.abs(cur.top.mainRight - cur.bot.mainRight) <= 0.5, `${modeLabel} ${lang} ply=${p} 上下累计右缘未对齐`);
+          for (const k of ['top', 'bot']) {
+            assert.notEqual(cur[k].deltaText, '+0', `${modeLabel} ${lang} ply=${p} ${k} 不得渲染 +0`);
+            assert.equal(cur[k].hasEmptyDelta, false, `${modeLabel} ${lang} ply=${p} ${k} 不得渲染空 .delta`);
+            if (prev[k] && shapeKey(cur[k].totalText) === shapeKey(prev[k].totalText)) {
+              assert.ok(Math.abs(cur[k].mainX - prev[k].mainX) <= 0.5, `${modeLabel} ${lang} ply=${p} ${k} .think-main.x 跳动`);
+              if (cur[k].evalX !== null && prev[k].evalX !== null) {
+                assert.ok(Math.abs(cur[k].evalX - prev[k].evalX) <= 0.5, `${modeLabel} ${lang} ply=${p} ${k} .eval-readout.x 跳动`);
+              }
+            }
+          }
+          prev = cur;
+        }
+      }, pageOpts);
+    }
+  }
+
+  // 2) 单边全零对手有正增量（xq_carbon）：黑方无 +0 且与红方共享双轨右缘对齐
+  await withPage('layout=compact&files=/runs/carbon-vs-agy-opus-high-xq-20261114-2&ply=2', async (page) => {
+    const xq = await page.evaluate(() => ({
+      topDelta: document.querySelector('#bar-top .delta'),
+      topNoSlot: document.querySelector('#bar-top .think')?.classList.contains('no-delta-slot'),
+      topRight: document.querySelector('#bar-top .think-main')?.getBoundingClientRect().right,
+      botRight: document.querySelector('#bar-bottom .think-main')?.getBoundingClientRect().right,
+    }));
+    assert.equal(xq.topDelta, null);
+    assert.equal(xq.topNoSlot, false);
+    assert.ok(Math.abs(xq.topRight - xq.botRight) <= 0.5);
+  });
+
+  // 3) 引擎对局（Maia 1900）：引擎方整块不渲染 .think
+  await withPage('layout=compact&files=/runs/zc/maia-1900-s1-w&ply=20', async (page) => {
+    assert.equal(await page.evaluate(() => document.querySelector('#bar-top .think')), null);
+    assert.ok(await page.evaluate(() => Boolean(document.querySelector('#bar-bottom .think'))));
+  });
+
+  // 4) 双方均无正增量（全 [%think 0]）：启用 .no-delta-slot 省去右轨
+  const zeroPgn = '[White "claude:opus"]\n[Black "codex:astra"]\n\n1. e4 { [%think 0] } 1... e5 { [%think 0] } 1/2-1/2\n';
+  await withPage('layout=compact&files=/zero.pgn&ply=2', async (page) => {
+    const z = await page.evaluate(() => ({
+      topNoSlot: document.querySelector('#bar-top .think')?.classList.contains('no-delta-slot'),
+      botNoSlot: document.querySelector('#bar-bottom .think')?.classList.contains('no-delta-slot'),
+      deltas: document.querySelectorAll('.bar .delta').length,
+    }));
+    assert.deepEqual(z, { topNoSlot: true, botNoSlot: true, deltas: 0 });
+  }, { files: { '/zero.pgn': { type: 'text/plain; charset=utf-8', buf: Buffer.from(zeroPgn, 'utf8') } } });
+
+  // 5) 黑先 FEN 极限局（layout-extreme-chess.pgn G11）：黑先累计归属正确且 +100k 不截断
+  await withPage(`layout=compact&lang=en&files=${FIX}layout-extreme-chess.pgn&game=11&ply=1`, async (page) => {
+    const g11p1 = await page.evaluate(() => ({
+      topTotal: document.querySelector('#bar-top .think-total')?.textContent,
+      topDelta: document.querySelector('#bar-top .delta')?.textContent,
+      botTotal: document.querySelector('#bar-bottom .think-total')?.textContent,
+      botDelta: document.querySelector('#bar-bottom .delta'),
+    }));
+    assert.equal(g11p1.topTotal, '877k');
+    assert.equal(g11p1.topDelta, '+877k');
+    assert.equal(g11p1.botTotal, '0');
+    assert.equal(g11p1.botDelta, null);
+  });
+});
+
 after(async () => {
   await browser?.close();
   rmSync(TMP, { recursive: true, force: true });

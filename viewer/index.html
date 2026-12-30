@@ -65,9 +65,17 @@
       <button type="button" data-act="next" title="下一步（→）">▶</button>
       <button type="button" data-act="last" title="本盘结尾（End）">⏭</button>
     </div>
-    <div id="s-moves"></div>
+    <div id="s-jump"></div>
     <div id="s-note"></div>
-    <div id="s-keys"><span><b>←</b> <b>→</b> 单步</span><span><b>空格</b> 播放 / 暂停</span><span><b>Home</b> <b>End</b> 本盘首尾</span><span><b>PgUp</b> <b>PgDn</b> 换盘</span><span>点着法跳到那步</span></div>
+    <div id="s-moves-wrap">
+      <div class="moves-hdr">
+        <span class="moves-title">着法表</span>
+        <span class="moves-count"></span>
+        <button type="button" class="moves-toggle" id="s-moves-toggle" aria-expanded="true" aria-controls="s-moves">收起</button>
+      </div>
+      <div id="s-moves"></div>
+    </div>
+    <div id="s-keys"><span><b>←</b> <b>→</b> 单步</span><span><b>空格</b> 播放</span><span><b>Home</b> <b>End</b> 首尾</span><span><b>PgUp</b> <b>PgDn</b> 换盘</span></div>
   </aside>
   <div id="intro" hidden></div>
   <div id="summary" hidden></div>

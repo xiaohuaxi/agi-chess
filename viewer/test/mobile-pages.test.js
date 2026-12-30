@@ -51,12 +51,14 @@ test('手机屏（360/375/390）：国象与中象代表局零横向溢出、棋
       const st = document.getElementById('stage');
       const board = document.getElementById('board-chess').getBoundingClientRect();
       const ctrl = document.getElementById('s-ctrl').getBoundingClientRect();
-      const head = document.getElementById('s-head').getBoundingClientRect();
       const note = document.getElementById('s-note').getBoundingClientRect();
-      const moves = document.getElementById('s-moves').getBoundingClientRect();
+      const jump = document.getElementById('s-jump').getBoundingClientRect();
+      const movesWrap = document.getElementById('s-moves-wrap').getBoundingClientRect();
+      const head = document.getElementById('s-head').getBoundingClientRect();
+      const players = document.getElementById('s-players').getBoundingClientRect();
       const nextBtn = document.querySelector('#s-ctrl [data-act="next"]').getBoundingClientRect();
       const pill = document.querySelector('#s-head .nav-pill').getBoundingClientRect();
-      const subOverflow = ['#bar-top', '#board-area', '#bar-bottom', '#side', '#s-ctrl', '#s-head', '#s-note', '#s-moves']
+      const subOverflow = ['#bar-top', '#board-area', '#bar-bottom', '#side', '#s-ctrl', '#s-jump', '#s-head', '#s-note', '#s-moves-wrap', '#s-moves']
         .filter((s) => { const e = document.querySelector(s); return e && e.scrollWidth > e.clientWidth + 1; });
       return {
         isMobile: st.classList.contains('mobile'),
@@ -70,7 +72,12 @@ test('手机屏（360/375/390）：国象与中象代表局零横向溢出、棋
         boardRight: board.right,
         btnH: nextBtn.height,
         pillH: pill.height,
-        orderOk: board.bottom <= ctrl.top + 20 && ctrl.bottom <= head.top + 2 && head.bottom <= note.top + 2 && note.bottom <= moves.top + 2,
+        orderOk: board.bottom <= ctrl.top + 20
+          && ctrl.bottom <= note.top + 2
+          && note.bottom <= jump.top + 2
+          && jump.bottom <= movesWrap.top + 2
+          && movesWrap.bottom <= head.top + 2
+          && head.bottom <= players.top + 2,
         keysHidden: getComputedStyle(document.getElementById('s-keys')).display === 'none',
         players: [...document.querySelectorAll('.bar .name')].map((e) => e.textContent),
         subOverflow,
@@ -134,13 +141,91 @@ test('手机屏（360/375/390）：国象与中象代表局零横向溢出、棋
     assert.ok(xq.whyLen > 20);
     assert.deepEqual(xq.players, ['Gemini 4 Carbon', 'Claude Opus 5.5 (agy)']);
 
-    // 着法框整行对齐：可见高度固定 8 行（8 * 34 = 272px）且与 scrollTop 均为单行高度整数倍，无半行腰斩
+    // 着法框整行对齐：可见高度固定 4 行（4 * 34 = 136px）且与 scrollTop 均为单行高度整数倍，无半行腰斩
     const movesAlign = await page.evaluate(() => {
       const box = document.getElementById('s-moves');
       const rowH = box.querySelector('.r')?.offsetHeight || 0;
       return { clientH: box.clientHeight, scrollTop: box.scrollTop, rowH };
     });
-    assert.ok(movesAlign.rowH > 0 && movesAlign.clientH === 8 * movesAlign.rowH && movesAlign.scrollTop % movesAlign.rowH === 0);
+    assert.ok(movesAlign.rowH > 0 && movesAlign.clientH === 4 * movesAlign.rowH && movesAlign.scrollTop % movesAlign.rowH === 0);
+
+    // 2b) 手机 390×844 零脱手（xq_carbon 滚到 #s-moves 后点长评步 ply=142，#s-moves.y 跳动 <= 0.5px）
+    await page.goto(`http://127.0.0.1:${await page.evaluate(() => location.port)}/viewer/?files=/runs/carbon-vs-agy-opus-high-xq-20261114-2&ply=141`);
+    await page.evaluate(() => window.viewer.ready);
+    await page.evaluate(() => document.getElementById('s-moves-wrap').scrollIntoView({ block: 'center' }));
+    const beforeTap = await page.evaluate(() => ({
+      movesY: document.getElementById('s-moves').getBoundingClientRect().y,
+      docH: document.documentElement.scrollHeight,
+    }));
+    await page.click('#s-moves [data-ply="142"]');
+    await page.waitForFunction(() => Number(document.querySelector('#s-moves .cur')?.dataset.ply) === 142);
+    const afterTap = await page.evaluate(() => ({
+      movesY: document.getElementById('s-moves').getBoundingClientRect().y,
+      docH: document.documentElement.scrollHeight,
+      warnClosed: !document.querySelector('#s-note details.why-warn')?.open,
+    }));
+    assert.ok(Math.abs(afterTap.movesY - beforeTap.movesY) <= 0.5, `手机点长评步 #s-moves.y 跳动：${beforeTap.movesY} -> ${afterTap.movesY}`);
+    assert.ok(Math.abs(afterTap.docH - beforeTap.docH) <= 0.5, `手机点长评步整页高度跳动：${beforeTap.docH} -> ${afterTap.docH}`);
+    assert.equal(afterTap.warnClosed, true);
+
+    // 2c) 390×844 国象（中/英，含 ply=76 恶手 3 项）：首屏可见 .why、eval=1 棋手条零截断、.n-eval 双行零溢出、ply=0 ↔ ply=76 零纵跳
+    const port = await page.evaluate(() => location.port);
+    for (const [label, q] of [
+      ['en', 'lang=en&eval=1&files=/runs/opus56-xhigh-vs-astra63-max-20261230-1&ply=76'],
+      ['zh', 'lang=zh&files=/runs/opus56-xhigh-vs-astra63-max-20261230-1&ply=76'],
+    ]) {
+      await page.goto(`http://127.0.0.1:${port}/viewer/?${q}`);
+      await page.evaluate(() => window.viewer.ready);
+      const readNoteEval = () => page.evaluate(() => {
+        const w = document.querySelector('#s-note .why')?.getBoundingClientRect() || null;
+        const note = document.getElementById('s-note').getBoundingClientRect();
+        const body = document.querySelector('#s-note .n-body').getBoundingClientRect();
+        const ev = document.querySelector('#s-note .n-eval');
+        const mvTrunc = [...document.querySelectorAll('.bar .mv')].some((e) => e.scrollWidth > e.clientWidth + 0.5);
+        return {
+          whyTop: w?.top ?? null,
+          innerH: window.innerHeight,
+          scrollY: window.scrollY,
+          mvTrunc,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth + 0.5,
+          noteH: note.height,
+          nBodyY: body.y,
+          evalItemCount: ev.querySelectorAll('.ev-item').length,
+          evalScrollW: ev.scrollWidth,
+          evalClientW: ev.clientWidth,
+          evalScrollH: ev.scrollHeight,
+          evalClientH: ev.clientHeight,
+        };
+      });
+      const p76 = await readNoteEval();
+      assert.ok(p76.whyTop !== null && p76.whyTop < p76.innerH, `390×844 国象(${label})首屏应可见 .why：top=${p76.whyTop} >= ${p76.innerH}`);
+      assert.equal(p76.mvTrunc, false);
+      assert.equal(p76.overflowX, false);
+      assert.equal(p76.evalItemCount, 3, `390×844 国象(${label}) ply=76 应含 3 项指标`);
+      assert.ok(p76.evalScrollW <= p76.evalClientW, `390×844 国象(${label}) .n-eval 横向溢出：${p76.evalScrollW} > ${p76.evalClientW}`);
+      assert.ok(p76.evalScrollH <= p76.evalClientH, `390×844 国象(${label}) .n-eval 纵向裁切：${p76.evalScrollH} > ${p76.evalClientH}`);
+
+      // ply=76 → ply=0（.n-eval-empty）→ ply=76：.n-body.y 与 #s-note.height 步间跳动 <= 0.5px
+      await page.tap('#s-ctrl [data-act="first"]');
+      await page.waitForFunction(() => Number(document.querySelector('#s-moves .cur')?.dataset.ply) === 0);
+      const p0 = await readNoteEval();
+      assert.equal(p0.scrollY, p76.scrollY);
+      assert.ok(p0.evalScrollW <= p0.evalClientW && p0.evalScrollH <= p0.evalClientH);
+      assert.ok(Math.abs(p0.nBodyY - p76.nBodyY) <= 0.5, `390×844 国象(${label}) ply=76→0 .n-body.y 跳动：${p76.nBodyY} -> ${p0.nBodyY}`);
+      assert.ok(Math.abs(p0.noteH - p76.noteH) <= 0.5, `390×844 国象(${label}) ply=76→0 #s-note.height 跳动：${p76.noteH} -> ${p0.noteH}`);
+
+      await page.evaluate(() => document.querySelector('#s-moves [data-ply="76"]').click());
+      await page.waitForFunction(() => Number(document.querySelector('#s-moves .cur')?.dataset.ply) === 76);
+      const back76 = await readNoteEval();
+      assert.equal(back76.scrollY, p76.scrollY);
+      assert.ok(back76.evalScrollW <= back76.evalClientW && back76.evalScrollH <= back76.evalClientH);
+      assert.ok(Math.abs(back76.nBodyY - p0.nBodyY) <= 0.5, `390×844 国象(${label}) ply=0→76 .n-body.y 跳动：${p0.nBodyY} -> ${back76.nBodyY}`);
+      assert.ok(Math.abs(back76.noteH - p0.noteH) <= 0.5, `390×844 国象(${label}) ply=0→76 #s-note.height 跳动：${p0.noteH} -> ${back76.noteH}`);
+    }
+
+    // 切回中象并核查 360px 窄屏无溢出
+    await page.goto(`http://127.0.0.1:${await page.evaluate(() => location.port)}/viewer/?files=/runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9`);
+    await page.evaluate(() => window.viewer.ready);
 
     await page.setViewportSize({ width: 360, height: 640 });
     await page.waitForFunction(() => window.innerWidth === 360);

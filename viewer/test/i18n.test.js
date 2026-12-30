@@ -48,6 +48,10 @@ test('对照表：中英两份键一一对应，英文里没有中文，中文�
   assert.equal(e.finalScore(4), 'Final score · 4 games');
   assert.equal(e.evalWp, 'White win%');
   assert.equal(z.evalWp, '白方胜率');
+  assert.deepEqual([z.movesTitle, z.movesCollapse, z.movesExpand], ['着法表', '收起', '展开']);
+  assert.deepEqual([e.movesTitle, e.movesCollapse, e.movesExpand], ['Moves', 'Hide', 'Show']);
+  assert.equal(z.warnSummary(2), '⚠ 通道重试告警 ×2');
+  assert.equal(e.warnSummary(2), '⚠ Channel retry warnings ×2');
   assert.equal(z.pages.searchPlaceholder, '搜索棋手、引擎或目录');
   assert.equal(e.pages.searchPlaceholder, 'Search players, engines or paths');
   assert.ok(z.pages.searchAria.includes('maia-1900') && e.pages.searchAria.includes('maia-1900'));

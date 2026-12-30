@@ -37,12 +37,49 @@ test('token 写法', () => {
     ['0', '999', '1k', '3.4k', '9.9k', '10k', '38k', '999k', '1M', '1.2M']);
 });
 
-test('累计思考 token 按半回合', () => {
+test('累计思考 token 按半回合（含 startTurn 黑先归属与 hasPos）', () => {
   const notes = ['[%think 10]', '[%think 5]', '', '[%think 7]'].map((c) => moveNote({ comments: [c] }));
-  const { think, has } = thinkTotals(notes);
+  const { think, has, hasPos } = thinkTotals(notes);
   assert.deepEqual(think.w, [0, 10, 10, 10, 10]);
   assert.deepEqual(think.b, [0, 0, 5, 5, 12]);
   assert.deepEqual(has, { w: true, b: true });
+  assert.deepEqual(hasPos, { w: true, b: true });
+
+  // 黑先 FEN（startTurn = 'b'）：第 0 步归黑，第 1 步归白，避免错边累计
+  const blackFirst = thinkTotals(notes, 'b');
+  assert.deepEqual(blackFirst.think.b, [0, 10, 10, 10, 10]);
+  assert.deepEqual(blackFirst.think.w, [0, 0, 5, 5, 12]);
+  assert.deepEqual(blackFirst.has, { w: true, b: true });
+  assert.deepEqual(blackFirst.hasPos, { w: true, b: true });
+
+  // startTurn = 'r' 等价于先手 'w'
+  assert.deepEqual(thinkTotals(notes, 'r'), { think, has, hasPos });
+
+  // 全零席位与无 %think 席位：has 与 hasPos 精确区分
+  const zeroNotes = ['[%think 0]', '', '[%think 0]', '[%think 20]'].map((c) => moveNote({ comments: [c] }));
+  const zr = thinkTotals(zeroNotes, 'w');
+  assert.deepEqual(zr.has, { w: true, b: true });
+  assert.deepEqual(zr.hasPos, { w: false, b: true });
+  assert.deepEqual(zr.think.w, [0, 0, 0, 0, 0]);
+  assert.deepEqual(zr.think.b, [0, 0, 0, 0, 20]);
+
+  const allZero = thinkTotals(['[%think 0]', '[%think 0]'].map((c) => moveNote({ comments: [c] })));
+  assert.deepEqual(allZero.has, { w: true, b: true });
+  assert.deepEqual(allZero.hasPos, { w: false, b: false });
+
+  const noThink = thinkTotals(['', ''].map((c) => moveNote({ comments: [c] })));
+  assert.deepEqual(noThink.has, { w: false, b: false });
+  assert.deepEqual(noThink.hasPos, { w: false, b: false });
+
+  // 真实黑先 FEN fixture（layout-extreme-chess.pgn G11）：黑走第 1 步归黑，不归白
+  const extremeGames = parsePgn(decodeText(readFileSync(new URL('./fixtures/layout-extreme-chess.pgn', import.meta.url))));
+  const g11 = extremeGames[10];
+  const g11Notes = g11.moves.map(moveNote);
+  const g11StartTurn = g11.tags.FEN.split(' ')[1];
+  assert.equal(g11StartTurn, 'b');
+  const g11Tok = thinkTotals(g11Notes, g11StartTurn);
+  assert.ok(g11Tok.think.b[1] > 0 && g11Tok.think.w[1] === 0);
+  assert.ok(g11Tok.think.w[2] > 0);
 });
 
 test('版式极限造局：比分、回合数、结果文字', () => {
