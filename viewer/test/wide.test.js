@@ -83,9 +83,10 @@ const layout = (page) => page.evaluate(() => document.getElementById('stage').cl
 // 右栏现在高亮的是第几盘、第几个半回合（等到画完为止）
 async function at(page, gi, ply) {
   await page.waitForFunction(([gi, ply]) => {
-    const c = document.querySelector('#s-moves .cur');
+    const moves = document.getElementById('s-moves');
+    const c = moves?.querySelector('.cur');
     const sel = document.getElementById('s-game');
-    return c && Number(c.dataset.ply) === ply && (!sel || Number(sel.value) === gi);
+    return moves?.dataset.game === String(gi) && c?.dataset.ply === String(ply) && (!sel || sel.value === String(gi));
   }, [gi, ply], { timeout: 5000 });
 }
 

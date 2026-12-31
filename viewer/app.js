@@ -882,6 +882,7 @@ function renderSide(gi, ply, final) {
     cell.classList.add('cur');
     ensureMoveVisible(ply);
   }
+  $('s-moves').dataset.game = String(gi);
   syncNavLinks();
 }
 

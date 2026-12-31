@@ -89,7 +89,8 @@ let pw = null;
 try { pw = await import('playwright-core'); } catch { /* 没装开发依赖 */ }
 let browser = null, skip = pw ? false : '没有 playwright-core（cd viewer && npm ci）';
 if (pw) {
-  try { browser = await pw.chromium.launch({ executablePath: resolveChromium(undefined, pw) }); }
+  // 禁用 GPU 光栅化（走确定性 CPU Skia 光栅器），避免并发负载下 macOS Metal MSAA/纹理采样产生非确定性边缘差异
+  try { browser = await pw.chromium.launch({ executablePath: resolveChromium(undefined, pw), args: ['--disable-gpu-rasterization'] }); }
   catch (e) { skip = `起不来浏览器：${e.message.split('\n')[0]}`; }
 }
 if (process.env.VIEWER_REQUIRE_BROWSER === '1' && skip) throw new Error(skip);
