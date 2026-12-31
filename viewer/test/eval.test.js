@@ -1,4 +1,4 @@
-// 共享评分纯函数模块（viewer/lib/eval.js）单元测试 + 全仓 209 盘入库对局离线方向回归测试。
+// 共享评分纯函数模块（viewer/lib/eval.js）单元测试 + 全仓 212 盘入库对局（209 完赛 + 3 未完探索）离线方向回归测试。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { computeEvalState, formatCpOneDecimal, formatStepEval, parseEvalRaw, xiangqiCpToPct } from '../lib/eval.js';
+import { points } from '../lib/match.js';
 import { decodeText } from '../lib/pgn.js';
 import { loadGamesWithAnalysis } from '../lib/replay.js';
 
@@ -231,17 +232,18 @@ test('computeEvalState：中国象棋红方视角、独立单调饱和映射且�
   assert.equal(formatStepEval({ side: 'w', eval: { before: 'cp 0', after: 'cp -705', wp_before: 50, wp_after: 5 } }, false, 'en').score, '0.00 → -7.05');
 });
 
-test('全仓 209 盘入库对局离线方向回归：121 盘国象 wp_after 与 87 盘中象厘兵零反转、零越界、终局严格对齐 Result', (t) => {
+test('全仓 212 盘入库对局离线方向回归：124 盘国象 wp_after 与 87 盘中象厘兵零反转、零越界；209 完赛终局对齐 Result、3 未完末步保留真实评分', (t) => {
   const pgns = execFileSync('git', ['ls-files', '-z', 'runs/'], { cwd: ROOT, maxBuffer: 16 * 1024 * 1024 })
     .toString('utf8')
     .split('\0')
     .filter((f) => /^runs\/(?!quiz-).+\/game\.pgn$/.test(f))
     .sort();
 
-  assert.equal(pgns.length, 209, '入库正式对局应为 209 盘');
+  assert.equal(pgns.length, 212, '入库对局应为 212 盘（209 完赛 + 3 未完探索）');
 
   let chessGames = 0, chessPlies = 0;
   let xqGames = 0, xqWithAna = 0, xqPlies = 0, noAnaGames = 0;
+  let finishedWithAna = 0, unfinishedWithAna = 0;
 
   for (const rel of pgns) {
     const pgnAbs = join(ROOT, rel);
@@ -336,27 +338,44 @@ test('全仓 209 盘入库对局离线方向回归：121 盘国象 wp_after 与 
       xqPlies++;
     }
 
-    // 终局步严格对齐 Result
+    // 末步按 points(res) 分流：209 完赛严格对齐 Result（isTerminal=true），3 未完保留真实非终局白方视角 wp_after（isTerminal=false）
     const sEnd = computeEvalState(entry, total);
     assert.equal(sEnd.available, true, `${rel} end`);
-    assert.equal(sEnd.isTerminal, true, `${rel} end`);
-    assert.equal(sEnd.advantage, 'terminal', `${rel} end`);
-    if (res === '1-0') {
-      assert.equal(sEnd.firstPct, 100, `${rel} 1-0`);
-      assert.equal(sEnd.label, '1-0', `${rel} 1-0`);
-    } else if (res === '0-1') {
-      assert.equal(sEnd.firstPct, 0, `${rel} 0-1`);
-      assert.equal(sEnd.label, '0-1', `${rel} 0-1`);
-    } else if (res === '1/2-1/2') {
-      assert.equal(sEnd.firstPct, 50, `${rel} 1/2-1/2`);
-      assert.equal(sEnd.label, '½-½', `${rel} 1/2-1/2`);
+    if (points(res) !== null) {
+      finishedWithAna++;
+      assert.equal(sEnd.isTerminal, true, `${rel} end`);
+      assert.equal(sEnd.advantage, 'terminal', `${rel} end`);
+      if (res === '1-0') {
+        assert.equal(sEnd.firstPct, 100, `${rel} 1-0`);
+        assert.equal(sEnd.label, '1-0', `${rel} 1-0`);
+      } else if (res === '0-1') {
+        assert.equal(sEnd.firstPct, 0, `${rel} 0-1`);
+        assert.equal(sEnd.label, '0-1', `${rel} 0-1`);
+      } else if (res === '1/2-1/2') {
+        assert.equal(sEnd.firstPct, 50, `${rel} 1/2-1/2`);
+        assert.equal(sEnd.label, '½-½', `${rel} 1/2-1/2`);
+      }
+      if (rep.kind === 'xiangqi') assert.equal(sEnd.isWinProb, false, `${rel} end`);
+    } else {
+      unfinishedWithAna++;
+      const lastStep = rep.steps[total - 1];
+      assert.equal(res, '*', `${rel} 未完局 Result 应为 *`);
+      assert.equal(sEnd.isTerminal, false, `${rel} 未完局末步严禁标记 isTerminal`);
+      assert.notEqual(sEnd.advantage, 'terminal', `${rel} 未完局末步严禁标记 advantage=terminal`);
+      if (rep.kind === 'chess') {
+        const expectedWhiteWp = total % 2 === 1 ? lastStep.eval.wp_after : 100 - lastStep.eval.wp_after;
+        assert.equal(sEnd.isWinProb, true, `${rel} 未完国象末步应保留 wp_after 胜率口径`);
+        assert.ok(Math.abs(sEnd.firstPct - expectedWhiteWp) < 0.002,
+          `${rel} end: got ${sEnd.firstPct}, expected ${expectedWhiteWp}`);
+      }
     }
-    if (rep.kind === 'xiangqi') assert.equal(sEnd.isWinProb, false, `${rel} end`);
   }
 
-  assert.equal(chessGames, 121);
+  assert.equal(chessGames, 124);
   assert.equal(xqGames, 88);
   assert.equal(xqWithAna, 87);
   assert.equal(noAnaGames, 1);
-  t.diagnostic(`全仓 209 盘回归通过：国象 ${chessGames} 盘（${chessPlies} 半回合），中象 ${xqWithAna}/${xqGames} 盘带分析（${xqPlies} 半回合），无分析 ${noAnaGames} 盘`);
+  assert.equal(finishedWithAna, 208);
+  assert.equal(unfinishedWithAna, 3);
+  t.diagnostic(`全仓 212 盘回归通过：国象 ${chessGames} 盘（${chessPlies} 半回合），中象 ${xqWithAna}/${xqGames} 盘带分析（${xqPlies} 半回合），完赛带分析 ${finishedWithAna} 盘，未完探索 ${unfinishedWithAna} 盘，无分析 ${noAnaGames} 盘`);
 });

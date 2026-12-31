@@ -147,4 +147,28 @@ test('sound=1：自动播放每步响对的声、延迟等于 anim，最后终�
   });
 });
 
+test('未完探索局 sound=1：自动播放与手工补终局横幅格均不响 end 音效', { skip }, async () => {
+  const unf = '/runs/neon-xhigh-vs-opus56-max-20261231-1/game.pgn';
+  await withPage(`layout=compact&sound=1&vol=0.5&gap=0.04&anim=0.01&resulthold=0.04&files=${unf}`, async (page) => {
+    await page.waitForFunction(() => window.__decoded === 3);
+    const rings = await page.evaluate(async () => {
+      window.viewer.play();
+      while (!window.viewer.done) await new Promise((ok) => setTimeout(ok, 50));
+      return window.__rings;
+    });
+    assert.equal(rings.length, 31);
+    assert.equal(rings.some((r) => nameOf(r.dur) === 'end'), false, '未完局停盘横幅严禁响 end 音效');
+
+    // 手工补帧场景：先定位到末步 final=false（不含横幅），再按 ArrowRight 触发补画停盘横幅，严禁响 end
+    await page.evaluate(async () => {
+      window.__rings = [];
+      await window.viewer.show(0, 31, { final: false });
+    });
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(() => !document.getElementById('banner').hidden && document.getElementById('banner').classList.contains('unfinished'));
+    await new Promise((ok) => setTimeout(ok, 80));
+    assert.deepEqual(await page.evaluate(() => window.__rings), [], '未完局手工补横幅格严禁响 end 音效');
+  });
+});
+
 after(() => browser?.close());

@@ -6,8 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hasCjk } from './lib/i18n.js';
-import { displayName, playerOf, points } from './lib/match.js';
+import { hasCjk, reasonEn } from './lib/i18n.js';
+import { cleanReason, displayName, playerOf, points } from './lib/match.js';
 import { decodeText, parsePgn } from './lib/pgn.js';
 import { isXiangqi } from './lib/replay.js';
 
@@ -57,9 +57,260 @@ function assertNoCjkInEn(obj, where = 'meta') {
   }
 }
 
+// 导出供单测直接覆盖负面护栏场景（未授权 *、头尾 Result 不一致、缺 Termination、缺英文映射、主榜/混合组含未完局）。
+export function collectAllowedUnfinished(meta) {
+  const allowed = new Set();
+  for (const e of meta.exploratory || []) {
+    if (!e.unfinished) continue;
+    for (const dir of e.files || []) allowed.add(dir);
+  }
+  for (const s of meta.series || []) {
+    if (s.unfinished) throw new Error(`主榜 series ${s.id} 严禁标记 unfinished: true`);
+    for (const dir of s.files || []) {
+      if (allowed.has(dir)) {
+        throw new Error(`主榜 series ${s.id} 严禁引用未完白名单目录：${dir}`);
+      }
+    }
+  }
+  return allowed;
+}
+
+export function validateGameResult({ relPgn, dir, g, rule, allowedUnfinished }) {
+  const bodyResult = g.result;
+  const tagResult = g.tags?.Result;
+  if (!bodyResult || !tagResult || bodyResult !== tagResult) {
+    throw new Error(
+      `${relPgn} 头尾 Result 缺失或不一致：tags.Result=${tagResult ?? '(missing)'}, body=${bodyResult ?? '(missing)'}`,
+    );
+  }
+  const result = bodyResult;
+  const isUnfinished = result === '*';
+  const isWhitelisted = allowedUnfinished.has(dir);
+  const isUnfinishedSubcat = rule.subcat === 'unfinished';
+
+  if (isUnfinished) {
+    if (!isWhitelisted) {
+      throw new Error(`${relPgn} 未完局 (*) 不在 exploratory.unfinished 白名单中：${dir}`);
+    }
+    if (!isUnfinishedSubcat) {
+      throw new Error(`${relPgn} 未完局 (*) 的 batchRule.subcat 须为 unfinished，实得：${rule.subcat}`);
+    }
+    if (!Array.isArray(g.moves) || g.moves.length === 0) {
+      throw new Error(`${relPgn} 未完局 (*) 缺少有效着法（plies=0）`);
+    }
+    const why = (g.tags.Termination || '').trim();
+    if (!why || !cleanReason(why, 'zh')) {
+      throw new Error(`${relPgn} 未完局 (*) 缺少有效的 Termination 停盘原因`);
+    }
+    const enWhy = reasonEn(why);
+    if (!enWhy || hasCjk(enWhy)) {
+      throw new Error(`${relPgn} 未完局 (*) 的 Termination 缺少无 CJK 英文映射：${why}`);
+    }
+  } else {
+    if (!points(result)) {
+      throw new Error(`${relPgn} 结果非法：${result}`);
+    }
+    if (isWhitelisted || isUnfinishedSubcat) {
+      throw new Error(`${relPgn} 已完赛 (${result}) 但仍在未完白名单或 subcat=unfinished 中：${dir}`);
+    }
+  }
+  return { result, finished: Boolean(points(result)) };
+}
+
+export function aggregateMatchGroup(def, { isExploratory = false, gameByDir, coveredH2h, meta, rootDir = ROOT }) {
+  if (!isExploratory && def.unfinished) {
+    throw new Error(`主榜 series ${def.id} 严禁标记 unfinished: true`);
+  }
+  const selfPlay = Boolean(def.selfPlay);
+  let scoreA = 0, scoreB = 0;
+  let completedCount = 0, unfinishedCount = 0;
+  const aFirst = { w: 0, d: 0, l: 0, pts: 0, total: 0 };
+  const aSecond = { w: 0, d: 0, l: 0, pts: 0, total: 0 };
+  let pliesA = 0, acplWeightedA = 0, blundersA = 0, hasAllStats = true;
+  let pliesB = 0, acplWeightedB = 0, blundersB = 0;
+  const memberGames = [];
+
+  def.files.forEach((dir, idx) => {
+    const gm = gameByDir.get(dir);
+    if (!gm) throw new Error(`番棋 ${def.id} 引用了不存在的对局目录：${dir}`);
+    if (gm.cat !== 'h2h') throw new Error(`番棋 ${def.id} 引用了非模型互弈目录：${dir}`);
+    if (gm.variant !== def.variant) throw new Error(`番棋 ${def.id} 棋种不匹配：${dir}`);
+    if (coveredH2h.has(dir)) throw new Error(`无引擎对局被重复归入多个分组：${dir}`);
+    coveredH2h.add(dir);
+
+    let aSide;
+    if (selfPlay) {
+      if (gm.w.raw !== def.sideA.raw || gm.b.raw !== def.sideB.raw) {
+        throw new Error(`自弈组 ${def.id} 棋手标签不匹配：${dir}`);
+      }
+      aSide = 'w';
+    } else {
+      const matchW = gm.w.raw === def.sideA.raw && gm.w.effort === def.sideA.effort
+        && gm.b.raw === def.sideB.raw && gm.b.effort === def.sideB.effort;
+      const matchB = gm.b.raw === def.sideA.raw && gm.b.effort === def.sideA.effort
+        && gm.w.raw === def.sideB.raw && gm.w.effort === def.sideB.effort;
+      if (matchW === matchB) {
+        throw new Error(`番棋 ${def.id} 无法唯一匹配双方身份 (${gm.w.raw}+${gm.w.effort} vs ${gm.b.raw}+${gm.b.effort})：${dir}`);
+      }
+      aSide = matchW ? 'w' : 'b';
+    }
+    const bSide = aSide === 'w' ? 'b' : 'w';
+    const pts = points(gm.result);
+    if (!isExploratory && !pts) {
+      throw new Error(`主榜 series ${def.id} 严禁包含未完局：${dir}`);
+    }
+    let aPts = null;
+    if (pts) {
+      completedCount += 1;
+      aPts = pts[aSide];
+      const bPts = pts[bSide];
+      scoreA += aPts;
+      scoreB += bPts;
+      const bucket = aSide === 'w' ? aFirst : aSecond;
+      bucket.total += 1;
+      bucket.pts += aPts;
+      if (aPts === 1) bucket.w += 1;
+      else if (aPts === 0.5) bucket.d += 1;
+      else bucket.l += 1;
+    } else {
+      unfinishedCount += 1;
+    }
+
+    const sA = gm[aSide], sB = gm[bSide];
+    const attachAliases = (sideObj, spec) => {
+      const baseLabels = new Set([sideObj.labelZh, sideObj.labelEn, sideObj.name].filter(Boolean));
+      const list = Array.isArray(sideObj.aliases) ? [...sideObj.aliases] : [];
+      for (const cand of [spec.labelZh, spec.labelEn, spec.shortLabel]) {
+        if (cand && !baseLabels.has(cand) && !list.includes(cand)) list.push(cand);
+      }
+      if (list.length) sideObj.aliases = list;
+      if (spec.labelZh && spec.labelZh !== sideObj.labelZh) sideObj.displayLabelZh = spec.labelZh;
+      if (spec.labelEn && spec.labelEn !== sideObj.labelEn) sideObj.displayLabelEn = spec.labelEn;
+    };
+    attachAliases(sA, def.sideA);
+    attachAliases(sB, def.sideB);
+    if (!gm.analyzed || sA.acpl === null || sB.acpl === null) {
+      hasAllStats = false;
+    } else {
+      pliesA += sA.plies;
+      acplWeightedA += sA.acpl * sA.plies;
+      blundersA += sA.blunders;
+      pliesB += sB.plies;
+      acplWeightedB += sB.acpl * sB.plies;
+      blundersB += sB.blunders;
+    }
+
+    memberGames.push({
+      no: idx + 1,
+      dir,
+      aSide,
+      result: gm.result,
+      finished: Boolean(pts),
+      aScore: aPts,
+      plies: gm.plies,
+      aAcpl: sA.acpl,
+      bAcpl: sB.acpl,
+      aBlunders: sA.blunders,
+      bBlunders: sB.blunders,
+    });
+  });
+
+  if (completedCount > 0 && unfinishedCount > 0) {
+    throw new Error(`分组 ${def.id} 严禁混装完赛局 (${completedCount}) 与未完局 (${unfinishedCount})`);
+  }
+  if (isExploratory && def.unfinished && unfinishedCount !== def.files.length) {
+    throw new Error(`未完分组 ${def.id} 必须全部为未完局`);
+  }
+  if (isExploratory && !def.unfinished && unfinishedCount > 0) {
+    throw new Error(`非未完分组 ${def.id} 严禁包含未完局`);
+  }
+
+  // 校验精选恶手步真实性（确保文件在组内、半回合存在且确系该棋种口径下的恶手）
+  const keyBlunders = (def.keyBlunders || []).map((kb) => {
+    const gIdx = def.files.indexOf(kb.file);
+    if (gIdx < 0) throw new Error(`番棋 ${def.id} 的 keyBlunder 文件不在组内：${kb.file}`);
+    const gm = gameByDir.get(kb.file);
+    if (!Number.isInteger(kb.ply) || kb.ply < 1 || kb.ply > gm.plies) {
+      throw new Error(`番棋 ${def.id} 的 keyBlunder ply 超界：${kb.file} ply=${kb.ply}`);
+    }
+    const anaLines = readFileSync(path.join(rootDir, kb.file, 'analysis.jsonl'), 'utf8').trim().split(/\r?\n/);
+    const row = JSON.parse(anaLines[kb.ply - 1]);
+    const isBl = gm.variant === 'chess' ? row.lichess === 'Blunder' : row.cls === 'blunder';
+    if (!isBl) {
+      throw new Error(`番棋 ${def.id} 的 keyBlunder 在引擎分析中不是恶手：${kb.file} ply=${kb.ply}`);
+    }
+    return {
+      file: kb.file,
+      gameNo: gIdx + 1,
+      ply: kb.ply,
+      labelZh: kb.labelZh,
+      labelEn: kb.labelEn,
+    };
+  });
+
+  const sampleSide = (spec, fallbackSide) => {
+    const g0 = memberGames[0];
+    const sideObj = gameByDir.get(g0.dir)[g0.aSide === 'w' ? fallbackSide : (fallbackSide === 'w' ? 'b' : 'w')];
+    return {
+      raw: spec.raw,
+      techName: sideObj.name,
+      effort: spec.effort,
+      labelZh: spec.labelZh ?? displayName(spec.raw, 'zh'),
+      labelEn: spec.labelEn ?? displayName(spec.raw, 'en'),
+      ...(spec.shortLabel ? { shortLabel: spec.shortLabel } : {}),
+    };
+  };
+
+  const allUnfinished = completedCount === 0 && unfinishedCount > 0;
+  const base = {
+    id: def.id,
+    variant: def.variant,
+    date: def.date,
+    lang: def.lang,
+    selfPlay,
+    sideA: sampleSide(def.sideA, 'w'),
+    sideB: sampleSide(def.sideB, 'b'),
+    files: def.files,
+    gamesCount: def.files.length,
+    completedCount,
+    unfinishedCount,
+    scoreA: allUnfinished ? null : scoreA,
+    scoreB: allUnfinished ? null : scoreB,
+    aFirst,
+    aSecond,
+    acplA: hasAllStats && pliesA > 0 ? Number((acplWeightedA / pliesA).toFixed(1)) : null,
+    acplB: hasAllStats && pliesB > 0 ? Number((acplWeightedB / pliesB).toFixed(1)) : null,
+    blundersA: hasAllStats ? blundersA : null,
+    blundersB: hasAllStats ? blundersB : null,
+    games: memberGames,
+    reportUrl: meta.repoBlobBase + def.report,
+  };
+
+  if (!isExploratory) {
+    return {
+      ...base,
+      protocol: def.protocol,
+      sessionMode: def.sessionMode,
+      roundRobinGroup: def.roundRobinGroup || null,
+      keyBlunders,
+      noteZh: def.noteZh || null,
+      noteEn: def.noteEn || null,
+    };
+  }
+  return {
+    ...base,
+    unfinished: allUnfinished,
+    tagZh: def.tagZh,
+    tagEn: def.tagEn,
+    descZh: def.descZh,
+    descEn: def.descEn,
+  };
+}
+
 export function buildCatalogObject() {
   const meta = JSON.parse(readFileSync(META_PATH, 'utf8'));
   assertNoCjkInEn(meta);
+  const allowedUnfinished = collectAllowedUnfinished(meta);
 
   // 严格仅扫描 Git 已跟踪的 runs/ 文件，杜绝混入本机未跟踪的 zcal-* 等本地标定目录
   const tracked = execFileSync('git', ['ls-files', '-z', 'runs/'], { cwd: ROOT, maxBuffer: 16 * 1024 * 1024 })
@@ -74,6 +325,7 @@ export function buildCatalogObject() {
 
   const games = [];
   const gameByDir = new Map();
+  const lastMoveByDir = new Map();
 
   for (const relPgn of pgnFiles) {
     const dir = relPgn.replace(/\/game\.pgn$/, '');
@@ -116,8 +368,7 @@ export function buildCatalogObject() {
 
     const wSt = sideStats('w');
     const bSt = sideStats('b');
-    const result = g.result ?? g.tags.Result ?? '*';
-    if (!points(result)) throw new Error(`${relPgn} 结果未完或非法：${result}`);
+    const { result, finished } = validateGameResult({ relPgn, dir, g, rule, allowedUnfinished });
 
     const entry = {
       dir,
@@ -130,6 +381,7 @@ export function buildCatalogObject() {
       lang: rule.lang,
       sessionMode: rule.sessionMode,
       result,
+      finished,
       termination: g.tags.Termination || '',
       plies: g.moves.length,
       openingPlies: sum ? (sum.opening_plies ?? 0) : 0,
@@ -161,176 +413,15 @@ export function buildCatalogObject() {
     };
     games.push(entry);
     gameByDir.set(dir, entry);
+    lastMoveByDir.set(dir, g.moves.at(-1)?.text || '');
   }
 
   // 校验并聚合番棋（标准对称主榜 series 与探索/对照局 exploratory 共用同一聚合器）
   const coveredH2h = new Set();
+  const series = meta.series.map((s) => aggregateMatchGroup(s, { isExploratory: false, gameByDir, coveredH2h, meta, rootDir: ROOT }));
+  const exploratory = meta.exploratory.map((e) => aggregateMatchGroup(e, { isExploratory: true, gameByDir, coveredH2h, meta, rootDir: ROOT }));
 
-  function aggregateMatchGroup(def, isExploratory = false) {
-    const selfPlay = Boolean(def.selfPlay);
-    let scoreA = 0, scoreB = 0;
-    const aFirst = { w: 0, d: 0, l: 0, pts: 0, total: 0 };
-    const aSecond = { w: 0, d: 0, l: 0, pts: 0, total: 0 };
-    let pliesA = 0, acplWeightedA = 0, blundersA = 0, hasAllStats = true;
-    let pliesB = 0, acplWeightedB = 0, blundersB = 0;
-    const memberGames = [];
-
-    def.files.forEach((dir, idx) => {
-      const gm = gameByDir.get(dir);
-      if (!gm) throw new Error(`番棋 ${def.id} 引用了不存在的对局目录：${dir}`);
-      if (gm.cat !== 'h2h') throw new Error(`番棋 ${def.id} 引用了非模型互弈目录：${dir}`);
-      if (gm.variant !== def.variant) throw new Error(`番棋 ${def.id} 棋种不匹配：${dir}`);
-      if (coveredH2h.has(dir)) throw new Error(`无引擎对局被重复归入多个分组：${dir}`);
-      coveredH2h.add(dir);
-
-      let aSide;
-      if (selfPlay) {
-        if (gm.w.raw !== def.sideA.raw || gm.b.raw !== def.sideB.raw) {
-          throw new Error(`自弈组 ${def.id} 棋手标签不匹配：${dir}`);
-        }
-        aSide = 'w';
-      } else {
-        const matchW = gm.w.raw === def.sideA.raw && gm.w.effort === def.sideA.effort
-          && gm.b.raw === def.sideB.raw && gm.b.effort === def.sideB.effort;
-        const matchB = gm.b.raw === def.sideA.raw && gm.b.effort === def.sideA.effort
-          && gm.w.raw === def.sideB.raw && gm.w.effort === def.sideB.effort;
-        if (matchW === matchB) {
-          throw new Error(`番棋 ${def.id} 无法唯一匹配双方身份 (${gm.w.raw}+${gm.w.effort} vs ${gm.b.raw}+${gm.b.effort})：${dir}`);
-        }
-        aSide = matchW ? 'w' : 'b';
-      }
-      const bSide = aSide === 'w' ? 'b' : 'w';
-      const pts = points(gm.result);
-      const aPts = pts[aSide], bPts = pts[bSide];
-      scoreA += aPts;
-      scoreB += bPts;
-      const bucket = aSide === 'w' ? aFirst : aSecond;
-      bucket.total += 1;
-      bucket.pts += aPts;
-      if (aPts === 1) bucket.w += 1;
-      else if (aPts === 0.5) bucket.d += 1;
-      else bucket.l += 1;
-
-      const sA = gm[aSide], sB = gm[bSide];
-      const attachAliases = (sideObj, spec) => {
-        const baseLabels = new Set([sideObj.labelZh, sideObj.labelEn, sideObj.name].filter(Boolean));
-        const list = Array.isArray(sideObj.aliases) ? [...sideObj.aliases] : [];
-        for (const cand of [spec.labelZh, spec.labelEn, spec.shortLabel]) {
-          if (cand && !baseLabels.has(cand) && !list.includes(cand)) list.push(cand);
-        }
-        if (list.length) sideObj.aliases = list;
-        if (spec.labelZh && spec.labelZh !== sideObj.labelZh) sideObj.displayLabelZh = spec.labelZh;
-        if (spec.labelEn && spec.labelEn !== sideObj.labelEn) sideObj.displayLabelEn = spec.labelEn;
-      };
-      attachAliases(sA, def.sideA);
-      attachAliases(sB, def.sideB);
-      if (!gm.analyzed || sA.acpl === null || sB.acpl === null) {
-        hasAllStats = false;
-      } else {
-        pliesA += sA.plies;
-        acplWeightedA += sA.acpl * sA.plies;
-        blundersA += sA.blunders;
-        pliesB += sB.plies;
-        acplWeightedB += sB.acpl * sB.plies;
-        blundersB += sB.blunders;
-      }
-
-      memberGames.push({
-        no: idx + 1,
-        dir,
-        aSide,
-        result: gm.result,
-        aScore: aPts,
-        plies: gm.plies,
-        aAcpl: sA.acpl,
-        bAcpl: sB.acpl,
-        aBlunders: sA.blunders,
-        bBlunders: sB.blunders,
-      });
-    });
-
-    // 校验精选恶手步真实性（确保文件在组内、半回合存在且确系该棋种口径下的恶手）
-    const keyBlunders = (def.keyBlunders || []).map((kb) => {
-      const gIdx = def.files.indexOf(kb.file);
-      if (gIdx < 0) throw new Error(`番棋 ${def.id} 的 keyBlunder 文件不在组内：${kb.file}`);
-      const gm = gameByDir.get(kb.file);
-      if (!Number.isInteger(kb.ply) || kb.ply < 1 || kb.ply > gm.plies) {
-        throw new Error(`番棋 ${def.id} 的 keyBlunder ply 超界：${kb.file} ply=${kb.ply}`);
-      }
-      const anaLines = readFileSync(path.join(ROOT, kb.file, 'analysis.jsonl'), 'utf8').trim().split(/\r?\n/);
-      const row = JSON.parse(anaLines[kb.ply - 1]);
-      const isBl = gm.variant === 'chess' ? row.lichess === 'Blunder' : row.cls === 'blunder';
-      if (!isBl) {
-        throw new Error(`番棋 ${def.id} 的 keyBlunder 在引擎分析中不是恶手：${kb.file} ply=${kb.ply}`);
-      }
-      return {
-        file: kb.file,
-        gameNo: gIdx + 1,
-        ply: kb.ply,
-        labelZh: kb.labelZh,
-        labelEn: kb.labelEn,
-      };
-    });
-
-    const sampleSide = (spec, fallbackSide) => {
-      const g0 = memberGames[0];
-      const sideObj = gameByDir.get(g0.dir)[g0.aSide === 'w' ? fallbackSide : (fallbackSide === 'w' ? 'b' : 'w')];
-      return {
-        raw: spec.raw,
-        techName: sideObj.name,
-        effort: spec.effort,
-        labelZh: spec.labelZh ?? displayName(spec.raw, 'zh'),
-        labelEn: spec.labelEn ?? displayName(spec.raw, 'en'),
-        ...(spec.shortLabel ? { shortLabel: spec.shortLabel } : {}),
-      };
-    };
-
-    const base = {
-      id: def.id,
-      variant: def.variant,
-      date: def.date,
-      lang: def.lang,
-      selfPlay,
-      sideA: sampleSide(def.sideA, 'w'),
-      sideB: sampleSide(def.sideB, 'b'),
-      files: def.files,
-      gamesCount: def.files.length,
-      scoreA,
-      scoreB,
-      aFirst,
-      aSecond,
-      acplA: hasAllStats && pliesA > 0 ? Number((acplWeightedA / pliesA).toFixed(1)) : null,
-      acplB: hasAllStats && pliesB > 0 ? Number((acplWeightedB / pliesB).toFixed(1)) : null,
-      blundersA: hasAllStats ? blundersA : null,
-      blundersB: hasAllStats ? blundersB : null,
-      games: memberGames,
-      reportUrl: meta.repoBlobBase + def.report,
-    };
-
-    if (!isExploratory) {
-      return {
-        ...base,
-        protocol: def.protocol,
-        sessionMode: def.sessionMode,
-        roundRobinGroup: def.roundRobinGroup || null,
-        keyBlunders,
-        noteZh: def.noteZh || null,
-        noteEn: def.noteEn || null,
-      };
-    }
-    return {
-      ...base,
-      tagZh: def.tagZh,
-      tagEn: def.tagEn,
-      descZh: def.descZh,
-      descEn: def.descEn,
-    };
-  }
-
-  const series = meta.series.map((s) => aggregateMatchGroup(s, false));
-  const exploratory = meta.exploratory.map((e) => aggregateMatchGroup(e, true));
-
-  // 严格校验全部 81 盘无引擎对局 100% 归入 series ∪ exploratory，零遗漏
+  // 严格校验全部 84 盘无引擎对局（81 完赛 + 3 未完探索）100% 归入 series ∪ exploratory，零遗漏
   const allH2hDirs = games.filter((g) => g.cat === 'h2h').map((g) => g.dir);
   const missingH2h = allH2hDirs.filter((d) => !coveredH2h.has(d));
   if (missingH2h.length) {
@@ -403,23 +494,26 @@ export function buildCatalogObject() {
   // 统计计数与权威金标硬断言（防静默口径漂移）
   const counts = {
     total: games.length,
+    finished: games.filter((g) => g.finished).length,
+    unfinished: games.filter((g) => !g.finished).length,
     chess: games.filter((g) => g.variant === 'chess').length,
     xiangqi: games.filter((g) => g.variant === 'xiangqi').length,
     h2h: games.filter((g) => g.cat === 'h2h').length,
+    h2hFinished: games.filter((g) => g.cat === 'h2h' && g.finished).length,
     engine: games.filter((g) => g.cat === 'engine').length,
     vsEngineOnly: games.filter((g) => g.cat === 'engine' && g.subcat !== 'random').length,
     vsRandom: games.filter((g) => g.subcat === 'random').length,
     analyzed: games.filter((g) => g.analyzed).length,
   };
 
-  if (counts.total !== 209 || counts.chess !== 121 || counts.xiangqi !== 88) {
-    throw new Error(`总盘数分布偏离预期 209 (121+88)：${JSON.stringify(counts)}`);
+  if (counts.total !== 212 || counts.finished !== 209 || counts.unfinished !== 3 || counts.chess !== 124 || counts.xiangqi !== 88) {
+    throw new Error(`总盘数分布偏离预期 212 (209 完赛 + 3 未完; 124+88)：${JSON.stringify(counts)}`);
   }
-  if (counts.h2h !== 81 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
-    throw new Error(`类别分布偏离预期 81 + (126+2)：${JSON.stringify(counts)}`);
+  if (counts.h2h !== 84 || counts.h2hFinished !== 81 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
+    throw new Error(`类别分布偏离预期 84 (81 完赛) + (126+2)：${JSON.stringify(counts)}`);
   }
-  if (counts.analyzed !== 208) {
-    throw new Error(`已分析盘数偏离预期 208：${counts.analyzed}`);
+  if (counts.analyzed !== 211) {
+    throw new Error(`已分析盘数偏离预期 211：${counts.analyzed}`);
   }
 
   const golden = {
@@ -443,8 +537,24 @@ export function buildCatalogObject() {
     }
   }
 
-  // 默认按日期倒序、目录字典序排好，前端开箱即用
-  const sortedGames = [...games].sort((a, b) => b.date.localeCompare(a.date) || a.dir.localeCompare(b.dir));
+  const unfinishedGolden = {
+    'runs/opus56-max-vs-astra63-max-20261230-1': [100, 'Ke3'],
+    'runs/opus56-max-vs-astra63-max-20261230-2': [50, 'f5'],
+    'runs/neon-xhigh-vs-opus56-max-20261231-1': [31, 'g3'],
+  };
+  for (const [dir, [wantPlies, wantLastMove]] of Object.entries(unfinishedGolden)) {
+    const gm = gameByDir.get(dir);
+    if (!gm || gm.finished || gm.plies !== wantPlies || lastMoveByDir.get(dir) !== wantLastMove) {
+      throw new Error(
+        `未完探索局 ${dir} 金标校验失败：实得 plies=${gm?.plies}, lastMove=${lastMoveByDir.get(dir)}, finished=${gm?.finished}`,
+      );
+    }
+  }
+
+  // 默认按日期倒序、同日完赛优先于未完、目录字典序排好，前端开箱即用
+  const sortedGames = [...games].sort(
+    (a, b) => b.date.localeCompare(a.date) || Number(!a.finished) - Number(!b.finished) || a.dir.localeCompare(b.dir),
+  );
 
   return {
     counts,
@@ -468,7 +578,8 @@ export function serializeCatalog() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const checkOnly = process.argv.includes('--check');
-  const expected = serializeCatalog();
+  const data = buildCatalogObject();
+  const expected = JSON.stringify(data, null, 2) + '\n';
   if (checkOnly) {
     if (!existsSync(OUT_PATH)) {
       console.error(`缺少构建产物：${OUT_PATH}（请运行 node viewer/build-catalog.mjs）`);
@@ -479,7 +590,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error(`索引产物已漂移：${OUT_PATH} 与现场重算不一致（请运行 node viewer/build-catalog.mjs 更新）`);
       process.exit(1);
     }
-    console.log(`Catalog check passed: 209 games, 16 symmetric series, 9 exploratory groups (${OUT_PATH})`);
+    const c = data.counts;
+    console.log(
+      `Catalog check passed: ${c.total} games (${c.finished} finished, ${c.unfinished} unfinished), ${data.series.length} symmetric series, ${data.exploratory.length} exploratory groups (${OUT_PATH})`,
+    );
   } else {
     const tmp = `${OUT_PATH}.tmp`;
     writeFileSync(tmp, expected, 'utf8');

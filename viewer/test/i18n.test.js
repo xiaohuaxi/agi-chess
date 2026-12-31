@@ -74,8 +74,18 @@ test('结束原因：导出端写的每一种都有英文，认不出的中文�
     '一百个半回合没有吃子，判和': 'No capture in 100 plies', '长将，判负': 'Perpetual check', '长捉，判负': 'Perpetual chase',
     '满 200 个半回合（研究设的上限），判和': 'Move limit (200 plies)', '红方连续 3 次给出非法着法，判负': '3 illegal moves in a row',
     '白方连续 4 次给出非法着法，判负': '4 illegal moves in a row',
+    '白方思考量过大触及 5 小时额度上限': 'White hit 5-hour usage limit after heavy thinking',
+    '黑方思考量过大触及 5 小时额度上限': 'Black hit 5-hour usage limit after heavy thinking',
+    '红方思考量过大触及 3 小时额度上限': 'Red hit 3-hour usage limit after heavy thinking',
+    '人工暂停，因黑方思考量过大未续跑': "Paused manually; not resumed due to Black's heavy thinking",
+    '人工暂停，因白方思考量过大未续跑': "Paused manually; not resumed due to White's heavy thinking",
+    '人工暂停，因红方思考量过大未续跑': "Paused manually; not resumed due to Red's heavy thinking",
+    '人工暂停，未续跑': 'Paused manually; not resumed',
   };
-  for (const [zh, en] of Object.entries(cases)) assert.equal(reasonEn(zh), en, zh);
+  for (const [zh, en] of Object.entries(cases)) {
+    assert.equal(reasonEn(zh), en, zh);
+    assert.equal(hasCjk(en), false, `EN reason has CJK: ${en}`);
+  }
   assert.equal(reasonEn('超时判负'), '');
   assert.equal(reasonEn('Time forfeit'), 'Time forfeit');
   assert.equal(reasonEn(undefined), '');

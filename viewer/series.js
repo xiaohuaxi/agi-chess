@@ -271,12 +271,16 @@ function renderExploratory(groups) {
     rep.rel = 'noopener';
     head.append(badges, rep);
 
+    const isUnfinished = ex.scoreA === null || ex.completedCount === 0;
     const match = h('div', 'exp-match');
     const pl = h('div', 'exp-players');
     const nameA = `${LANG === 'en' ? ex.sideA.labelEn : ex.sideA.labelZh} +${ex.sideA.effort}`;
     const nameB = `${LANG === 'en' ? ex.sideB.labelEn : ex.sideB.labelZh} +${ex.sideB.effort}`;
     pl.append(h('span', null, nameA), h('span', 'vs', L.vs), h('span', null, nameB));
-    match.append(pl, h('div', 'exp-score', `${fmtScore(ex.scoreA)} : ${fmtScore(ex.scoreB)}`));
+    match.append(
+      pl,
+      h('div', 'exp-score' + (isUnfinished ? ' unfinished' : ''), isUnfinished ? L.noScore : `${fmtScore(ex.scoreA)} : ${fmtScore(ex.scoreB)}`),
+    );
 
     const foot = h('div', 's-links-row');
     const stats = h('div', 's-metrics');
@@ -290,7 +294,7 @@ function renderExploratory(groups) {
       stats.append(h('span', 'm-pair', P.unanalyzed));
     }
     const gPills = h('div', 'g-pills');
-    if (ex.games.length > 1) {
+    if (!isUnfinished && ex.games.length > 1) {
       const playBtn = bindViewerLink(
         h('a', 'btn-play'),
         ex.files.join(','),
@@ -300,8 +304,11 @@ function renderExploratory(groups) {
       gPills.append(playBtn);
     }
     for (const gm of ex.games) {
+      const label = (isUnfinished || ex.games.length === 1)
+        ? `${P.gameBtn(gm.no)} · ${P.pliesCount(gm.plies)}`
+        : P.gameBtn(gm.no);
       const gp = bindViewerLink(
-        h('a', 'g-pill', ex.games.length === 1 ? `${P.gameBtn(1)} · ${P.pliesCount(gm.plies)}` : P.gameBtn(gm.no)),
+        h('a', 'g-pill', label),
         gm.dir,
         viewerGameHref(gm.dir, { lang: LANG }),
       );

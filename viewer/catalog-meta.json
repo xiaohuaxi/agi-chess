@@ -2,6 +2,26 @@
   "repoBlobBase": "https://github.com/xiaohuaxi/agi-chess/blob/main/",
   "batchRules": [
     {
+      "prefix": "runs/neon-xhigh-vs-opus56-max-20261231",
+      "date": "2026-12-31",
+      "batch": "opus56-max-exploration",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "unfinished",
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md"
+    },
+    {
+      "prefix": "runs/opus56-max-vs-astra63-max-20261230",
+      "date": "2026-12-30",
+      "batch": "opus56-max-exploration",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "unfinished",
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md"
+    },
+    {
       "prefix": "runs/neon-xhigh-vs-opus56-xhigh-20261231",
       "date": "2026-12-31",
       "batch": "2026-12-31",
@@ -794,6 +814,61 @@
     }
   ],
   "exploratory": [
+    {
+      "id": "unfinished-neon-xhigh-vs-opus56-max-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "unfinished": true,
+      "tagZh": "未完探索",
+      "tagEn": "Unfinished Exploratory",
+      "sideA": {
+        "raw": "agy:gemini-4-neon",
+        "effort": "xhigh",
+        "shortLabel": "Neon xhigh"
+      },
+      "sideB": {
+        "raw": "claude:opus",
+        "effort": "max",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 max"
+      },
+      "files": ["runs/neon-xhigh-vs-opus56-max-20261231-1"],
+      "descZh": "Opus 5.6 max 档探索局，停于第 31 半回合：Opus 第 28 半回合（14...Nf4）单步思考达 153k token（22.1 分钟），第 32 半回合思考 37.1 分钟后触及 5 小时额度上限停盘，不计比分（详见研究报告第六节）。",
+      "descEn": "Opus 5.6 max-effort exploratory run stopped at ply 31: Opus spent 153k thinking tokens (22.1 min) on ply 28 (14...Nf4) and hit the 5-hour usage limit after 37.1 min on ply 32; unscored (see Section 6 of the report).",
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md"
+    },
+    {
+      "id": "unfinished-opus56-max-vs-astra63-max-20261230",
+      "variant": "chess",
+      "date": "2026-12-30",
+      "lang": "en",
+      "unfinished": true,
+      "tagZh": "未完探索",
+      "tagEn": "Unfinished Exploratory",
+      "sideA": {
+        "raw": "claude:opus",
+        "effort": "max",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 max"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "effort": "max",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/opus56-max-vs-astra63-max-20261230-1",
+        "runs/opus56-max-vs-astra63-max-20261230-2"
+      ],
+      "descZh": "Opus 5.6 max 档双局探索：G1 停于第 100 半回合（Opus 单步峰值 108k 思考、触及 5 小时额度上限），G2 停于第 50 半回合（Opus 峰值 70k 思考、人工暂停未续跑，且 Astra 第 31 半回合 16.O-O 出现异常循环输出 23.6k token）；均不计比分（详见研究报告第六节）。",
+      "descEn": "Two-game Opus 5.6 max-effort exploration: G1 stopped at ply 100 (Opus peaked at 108k thinking tokens and hit the 5-hour usage limit), while G2 paused manually at ply 50 (Opus peaked at 70k thinking tokens; Astra also hit an abnormal loop on ply 31, 16.O-O, outputting 23.6k tokens); unscored (see Section 6 of the report).",
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md"
+    },
     {
       "id": "neon-vs-astra63-g1-20261217",
       "variant": "chess",

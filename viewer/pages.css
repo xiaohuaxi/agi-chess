@@ -139,6 +139,16 @@ a, button, summary, select, input {
   color: var(--weak);
   max-width: 780px;
 }
+.intro-batch-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 2px;
+}
+.intro-batch-link:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
 
 /* ---- 分段胶囊切换栏 ---- */
 .seg-bar {
@@ -342,6 +352,10 @@ a, button, summary, select, input {
 .badge.en {
   color: #d8d2c9;
   border-color: #544e47;
+}
+.badge.unfinished {
+  color: var(--text);
+  border-color: var(--line-strong);
 }
 .s-actions {
   display: flex;
@@ -701,6 +715,11 @@ a, button, summary, select, input {
   color: var(--accent);
   white-space: nowrap;
 }
+.exp-score.unfinished {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--weak);
+}
 .exp-desc {
   margin: 0;
   font-size: 13px;
@@ -859,6 +878,15 @@ a, button, summary, select, input {
 }
 .cat-row:hover { background: var(--card-hover); border-color: var(--line-strong); }
 .cat-row:active { background: var(--card-active); border-color: var(--accent); }
+.cat-row.unfinished {
+  border-left: 2px solid var(--dim);
+}
+.cat-row.unfinished .cat-res {
+  color: var(--weak);
+}
+.cat-row.unfinished .cat-arr {
+  color: var(--weak);
+}
 
 .cat-body {
   flex: 1 1 auto;

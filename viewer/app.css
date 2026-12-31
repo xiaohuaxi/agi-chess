@@ -292,7 +292,8 @@ html[lang="en"], html[lang="en"] body { font-family: -apple-system, system-ui, "
 #s-moves .m.cur { background: var(--side-cur); box-shadow: inset 3px 0 0 var(--accent); }
 #s-moves .m.bad { color: #f08a7e; } #s-moves .m.good { color: #8fd19e; }
 #s-moves .start { grid-column: 2 / 4; color: var(--text-weak); }
-#s-moves .end { height: 28px; line-height: 28px; padding: 0 12px; box-sizing: border-box; color: var(--text-weak); font-size: 13.5px; }
+#s-moves .end { height: 28px; line-height: 28px; padding: 0 12px; box-sizing: border-box; color: var(--text-weak); font-size: 13.5px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 #s-note { flex: 1 1 0; min-height: 160px; display: flex; flex-direction: column; padding: 0; overflow: hidden; position: relative;
   background: var(--side-bg); border-radius: 8px; }
@@ -1524,6 +1525,43 @@ html.theme-broadcast #banner .b-name {
 html.theme-broadcast #banner .b-name .effort {
   font-size: 13px;
   color: var(--bc-text-secondary);
+}
+/* 未完赛停盘横幅：暗场中性灰玻璃态，去掉金琥珀描边/顶光与金色副字，与胜负/和棋清晰区隔 */
+html.theme-broadcast #banner.unfinished {
+  background: rgba(16, 20, 26, 0.88);
+  border-color: var(--bc-border-control);
+  box-shadow:
+    0 11px 26px rgba(0, 0, 0, 0.46),
+    0 0 0 1px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(212, 219, 229, 0.06);
+}
+html.theme-broadcast #banner.unfinished::before {
+  background: linear-gradient(90deg, rgba(172, 172, 172, 0) 0%, rgba(172, 172, 172, 0.42) 50%, rgba(172, 172, 172, 0) 100%);
+}
+html.theme-broadcast #banner.unfinished .b-head {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--bc-text-primary);
+  white-space: normal;
+}
+html.theme-broadcast #banner.unfinished .b-head .why {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--bc-text-secondary);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+html.theme-broadcast #stage.mobile #banner.unfinished {
+  max-width: min(336px, calc(100% - 28px));
+  padding: 10px 16px 11px;
+}
+html.theme-broadcast #stage.mobile #banner.unfinished .b-head {
+  font-size: 16.5px;
+}
+html.theme-broadcast #stage.mobile #banner.unfinished .b-head .why {
+  font-size: 13px;
 }
 
 /* ---- Phase 3：首局 3D 品牌开场（#intro，文字落在中上部深暗负空间、绝不压下方双王） ---- */

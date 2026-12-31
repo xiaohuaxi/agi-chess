@@ -185,10 +185,16 @@ function frameData(games, gi, ply, final = true) {
   const g = games[gi], { game, rep, notes, startTurn, tokens, xiangqi } = g;
   const steps = rep.steps;
   ply = Math.max(0, Math.min(ply, steps.length));
-  const ended = ply === steps.length && points(game.result ?? game.tags.Result) !== null;
+  const res = game.result ?? game.tags.Result;
+  const ptsFinal = points(res);
+  const resParts = resultParts(game, xiangqi, LANG);
+  const ended = ply === steps.length && ptsFinal !== null;
+  const stopped = ply === steps.length && !ended && !!resParts?.unfinished;
   const over = ended && final;
-  const pts = over ? points(game.result ?? game.tags.Result) : null;
+  const showStopped = stopped && final;
+  const pts = over ? ptsFinal : null;
   const match = games.length > 1;
+  const hasScoredGame = hasAnyScoredGame(games);
   const before = scoresBefore(games.map((x) => x.game), gi);
   const toMove = ply === 0 ? startTurn : steps[ply - 1].side === 'w' ? 'b' : 'w';
   const moveNo0 = startMoveNumber(game);
@@ -216,20 +222,26 @@ function frameData(games, gi, ply, final = true) {
       delta: rawDelta > 0 ? '+' + fmtTokens(rawDelta) : null,
       hasDeltaSlot: anyPosDelta,
     } : null;
-    const score = match ? fmtScore((before[p.key] || 0) + (pts ? pts[s] : 0)) : null;
+    const score = match && hasScoredGame ? fmtScore((before[p.key] || 0) + (pts ? pts[s] : 0)) : null;
     return { ...p, disc: s === 'w' ? (xiangqi ? 'red' : 'white') : 'black', move, think, score,
-             active: !ended && toMove === s, won: !!pts && pts[s] === 1 };
+             active: !ended && !stopped && toMove === s, won: !!pts && pts[s] === 1 };
   };
   const last = ply > 0 ? steps[ply - 1] : null;
   const fen = last ? last.fen : rep.start;
   const inCheck = last && last.check;
   const kingSq = inCheck ? (xiangqi ? xqKingSquare(fen, toMove) : kingSquare(fen, toMove)) : null;
   let banner = null;
-  if (over) {
-    const r = resultParts(game, xiangqi, LANG);
-    banner = { head: r.head, why: r.why, winner: r.winner ? plFor(game, r.winner) : null };
+  if (over || showStopped) {
+    banner = {
+      head: resParts.head,
+      why: resParts.why,
+      winner: resParts.winner ? plFor(game, resParts.winner) : null,
+      unfinished: !!resParts.unfinished,
+    };
   }
-  if (rep.error && ply === steps.length && final) banner = { head: L.unreadable(rep.error.ply, rep.error.text), why: '', winner: null };
+  if (rep.error && ply === steps.length && final) {
+    banner = { head: L.unreadable(rep.error.ply, rep.error.text), why: '', winner: null, unfinished: false };
+  }
   const mated = !!(over && inCheck && pts && pts.w !== pts.b);
   if (banner) {
     if (xiangqi) {
@@ -320,8 +332,9 @@ function syncBannerPosition(xiangqi = games[pos.gi]?.xiangqi) {
   }
   const head = b.querySelector('.b-head');
   if (head) {
-    b.classList.remove('split');
-    if (head.scrollWidth > head.clientWidth) b.classList.add('split');
+    const forceSplit = b.classList.contains('unfinished') && !!head.querySelector('.why');
+    b.classList.toggle('split', forceSplit);
+    if (!forceSplit && head.scrollWidth > head.clientWidth) b.classList.add('split');
   }
   const name = b.querySelector('.b-name .name');
   if (name?.dataset.fullName) fitMiddle(name, name.dataset.fullName);
@@ -344,13 +357,14 @@ function syncBannerPosition(xiangqi = games[pos.gi]?.xiangqi) {
 function showBanner(d, xiangqi = false) {
   const b = $('banner');
   b.hidden = !d;
-  b.classList.remove('split');
+  b.classList.remove('split', 'unfinished');
   b.style.top = '';
   b.style.left = '';
   b.style.right = '';
   delete b.dataset.avoidPos;
   activeBannerXq = xiangqi && d?.xqAvoidInput ? d.xqAvoidInput : null;
   if (!d) return;
+  if (d.unfinished) b.classList.add('unfinished');
   const head = h('div', 'b-head');
   head.append(h('span', 'res', d.head));
   if (d.why) head.append(h('span', 'sep', ' · '), h('span', 'why', d.why));
@@ -364,6 +378,7 @@ function showBanner(d, xiangqi = false) {
     kids.push(row);
   }
   b.replaceChildren(...kids);
+  if (d.unfinished && d.why) b.classList.add('split');
   if (xiangqi) {
     const av = d.xqAvoid || { topPct: 50, avoidPos: 'center' };
     b.style.top = `${av.topPct}%`;
@@ -471,7 +486,9 @@ function fitCompactSummary() {
 function showSummary() {
   if (!games.length) return;
   const box = $('summary');
-  box.classList.remove('bc-sum-long', 'bc-sum-tight');
+  const hasScored = hasAnyScoredGame();
+  box.classList.remove('bc-sum-long', 'bc-sum-tight', 'bc-sum-unscored');
+  box.classList.toggle('bc-sum-unscored', !hasScored);
   box.classList.toggle('summary-xq', games.every((g) => g.xiangqi));
   const kinds = [...new Set(games.map((g) => (g.xiangqi ? L.xiangqi : L.chess)))].join(' / ');
   const rawGames = games.map((g) => g.game);
@@ -485,12 +502,12 @@ function showSummary() {
   }
   const maxScore = Math.max(...pair.map((p) => p.score));
   const minScore = Math.min(...pair.map((p) => p.score));
-  const hasLeader = pair.length > 1 && maxScore > minScore;
+  const hasLeader = hasScored && pair.length > 1 && maxScore > minScore;
 
   const top = h('div', 'bc-sum-top');
   top.append(
     h('div', 'bc-sum-eyebrow', `${kinds} · ${L.matchSeries(games.length)}`),
-    h('div', 'bc-sum-sub', L.finalScoreTitle),
+    h('div', 'bc-sum-sub', hasScored ? L.finalScoreTitle : L.unfinishedSummaryHead),
   );
 
   const scoreBlock = h('div', 'bc-sum-score-block');
@@ -499,12 +516,15 @@ function showSummary() {
     const [leftP, rightP] = pair;
     const leftWon = hasLeader && leftP.score === maxScore;
     const rightWon = hasLeader && rightP.score === maxScore;
-    const scoreline = h('div', 'bc-sum-scoreline');
-    scoreline.append(
-      h('span', 'bc-sum-num' + (leftWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(leftP.score)),
-      h('span', 'bc-sum-colon', ':'),
-      h('span', 'bc-sum-num' + (rightWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(rightP.score)),
-    );
+    if (hasScored) {
+      const scoreline = h('div', 'bc-sum-scoreline');
+      scoreline.append(
+        h('span', 'bc-sum-num' + (leftWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(leftP.score)),
+        h('span', 'bc-sum-colon', ':'),
+        h('span', 'bc-sum-num' + (rightWon ? ' winner' : hasLeader ? ' runner' : ' tied'), fmtScore(rightP.score)),
+      );
+      scoreBlock.append(scoreline);
+    }
     const playersRow = h('div', 'bc-sum-players');
     for (const [p, isWin] of [[leftP, leftWon], [rightP, rightWon]]) {
       const col = h('div', 'bc-sum-player' + (isWin ? ' winner' : ''));
@@ -517,7 +537,7 @@ function showSummary() {
       if (meta.childNodes.length) col.append(meta);
       playersRow.append(col);
     }
-    scoreBlock.append(scoreline, playersRow);
+    scoreBlock.append(playersRow);
   } else {
     const multi = h('div', 'bc-sum-multi');
     for (const p of ranked) {
@@ -527,7 +547,7 @@ function showSummary() {
       row.append(nm);
       names.push([nm, p.name]);
       if (p.effort) row.append(h('span', 'bc-sum-effort', '+' + p.effort));
-      row.append(h('span', 'bc-sum-mscore' + (isWin ? ' winner' : ''), fmtScore(p.score)));
+      if (hasScored) row.append(h('span', 'bc-sum-mscore' + (isWin ? ' winner' : ''), fmtScore(p.score)));
       multi.append(row);
     }
     scoreBlock.append(multi);
@@ -812,6 +832,7 @@ function renderSide(gi, ply, final) {
       if (p.effort) { const e = h('span', 'eff', L.effort + ' '); e.append(h('b', null, p.effort)); row.append(e); }
       return row;
     });
+    const resParts = resultParts(game, xiangqi, LANG);
     const res = rep.error ? L.unreadable(rep.error.ply, rep.error.text) : resultText(game, xiangqi, LANG) || L.unfinished;
     $('s-players').replaceChildren(...ps, h('div', 'res', L.result + res));
     // 着法列表：开局一格，之后每回合一行（回合号、红 / 白、黑），末尾写结果
@@ -838,7 +859,10 @@ function renderSide(gi, ply, final) {
       }
       list.push(row);
     }
-    list.push(h('div', 'end', res));
+    const endText = !rep.error && resParts?.unfinished ? L.unfinishedShort : res;
+    const endEl = h('div', 'end', endText);
+    endEl.title = res;
+    list.push(endEl);
     $('s-moves').replaceChildren(...list);
     const titleEl = $('s-moves-wrap')?.querySelector('.moves-title');
     if (titleEl) titleEl.textContent = L.movesTitle;
@@ -1048,6 +1072,10 @@ function noteView(g, ply, final) {
       top.append(evalBox);
     }
     if (game.pre.length) body.append(h('div', 'why', game.pre.join('\n')));
+    if (final && rep.steps.length === 0 && !rep.error) {
+      const rp = resultParts(game, xiangqi, LANG);
+      if (rp?.unfinished) body.append(h('div', 'lbl', L.unfinishedLbl), h('div', 'n-final', rp.why || rp.head));
+    }
     return [top, body];
   }
 
@@ -1116,8 +1144,15 @@ function noteView(g, ply, final) {
   if (note.unknown.length) body.append(h('div', 'lbl', L.otherCmds), h('div', 'raw', note.unknown.join(' ')));
   if (!ev && !items.length && !note.text && !note.unknown.length) body.append(h('div', 'none', L.noNote));
   if (final && ply === rep.steps.length) {
-    const r = rep.error ? L.unreadable(rep.error.ply, rep.error.text) : resultText(game, xiangqi, LANG);
-    if (r) body.append(h('div', 'lbl', L.finalLbl), h('div', 'n-final', r));
+    if (rep.error) {
+      body.append(h('div', 'lbl', L.finalLbl), h('div', 'n-final', L.unreadable(rep.error.ply, rep.error.text)));
+    } else {
+      const rp = resultParts(game, xiangqi, LANG);
+      if (rp) {
+        if (rp.unfinished) body.append(h('div', 'lbl', L.unfinishedLbl), h('div', 'n-final', rp.why || rp.head));
+        else body.append(h('div', 'lbl', L.finalLbl), h('div', 'n-final', resultText(game, xiangqi, LANG)));
+      }
+    }
   }
   if (items.length) {
     const dl = h('dl');
@@ -1290,14 +1325,23 @@ function setDone(v) {
   else delete document.body.dataset.done;
 }
 
-const hasEnd = (g) => !!g.rep.error || points(g.game.result ?? g.game.tags.Result) !== null;
+const isUnfinishedGame = (g) => !g.rep.error && !!resultParts(g.game, g.xiangqi, LANG)?.unfinished;
+const hasEnd = (g) => !!g.rep.error || points(g.game.result ?? g.game.tags.Result) !== null || isUnfinishedGame(g);
+const hasAnyScoredGame = (gs = games) => gs.some((g) => points(g.game.result ?? g.game.tags.Result) !== null);
 
 function resetSequence() {
+  const allUnfinished = games.length > 0 && !hasAnyScoredGame(games);
   seq = sequence(games.map((g) => ({
     plies: g.rep.steps.length,
     over: hasEnd(g),
+    endSound: isUnfinishedGame(g) ? null : 'end',
     captures: g.rep.steps.map((st) => stepSound(st) === 'capture'),
-  })), { ...OPT, intro: wantIntro(), introhold: INTRO_HOLD_SEC });
+  })), {
+    ...OPT,
+    summaryhold: allUnfinished ? 0 : OPT.summaryhold,
+    intro: wantIntro(),
+    introhold: INTRO_HOLD_SEC,
+  });
   cur = -1;
   setDone(false);
 }
@@ -1308,8 +1352,8 @@ async function draw(f) {
     return;
   }
   if (f.kind === 'end') {
-    if (games.length > 1) await summary();
-    else await frames(2);                // 单盘：不改画面
+    if (games.length > 1 && hasAnyScoredGame()) await summary();
+    else await frames(2);                // 单盘或全未完多盘：不切入总比分，留在最后一盘横幅
     return;
   }
   await show(f.game, f.ply, { final: f.kind === 'result', title: f.kind === 'title', anim: f.anim });
@@ -1469,7 +1513,7 @@ function goto(gi, ply) {
     const fin = pos.gi === gi && pos.ply === ply && pos.opts.final === false && !summaryShown() && !introShown() && hasEnd(games[gi]);
     await show(gi, ply, { anim: one ? OPT.anim : 0 });
     if (one) ring(stepSound(games[gi].rep.steps[ply - 1]), OPT.anim);
-    else if (fin) ring('end');
+    else if (fin && !isUnfinishedGame(games[gi])) ring('end');
     cur = seqIndex(gi, ply);
     setDone(false);
     if (!REC && hasUrlFiles) {
@@ -1781,7 +1825,7 @@ function makeHomeTopbar(langHref) {
   cur.setAttribute('aria-current', 'page');
   const series = h('a', 'nav-pill', L.navSeries);
   series.href = pageHref('series', {}, LANG);
-  const cat = h('a', 'nav-pill', L.navCatalog(209));
+  const cat = h('a', 'nav-pill', L.navCatalog(212));
   cat.href = pageHref('catalog', {}, LANG);
   group.append(cur, series, cat);
   left.append(brand, group);

@@ -18,7 +18,7 @@ venv/
 /scratchpad/
 /scratchpad_run_logs/
 
-# runs/：仅跟踪 112 个正式对局与正式局面题目录下的干净公开产出物
+# runs/：仅跟踪 112 个正式对局/局面题目录与 3 个未完探索目录（共 115 个目录）下的干净公开产出物
 /runs/*
 !/runs/g1-c-opus-sol/
 !/runs/g1-x-opus-sol/
@@ -71,8 +71,11 @@ venv/
 !/runs/carbon-high-vs-astra-max-20261119-[234]/
 !/runs/carbon-high-vs-astra-xhigh-20261119/
 !/runs/neon-xhigh-vs-astra63-max-20261217-[12345]/
+!/runs/opus56-max-vs-astra63-max-20261230-1/
+!/runs/opus56-max-vs-astra63-max-20261230-2/
 !/runs/opus56-xhigh-vs-astra63-max-20261230-[1234]/
 !/runs/opus56-xhigh-vs-astra63-max-xq-20261230-[1234]/
+!/runs/neon-xhigh-vs-opus56-max-20261231-1/
 !/runs/neon-xhigh-vs-opus56-xhigh-20261231-[1234]/
 !/runs/b1-ch-notes-[123]/
 !/runs/b1-ch-session-[123]/

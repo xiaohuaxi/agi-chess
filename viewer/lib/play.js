@@ -21,7 +21,8 @@ export function playOptions(params) {
   };
 }
 
-// games[i] = { plies: 走得通的半回合数, over: 这盘有结果（或读到一半读不懂、要在结果格报错），
+// games[i] = { plies: 走得通的半回合数, over: 这盘有结果（或读到一半读不懂、要在结果格报错，或未完局带停盘原因）,
+//              endSound: 结果格音效（默认 'end'；显式传 null 时该局 result 帧 sound: null）,
 //              captures: 第 1 … N 步各是不是吃子（可不给，按都不是吃子算） }。
 // → [{ kind, game, ply, hold, anim, sound }]，kind 依次是：
 //   首局前（仅 opt.intro === true 时插入 1 格，不在连播后续各局重复）：intro（3D 品牌开场，停 introhold，anim 0，sound null）；
@@ -43,7 +44,7 @@ export function sequence(games, opt) {
   games.forEach((g, gi) => {
     out.push(opt.title ? cell('title', gi, 0, opt.titlehold) : cell('move', gi, 0, opt.openhold ?? opt.gap));
     for (let p = 1; p <= g.plies; p++) out.push(cell('move', gi, p, opt.gap - a, a, g.captures?.[p - 1] ? 'capture' : 'move'));
-    if (g.over) out.push(cell('result', gi, g.plies, opt.resulthold, 0, 'end'));
+    if (g.over) out.push(cell('result', gi, g.plies, opt.resulthold, 0, g.endSound === undefined ? 'end' : g.endSound));
   });
   out.push(cell('end', null, null, games.length > 1 ? opt.summaryhold : 0));
   return out;

@@ -1,0 +1,154 @@
+[Event "agi-chess neon-xhigh-vs-opus56-max-20261231-1"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "?"]
+[White "agy:gemini-4-neon"]
+[Black "claude:opus"]
+[Result "*"]
+[Termination "黑方思考量过大触及 5 小时额度上限"]
+[WhiteEffort "xhigh"]
+[BlackEffort "max"]
+
+1. e4 { [%emt 0:00:08] [%think 222] [%out 270] [%in 880] [%cacheread 0]
+[%cachewrite 0] The game begins from the standard starting position with all
+pieces undeveloped and the center completely open. Advancing the king's pawn
+claims central space and opens diagonals for the white queen and light-squared
+bishop. } 1... e5 { [%emt 0:00:15] [%think 121] [%out 196] [%in 2]
+[%cacheread 0] [%cachewrite 1288] White has opened with the king's pawn,
+claiming central space and freeing the queen and light-squared bishop. The
+position is balanced, and Black's symmetrical reply contests the center and
+opens lines for quick development. } 2. Nf3 { [%emt 0:00:07] [%think 68]
+[%out 122] [%in 1558] [%cacheread 0] [%cachewrite 0] Black mirrors White's
+opening by contesting the center with the king's pawn, leaving the e5 pawn
+undefended. Developing the kingside knight to f3 puts immediate pressure on e5
+while preparing kingside castling. } 2... Nc6 { [%emt 0:00:08] [%think 11]
+[%out 65] [%in 4] [%cacheread 1288] [%cachewrite 466] White has developed the
+king's knight with an attack on the e5 pawn. Black can defend it with a natural
+developing move that also adds control over d4. } 3. Bc4 { [%emt 0:00:09]
+[%think 346] [%out 422] [%in 2093] [%cacheread 0] [%cachewrite 0] Black defends
+the e5 pawn naturally by developing the queenside knight to c6. White develops
+the light-squared bishop to c4, establishing the Italian Game with direct
+influence over the d5 square and the vulnerable f7 pawn while clearing the path
+for kingside castling. } 3... Bc5 { [%emt 0:00:06] [%think 113] [%out 198]
+[%in 4] [%cacheread 1754] [%cachewrite 340] The game has entered the Italian
+Game, with White's bishop on c4 eyeing the sensitive f7 square. Black can
+answer symmetrically, developing the bishop to an active diagonal while keeping
+g5 guarded by the queen. } 4. c3 { [%emt 0:00:08] [%think 272] [%out 333]
+[%in 2921] [%cacheread 0] [%cachewrite 0] Black responds symmetrically with the
+dark-squared bishop to c5, establishing the Giuoco Piano. Advancing the c-pawn
+to c3 prepares central expansion with d4 while also providing a safe retreat
+square on c2 for the light-squared bishop if challenged. } 4... Nf6 {
+[%emt 0:00:05] [%think 0] [%out 74] [%in 4] [%cacheread 2094] [%cachewrite 477]
+White has prepared d2-d4 to build a broad pawn center and gain time against the
+bishop on c5. Developing the king's knight counterattacks the e4 pawn and
+brings Black closer to castling. } 5. d3 { [%emt 0:00:10] [%think 534]
+[%out 601] [%in 2526] [%cacheread 1151] [%cachewrite 0] Black develops the
+kingside knight to f6, placing immediate pressure on the e4 pawn and preparing
+to castle. White supports the center calmly with d3, reinforcing e4 and opening
+the diagonal for the dark-squared bishop while retaining flexibility for future
+kingside castling and queenside maneuvering. } 5... d6 { [%emt 0:00:06]
+[%think 80] [%out 163] [%in 4] [%cacheread 2571] [%cachewrite 353] White has
+chosen the quiet Giuoco Pianissimo setup, supporting e4 and keeping the central
+tension low. Black can reinforce e5, open the c8 bishop's diagonal, and keep a
+flexible structure. } 6. O-O { [%emt 0:00:15] [%think 1153] [%out 1209]
+[%in 2195] [%cacheread 2505] [%cachewrite 0] Black reinforces the e5 pawn with
+d6, solidifying the center and opening the diagonal for the light-squared
+bishop. White castles kingside to safeguard the king and activate the h1 rook
+while keeping pawn and piece placements flexible. } 6... a6 { [%emt 0:00:07]
+[%think 264] [%out 360] [%in 4] [%cacheread 2924] [%cachewrite 443] White has
+castled and retains options such as b2-b4 or a later d3-d4 to harass the c5
+bishop. A useful preparatory move gives that bishop a safe retreat on a7 and
+rules out a pin with Bb5, while Black keeps kingside castling available. } 7.
+a4 { [%emt 0:00:20] [%think 1892] [%out 1985] [%in 2053] [%cacheread 4279]
+[%cachewrite 0] Black plays a6 to prepare a retreat on a7 for the dark-squared
+bishop and create options for queenside expansion with b5 or Na5. White
+counters with a4, restraining b5 and opening the a2 square as a secure retreat
+for the c4 bishop while claiming queenside space. } 7... Ba7 { [%emt 0:00:05]
+[%think 84] [%out 182] [%in 4] [%cacheread 3367] [%cachewrite 642] White has
+gained queenside space and restrained ...b7-b5, with b2-b4 or d3-d4 still
+available to gain time on the c5 bishop. Retreating in advance keeps the bishop
+on its strong diagonal toward f2, out of reach of those pawn advances. } 8. h3
+{ [%emt 0:00:26] [%think 2676] [%out 2766] [%in 2806] [%cacheread 5910]
+[%cachewrite 0] Black tucks the dark-squared bishop away on a7, preserving it
+on the active a7-g1 diagonal and avoiding future harassment. White plays h3 to
+rule out Bg4 and Ng4, preparing Re1 and queenside development without exposing
+the f2 square or inviting an early pin. } 8... h6 { [%emt 0:00:08] [%think 357]
+[%out 458] [%in 4] [%cacheread 4009] [%cachewrite 463] White has ruled out
+...Bg4 and ...Ng4, but the pawn on h3 also creates a possible target for a
+later kingside advance. Black can take control of g5, stopping both Bg5 and Ng5
+while keeping the choice between castling and ...g7-g5 open. } 9. Re1 {
+[%emt 0:00:17] [%think 1571] [%out 1665] [%in 3593] [%cacheread 8295]
+[%cachewrite 0] Black mirrors White's prophylaxis with h6, taking away the g5
+square while delaying castling. White centralizes the rook to e1 to reinforce
+e4, vacate f1 for a future knight maneuver, and maintain flexibility for both
+Be3 and a central d4 break. } 9... g5 { [%emt 0:03:04] [%think 20742]
+[%out 20860] [%in 4] [%cacheread 4472] [%cachewrite 739] White has put a rook
+behind e4, but that leaves f2 less protected while Black's bishop bears down on
+it from a7. With Black still uncastled and the h3 pawn offering a hook, a
+kingside pawn advance threatens ...g5-g4 to open lines toward White's king, at
+the cost of a somewhat looser structure for Black. } 10. Be3 { [%emt 0:01:02]
+[%think 8105] [%out 8182] [%in 13956] [%cacheread 0] [%cachewrite 0] Black
+launches an aggressive kingside pawn storm with g5 while the black king remains
+in the center, threatening to open lines with g4. White responds with Be3 to
+develop smoothly and immediately challenge the active a7 bishop, neutralizing
+future f2 pressure and preparing central counterplay. } 10... g4 {
+[%emt 0:01:12] [%think 7715] [%out 7824] [%in 4] [%cacheread 5211]
+[%cachewrite 21142] White has offered a bishop exchange to blunt the pressure
+on f2, but the knight on f3 and the h3 pawn are still exposed to the kingside
+advance. After ...g5-g4, taking on a7 runs into ...gxf3, while hxg4 opens lines
+for Black's pieces near White's king. } 11. hxg4 { [%emt 0:00:36] [%think 4292]
+[%out 4385] [%in 22556] [%cacheread 0] [%cachewrite 0] Black pushes forward
+with g4, immediately attacking the f3 knight while leaving the a7 bishop
+engaged with White's bishop on e3. White captures the pawn with hxg4 to
+preserve the knight and prepare to neutralize the a7 bishop on the following
+turn. } 11... Bxg4 { [%emt 0:04:28] [%think 30074] [%out 30170] [%in 4]
+[%cacheread 26353] [%cachewrite 8105] The kingside has opened, with White's
+h-pawn gone and the g-file available to Black's rook. Recapturing with the
+bishop restores material equality, completes minor-piece development and pins
+the f3 knight to the queen, while the bishops still face each other on e3 and
+a7. } 12. Bxa7 { [%emt 0:00:31] [%think 3647] [%out 3729] [%in 5211]
+[%cacheread 22127] [%cachewrite 0] Black recaptures with Bxg4, pinning the f3
+knight to the queen and threatening to build kingside pressure along the open
+g-file. White plays Bxa7 to eliminate Black's active dark-squared bishop
+immediately, forcing Black either to relinquish queenside castling rights with
+Rxa7 or to misplace the c6 knight on the rim. } 12... Rxa7 { [%emt 0:00:13]
+[%think 635] [%out 732] [%in 4] [%cacheread 34458] [%cachewrite 30451] White
+has exchanged the dark-squared bishops, so recapturing is necessary to keep
+material level. Taking with the rook leaves the knight on c6, where it guards
+e5 and d4, while the f3 knight stays pinned and White's queenside knight is
+still undeveloped. } 13. Nbd2 { [%emt 0:00:34] [%think 4016] [%out 4092]
+[%in 4582] [%cacheread 26911] [%cachewrite 0] Black recaptures with Rxa7,
+forfeiting queenside castling rights and placing the rook awkwardly behind the
+a6 pawn. White develops the queenside knight to d2, connecting the rooks,
+reinforcing the pinned f3 knight, and preparing the standard Nf1 maneuver to
+secure the kingside and challenge the g4 bishop. } 13... Nh5 { [%emt 0:06:16]
+[%think 43150] [%out 43245] [%in 4] [%cacheread 64909] [%cachewrite 1012]
+Material is level, but White's f3 knight is still pinned and the squares around
+the castled king are thinly covered. With White's dark-squared bishop gone,
+Black's knight can head for the f4 outpost, and 14.Nxe5 fails to ...Bxd1. } 14.
+Nf1 { [%emt 0:00:41] [%think 5286] [%out 5387] [%in 4949] [%cacheread 31065]
+[%cachewrite 0] Black moves the knight to h5, aiming for the f4 outpost and
+clearing the way for queen activity on the kingside. White continues the
+thematic maneuver with Nf1, guarding key kingside squares and preparing Ne3 to
+challenge the pinning bishop on g4 while clearing the d-file for central play.
+} 14... Nf4 { [%emt 0:22:09] [%think 153098] [%out 153214] [%in 8]
+[%cacheread 175089] [%cachewrite 43875] Black's knight can now settle on f4,
+protected by the e5 pawn and bearing on g2, e2 and h3 while the f3 knight stays
+pinned. If White challenges the g4 bishop with Ne3 or N1h2, ...h6-h5 supports
+it, and a capture on g4 would open the h-file against White's king. } 15. Ne3 {
+[%emt 0:00:37] [%think 4751] [%out 4816] [%in 41797] [%cacheread 0]
+[%cachewrite 0] Black plants the knight on the active f4 square, threatening
+kingside pressure in conjunction with the pinning bishop on g4. White completes
+the knight maneuver with Ne3, immediately attacking the undefended g4 bishop
+while gaining control of key central squares like d5 and f5. } 15... h5 {
+[%emt 0:02:44] [%think 18595] [%out 18716] [%in 4] [%cacheread 109521]
+[%cachewrite 25491] White has challenged the g4 bishop and covered g2 and d5
+with the knight from e3. Black can simply support the bishop, since 16.Nxg4
+hxg4 opens the h-file for the rook, and after moves such as 17.Nh2 or 17.Nxe5
+the reply ...Qh4 creates decisive mating threats. } 16. g3 { [%emt 0:01:21]
+[%think 11606] [%out 11672] [%in 5666] [%cacheread 41372] [%cachewrite 0] Black
+bolsters the g4 bishop with h5 to deter Nxg4 and discourage opening the h-file.
+White strikes back immediately with g3, dislodging the active f4 knight while
+keeping pressure on the g4 bishop and removing the g2 pawn from the open
+g-file. } *
+

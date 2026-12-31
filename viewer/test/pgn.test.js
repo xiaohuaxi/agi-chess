@@ -1,12 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resultParts } from '../lib/match.js';
 import { decodeText, moveNote, parseComment, parsePgn, unwrap, wide } from '../lib/pgn.js';
-import { loadGamesWithAnalysis } from '../lib/replay.js';
+import { loadGamesWithAnalysis, replay } from '../lib/replay.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const venvPy = join(ROOT, '.venv', 'bin', 'python3');
+const PY_BIN = existsSync(venvPy) ? venvPy : 'python3';
+const pyAvailable = spawnSync(PY_BIN, ['-c', 'import chess, pyffish'], { cwd: ROOT, encoding: 'utf8' });
 
 test('标签、着法、评注、结果，一个文件多盘', () => {
   const text = `[Event "a \\"b\\" c"]
@@ -152,4 +157,52 @@ test('analysis.jsonl 校验：着法或局面不匹配、孤立分析、多盘 P
   assert.deepEqual(g1.game.moves.map((m) => m.text), ['e4', 'e5']);
   const [g2] = loadGamesWithAnalysis([{ name: 'game.pgn', text: '{"jsonLikeComment": 1}\n1. e4 e5 *\n' }]);
   assert.deepEqual(g2.game.moves.map((m) => m.text), ['e4', 'e5']);
+});
+
+test('Python 导出含双引号与反斜杠的未完局 → parsePgn 与 resultParts 无损往返（国象 + 中象）', {
+  skip: pyAvailable.status === 0 ? false : 'python3 缺少规则库',
+}, () => {
+  const py = spawnSync(PY_BIN, ['-c', `
+import json
+from agi_chess import chess_ as C, xiangqi as X
+reasons = [
+    '人工暂停，提示 "限额"',
+    '含 \\\\ 反斜杠',
+    '人工暂停，提示 "限额" 与 \\\\ 反斜杠，末尾\\\\',
+    '组合 \\\\" 与 \\\\\\\\ 尾部"',
+]
+cfg = {'tag': 'esc-rt', 'players': {'w': 'claude:opus', 'b': 'codex:gpt-6.3-astra'},
+       'sides': {'w': {'effort': 'max'}, 'b': {'effort': 'max'}}}
+out = []
+for kind, G, moves in (('chess', C, ['e2e4', 'e7e5']), ('xiangqi', X, ['h2e2', 'h9g7'])):
+    st = G.start()
+    for mv in moves:
+        G.push(st, mv)
+    for reason in reasons:
+        out.append({'kind': kind, 'reason': reason, 'plies': len(moves),
+                    'pgn': G.exports(st, cfg, None, [], {}, unfinished_reason=reason)['game.pgn']})
+print(json.dumps(out, ensure_ascii=False))
+`], { cwd: ROOT, encoding: 'utf8' });
+  assert.equal(py.status, 0, py.stderr || String(py.error || ''));
+  const rows = JSON.parse(py.stdout);
+  assert.equal(rows.length, 8);
+  for (const row of rows) {
+    const parsed = parsePgn(row.pgn);
+    assert.equal(parsed.length, 1, `${row.kind} ${row.reason}`);
+    const [g] = parsed;
+    assert.deepEqual(g.errors, [], `${row.kind} ${row.reason}`);
+    assert.equal(g.result, '*', `${row.kind} ${row.reason}`);
+    assert.equal(g.tags.Result, '*', `${row.kind} ${row.reason}`);
+    assert.equal(g.tags.Termination, row.reason, `${row.kind} ${row.reason}`);
+    const isXq = row.kind === 'xiangqi';
+    assert.deepEqual(resultParts(g, isXq, 'zh'), {
+      head: '未完赛',
+      why: row.reason,
+      winner: null,
+      unfinished: true,
+    });
+    const rep = replay(g);
+    assert.equal(rep.error, null, `${row.kind} ${row.reason}`);
+    assert.equal(rep.steps.length, row.plies, `${row.kind} ${row.reason}`);
+  }
 });

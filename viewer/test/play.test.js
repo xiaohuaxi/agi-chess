@@ -68,6 +68,9 @@ test('播放顺序：每格响哪声——吃子格 capture、其余走子格 mo
     ['title', 0, null], ['move', 1, 'move'], ['end', null, null]]);   // 第二盘没给 captures、没结果：只有落子声
   const plain = sequence([{ plies: 1, over: true }], { ...opt, title: false });
   assert.deepEqual(plain.map((f) => f.sound), [null, 'move', 'end', null]);
+  // 单局显式 endSound: null（未完赛停盘横幅）：result 格 sound 为 null，不响终局声
+  const silentEnd = sequence([{ plies: 1, over: true, endSound: null }], { ...opt, title: false });
+  assert.deepEqual(silentEnd.map((f) => [f.kind, f.sound]), [['move', null], ['move', 'move'], ['result', null], ['end', null]]);
 });
 
 // ---------------------------------------------------------------- 浏览器

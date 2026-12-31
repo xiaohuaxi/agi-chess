@@ -1,4 +1,4 @@
-// 全部 209 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
+// 全部 212 盘可筛选对局目录（catalog.html）：支持棋种、对局类别、高频模型快捷胶囊、批次筛选、关键词搜索与客观排序。
 import { T, langOf } from './lib/i18n.js';
 import { cleanReason } from './lib/match.js';
 import { VIEWER_DIR, pageHref, saveReturnContext, viewerGameHref, withAssetVer } from './lib/nav.js';
@@ -85,6 +85,7 @@ function renderHeader(totalGames) {
 }
 
 function subcatLabel(subcat) {
+  if (subcat === 'unfinished') return L.catUnfinished;
   if (subcat === 'selfplay') return P.catBadgeSelf;
   if (subcat === 'engine_anchor') return P.catBadgeAnchor;
   if (subcat === 'random') return P.catBadgeRandom;
@@ -94,11 +95,11 @@ function subcatLabel(subcat) {
 
 function resultShortText(g) {
   const xq = g.variant === 'xiangqi';
-  const head = g.result === '1-0'
-    ? `1-0 · ${xq ? L.redWins : L.whiteWins}`
-    : g.result === '0-1'
-      ? `0-1 · ${L.blackWins}`
-      : `1/2-1/2 · ${L.draw}`;
+  let head;
+  if (g.result === '1-0') head = `1-0 · ${xq ? L.redWins : L.whiteWins}`;
+  else if (g.result === '0-1') head = `0-1 · ${L.blackWins}`;
+  else if (g.result === '1/2-1/2') head = `1/2-1/2 · ${L.draw}`;
+  else head = L.unfinishedShort;
   const why = cleanReason(g.termination, LANG);
   return { head, why };
 }
@@ -137,8 +138,12 @@ function filterAndSortGames() {
         }
         return terms;
       };
+      const extraStatus = g.finished === false
+        ? ['unfinished', '未完', '未完赛', '未完探索', g.termination, cleanReason(g.termination, 'en')]
+        : [g.termination];
       const hay = [
-        g.dir, g.batch, g.date, g.protocol, g.sessionMode,
+        g.dir, g.batch, g.date, g.protocol, g.sessionMode, g.subcat,
+        ...extraStatus,
         ...sideTerms(g.w),
         ...sideTerms(g.b),
       ].filter(Boolean).join(' ').toLowerCase();
@@ -148,17 +153,19 @@ function filterAndSortGames() {
   });
 
   out.sort((a, b) => {
-    if (state.sort === 'oldest') return a.date.localeCompare(b.date) || a.dir.localeCompare(b.dir);
-    if (state.sort === 'longest') return b.plies - a.plies || b.date.localeCompare(a.date) || a.dir.localeCompare(b.dir);
-    if (state.sort === 'shortest') return a.plies - b.plies || b.date.localeCompare(a.date) || a.dir.localeCompare(b.dir);
-    return b.date.localeCompare(a.date) || a.dir.localeCompare(b.dir);
+    const finDiff = Number(a.finished === false) - Number(b.finished === false);
+    if (state.sort === 'oldest') return a.date.localeCompare(b.date) || finDiff || a.dir.localeCompare(b.dir);
+    if (state.sort === 'longest') return b.plies - a.plies || b.date.localeCompare(a.date) || finDiff || a.dir.localeCompare(b.dir);
+    if (state.sort === 'shortest') return a.plies - b.plies || b.date.localeCompare(a.date) || finDiff || a.dir.localeCompare(b.dir);
+    return b.date.localeCompare(a.date) || finDiff || a.dir.localeCompare(b.dir);
   });
   return out;
 }
 
 function renderGameRow(g) {
   const xq = g.variant === 'xiangqi';
-  const row = h('a', 'cat-row');
+  const isUnfinished = g.finished === false;
+  const row = h('a', 'cat-row' + (isUnfinished ? ' unfinished' : ''));
   row.href = viewerGameHref(g.dir, { lang: LANG });
   row.dataset.dir = g.dir;
   row.addEventListener('click', () => {
@@ -170,7 +177,7 @@ function renderGameRow(g) {
   meta.append(
     h('span', 'badge', xq ? L.xiangqi : L.chess),
     h('span', null, g.date),
-    h('span', 'badge', subcatLabel(g.subcat)),
+    h('span', 'badge' + (g.subcat === 'unfinished' ? ' unfinished' : ''), subcatLabel(g.subcat)),
   );
   if (g.lang === 'en') meta.append(h('span', 'badge en', 'EN'));
   meta.append(h('span', 'cat-dir', g.dir.replace(/^runs\//, '')));
@@ -277,7 +284,22 @@ function buildShell() {
   const app = document.getElementById('app');
 
   const intro = h('section', 'p-intro');
-  intro.append(h('h1', null, P.catalogHeading), h('p', null, P.catalogSub));
+  const subP = h('p', null);
+  const batchLink = h('a', 'intro-batch-link', P.catalogSubLink);
+  batchLink.href = pageHref('catalog', { batch: 'opus56-max-exploration' }, LANG);
+  batchLink.addEventListener('click', (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    state.variant = 'all';
+    state.cat = 'all';
+    state.model = '';
+    state.batch = 'opus56-max-exploration';
+    state.q = '';
+    if (dom.search) dom.search.value = '';
+    refreshView();
+  });
+  subP.append(P.catalogSubBefore, batchLink, P.catalogSubAfter);
+  intro.append(h('h1', null, P.catalogHeading), subP);
 
   const panel = h('section', 'filter-panel');
 

@@ -230,10 +230,15 @@ export function cleanReason(why, lang = 'zh') {
   return (why || '').replace(/\s*[（(][^（）()]*[）)]\s*/g, '').replace(/\s+([，,。])/g, '$1').trim();
 }
 
-// 结果横幅要的几样：head「红方胜」「和棋」，why 结束原因（已去括注，可能为空），winner 胜方 'w' / 'b' / null。
-// 未完的盘返回 null。xiangqi 决定叫红方还是白方。
+// 结果横幅要的几样：head「红方胜」「和棋」「未完赛」，why 结束/停盘原因（已去括注，可能为空），winner 胜方 'w' / 'b' / null。
+// 仅当 r === '*' 且 Termination 非空时返回带 unfinished: true 的停盘信息；裸 '*'（无 Termination）继续返回 null。
 export function resultParts(game, xiangqi, lang = 'zh') {
   const r = game.result ?? game.tags.Result, L = T(lang);
+  if (r === '*') {
+    const rawWhy = (game.tags.Termination || '').trim();
+    if (!rawWhy) return null;
+    return { head: L.unfinishedHead, why: cleanReason(rawWhy, lang), winner: null, unfinished: true };
+  }
   const head = r === '1-0' ? (xiangqi ? L.redWins : L.whiteWins) : r === '0-1' ? L.blackWins : r === '1/2-1/2' ? L.draw : null;
   if (!head) return null;
   return { head, why: cleanReason(game.tags.Termination, lang), winner: r === '1-0' ? 'w' : r === '0-1' ? 'b' : null };
@@ -282,9 +287,15 @@ function hasNameOverride(game, side, names) {
   return shownName(names, raw, playerOf(game, side).name) !== undefined;
 }
 
-function compactTermination(raw, result, lang = 'zh') {
+export function compactTermination(raw, result, lang = 'zh') {
   const L = T(lang);
-  if (!points(result)) return L.shortOngoing;
+  if (!points(result)) {
+    const why = cleanReason(raw, lang);
+    if (!why) return L.shortOngoing;
+    if (/额度上限|usage limit/i.test(why)) return L.shortLimit;
+    if (/人工暂停|Paused/i.test(why)) return L.shortPaused;
+    return L.shortOngoing;
+  }
   const why = cleanReason(raw, lang);
   if (!why) return L.shortFinished;
   if (/不足|Insufficient material/i.test(why)) return L.shortInsuff;

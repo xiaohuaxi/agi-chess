@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decodeText, moveNote, parsePgn } from '../lib/pgn.js';
-import { cleanReason, displayName, displayPlayer, fmtTokens, fullName, playerOf, resultText, scoresBefore, startMoveNumber, thinkTotals, totals } from '../lib/match.js';
+import { cleanReason, compactTermination, displayName, displayPlayer, fmtTokens, fullName, matchTrail, playerOf, points, resultParts, resultText, scoresBefore, startMoveNumber, thinkTotals, totals } from '../lib/match.js';
 
 test('棋手显示名：模型取冒号后小写并带深度，引擎照原名', () => {
   const g = { tags: { Red: 'claude:Opus', Black: 'engine:fsf:nodes=100', RedEffort: 'XHigh' } };
@@ -164,4 +164,86 @@ test('统一对外显示名 displayName / displayPlayer：规范全仓模型、�
   // 显式 names= 覆盖优先于 displayName
   const names = new Map([['gemini:gemini-4-argon-high', 'Custom Argon']]);
   assert.equal(displayPlayer(g, 'w', { lang: 'en', names }).name, 'Custom Argon');
+});
+
+test('未完赛 resultParts / resultText / compactTermination / matchTrail：带停盘原因 vs 裸 * vs 和棋', () => {
+  assert.equal(points('*'), null);
+
+  const gLimit = {
+    tags: { White: 'claude:opus', Black: 'codex:gpt-6.3-astra', Result: '*', Termination: '白方思考量过大触及 5 小时额度上限' },
+    result: '*',
+  };
+  const gPaused = {
+    tags: { White: 'codex:gpt-6.3-astra', Black: 'claude:opus', Result: '*', Termination: '人工暂停，因黑方思考量过大未续跑' },
+    result: '*',
+  };
+  const gBare = {
+    tags: { White: 'claude:opus', Black: 'codex:gpt-6.3-astra', Result: '*' },
+    result: '*',
+  };
+  const gBlankTerm = {
+    tags: { White: 'claude:opus', Black: 'codex:gpt-6.3-astra', Result: '*', Termination: '   ' },
+    result: '*',
+  };
+  const gDraw = {
+    tags: { White: 'claude:opus', Black: 'codex:gpt-6.3-astra', Result: '1/2-1/2', Termination: '逼和，判和' },
+    result: '1/2-1/2',
+  };
+
+  // * + Termination 返回 unfinished: true 且无 winner
+  assert.deepEqual(resultParts(gLimit, false, 'zh'), {
+    head: '未完赛',
+    why: '白方思考量过大触及 5 小时额度上限',
+    winner: null,
+    unfinished: true,
+  });
+  assert.deepEqual(resultParts(gLimit, false, 'en'), {
+    head: 'Unfinished',
+    why: 'White hit 5-hour usage limit after heavy thinking',
+    winner: null,
+    unfinished: true,
+  });
+  assert.equal(resultText(gLimit, false, 'zh'), '未完赛 · 白方思考量过大触及 5 小时额度上限');
+  assert.equal(resultText(gLimit, false, 'en'), 'Unfinished · White hit 5-hour usage limit after heavy thinking');
+
+  assert.deepEqual(resultParts(gPaused, false, 'en'), {
+    head: 'Unfinished',
+    why: "Paused manually; not resumed due to Black's heavy thinking",
+    winner: null,
+    unfinished: true,
+  });
+
+  // 裸 *（无 Termination 或全空白）继续返回 null
+  assert.equal(resultParts(gBare, false, 'zh'), null);
+  assert.equal(resultParts(gBare, false, 'en'), null);
+  assert.equal(resultText(gBare, false, 'zh'), null);
+  assert.equal(resultParts(gBlankTerm, false, 'zh'), null);
+
+  // 1/2-1/2 不带 unfinished 标记
+  const drawParts = resultParts(gDraw, false, 'en');
+  assert.equal(drawParts.head, 'Draw');
+  assert.equal(Boolean(drawParts.unfinished), false);
+
+  // compactTermination & matchTrail 兼容新旧两态
+  assert.equal(compactTermination('', '*', 'zh'), '未完赛');
+  assert.equal(compactTermination('', '*', 'en'), 'Ongoing');
+  assert.equal(compactTermination(gLimit.tags.Termination, '*', 'zh'), '额度上限');
+  assert.equal(compactTermination(gLimit.tags.Termination, '*', 'en'), 'Usage limit');
+  assert.equal(compactTermination(gPaused.tags.Termination, '*', 'zh'), '人工暂停');
+  assert.equal(compactTermination(gPaused.tags.Termination, '*', 'en'), 'Paused');
+  assert.equal(compactTermination('其他未归类停盘', '*', 'zh'), '未完赛');
+  assert.equal(compactTermination('Other stop reason', '*', 'en'), 'Ongoing');
+
+  const trailZh = matchTrail([gLimit, gPaused, gBare], null, { display: true, lang: 'zh' });
+  const trailEn = matchTrail([gLimit, gPaused, gBare], null, { display: true, lang: 'en' });
+  assert.deepEqual(trailZh.map((x) => [x.scoreText, x.winner, x.shortReason]), [
+    ['*', null, '额度上限'],
+    ['*', null, '人工暂停'],
+    ['*', null, '未完赛'],
+  ]);
+  assert.deepEqual(trailEn.map((x) => [x.scoreText, x.winner, x.shortReason]), [
+    ['*', null, 'Usage limit'],
+    ['*', null, 'Paused'],
+    ['*', null, 'Ongoing'],
+  ]);
 });
