@@ -1,13 +1,13 @@
 {
   "counts": {
-    "total": 205,
-    "chess": 117,
+    "total": 209,
+    "chess": 121,
     "xiangqi": 88,
-    "h2h": 77,
+    "h2h": 81,
     "engine": 128,
     "vsEngineOnly": 126,
     "vsRandom": 2,
-    "analyzed": 204
+    "analyzed": 208
   },
   "roundRobin": {
     "chess20261119": {
@@ -102,6 +102,128 @@
     }
   },
   "series": [
+    {
+      "id": "neon-xhigh-vs-opus56-xhigh-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "selfPlay": false,
+      "sideA": {
+        "raw": "agy:gemini-4-neon",
+        "techName": "Gemini 4 Neon",
+        "effort": "xhigh",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "shortLabel": "Neon xhigh"
+      },
+      "sideB": {
+        "raw": "claude:opus",
+        "techName": "Claude Opus",
+        "effort": "xhigh",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 xhigh"
+      },
+      "files": [
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-1",
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-2",
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-3",
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-4"
+      ],
+      "gamesCount": 4,
+      "scoreA": 3.5,
+      "scoreB": 0.5,
+      "aFirst": {
+        "w": 1,
+        "d": 1,
+        "l": 0,
+        "pts": 1.5,
+        "total": 2
+      },
+      "aSecond": {
+        "w": 2,
+        "d": 0,
+        "l": 0,
+        "pts": 2,
+        "total": 2
+      },
+      "acplA": 25,
+      "acplB": 37.3,
+      "blundersA": 5,
+      "blundersB": 10,
+      "games": [
+        {
+          "no": 1,
+          "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-1",
+          "aSide": "w",
+          "result": "1/2-1/2",
+          "aScore": 0.5,
+          "plies": 154,
+          "aAcpl": 33,
+          "bAcpl": 29.6,
+          "aBlunders": 3,
+          "bBlunders": 3
+        },
+        {
+          "no": 2,
+          "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-2",
+          "aSide": "w",
+          "result": "1-0",
+          "aScore": 1,
+          "plies": 105,
+          "aAcpl": 31.2,
+          "bAcpl": 50.9,
+          "aBlunders": 1,
+          "bBlunders": 3
+        },
+        {
+          "no": 3,
+          "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-3",
+          "aSide": "b",
+          "result": "0-1",
+          "aScore": 1,
+          "plies": 64,
+          "aAcpl": 7.6,
+          "bAcpl": 40.1,
+          "aBlunders": 0,
+          "bBlunders": 2
+        },
+        {
+          "no": 4,
+          "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-4",
+          "aSide": "b",
+          "result": "0-1",
+          "aScore": 1,
+          "plies": 114,
+          "aAcpl": 18.2,
+          "bAcpl": 33.8,
+          "aBlunders": 1,
+          "bBlunders": 2
+        }
+      ],
+      "reportUrl": "https://github.com/xiaohuaxi/agi-chess/blob/main/docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md",
+      "protocol": "real",
+      "sessionMode": "session",
+      "roundRobinGroup": null,
+      "keyBlunders": [
+        {
+          "file": "runs/neon-xhigh-vs-opus56-xhigh-20261231-1",
+          "gameNo": 1,
+          "ply": 123,
+          "labelZh": "G1 · 62.a8=Q??",
+          "labelEn": "G1 · 62.a8=Q??"
+        },
+        {
+          "file": "runs/neon-xhigh-vs-opus56-xhigh-20261231-3",
+          "gameNo": 3,
+          "ply": 61,
+          "labelZh": "G3 · 31.Rd8??",
+          "labelEn": "G3 · 31.Rd8??"
+        }
+      ],
+      "noteZh": "4 盘标准开局对称对局全部干净完赛（G1 三次重复判和，G2–G4 将死分出胜负）；G1 白方 62.a8=Q?? 遭黑方 62...Ra5+! 疯狂车逼和守平，G3 黑方 Neon ACPL 7.6、零恶手。",
+      "noteEn": "All 4 color-balanced games finished cleanly (G1 threefold repetition draw; G2–G4 checkmates): in G1, 62.a8=Q?? allowed Black's desperado rook draw 62...Ra5+!; in G3, Neon won with 7.6 ACPL and 0 blunders."
+    },
     {
       "id": "opus56-xhigh-vs-astra63-max-ch-20261230",
       "variant": "chess",
@@ -2626,6 +2748,214 @@
     }
   },
   "games": [
+    {
+      "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-1",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1/2-1/2",
+      "termination": "同一局面出现三次，程序替棋手申诉，判和",
+      "plies": 154,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "opus"
+      ],
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md",
+      "w": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 77,
+        "acpl": 33,
+        "blunders": 3,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      },
+      "b": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 77,
+        "acpl": 29.6,
+        "blunders": 3,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      }
+    },
+    {
+      "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-2",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1-0",
+      "termination": "将死",
+      "plies": 105,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "opus"
+      ],
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md",
+      "w": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 53,
+        "acpl": 31.2,
+        "blunders": 1,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      },
+      "b": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 52,
+        "acpl": 50.9,
+        "blunders": 3,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      }
+    },
+    {
+      "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-3",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 64,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "opus"
+      ],
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md",
+      "w": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 32,
+        "acpl": 40.1,
+        "blunders": 2,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      },
+      "b": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 32,
+        "acpl": 7.6,
+        "blunders": 0,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      }
+    },
+    {
+      "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-4",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "termination": "将死",
+      "plies": 114,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "opus"
+      ],
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md",
+      "w": {
+        "raw": "claude:opus",
+        "name": "Claude Opus",
+        "labelZh": "Claude Opus",
+        "labelEn": "Claude Opus",
+        "short": "opus",
+        "effort": "xhigh",
+        "plies": 57,
+        "acpl": 33.8,
+        "blunders": 2,
+        "aliases": [
+          "Claude Opus 5.6 (CLI)",
+          "Opus 5.6 xhigh"
+        ],
+        "displayLabelZh": "Claude Opus 5.6 (CLI)",
+        "displayLabelEn": "Claude Opus 5.6 (CLI)"
+      },
+      "b": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 57,
+        "acpl": 18.2,
+        "blunders": 1,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      }
+    },
     {
       "dir": "runs/opus56-xhigh-vs-astra63-max-20261230-1",
       "variant": "chess",

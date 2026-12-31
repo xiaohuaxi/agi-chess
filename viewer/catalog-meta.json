@@ -2,6 +2,16 @@
   "repoBlobBase": "https://github.com/xiaohuaxi/agi-chess/blob/main/",
   "batchRules": [
     {
+      "prefix": "runs/neon-xhigh-vs-opus56-xhigh-20261231",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "h2h",
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md"
+    },
+    {
       "prefix": "runs/opus56-xhigh-vs-astra63-max-xq-20261230",
       "date": "2026-12-30",
       "batch": "2026-12-30",
@@ -403,6 +413,39 @@
     }
   ],
   "series": [
+    {
+      "id": "neon-xhigh-vs-opus56-xhigh-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "protocol": "real",
+      "sessionMode": "session",
+      "sideA": {
+        "raw": "agy:gemini-4-neon",
+        "effort": "xhigh",
+        "shortLabel": "Neon xhigh"
+      },
+      "sideB": {
+        "raw": "claude:opus",
+        "effort": "xhigh",
+        "labelZh": "Claude Opus 5.6 (CLI)",
+        "labelEn": "Claude Opus 5.6 (CLI)",
+        "shortLabel": "Opus 5.6 xhigh"
+      },
+      "files": [
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-1",
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-2",
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-3",
+        "runs/neon-xhigh-vs-opus56-xhigh-20261231-4"
+      ],
+      "keyBlunders": [
+        { "file": "runs/neon-xhigh-vs-opus56-xhigh-20261231-1", "ply": 123, "labelZh": "G1 · 62.a8=Q??", "labelEn": "G1 · 62.a8=Q??" },
+        { "file": "runs/neon-xhigh-vs-opus56-xhigh-20261231-3", "ply": 61, "labelZh": "G3 · 31.Rd8??", "labelEn": "G3 · 31.Rd8??" }
+      ],
+      "noteZh": "4 盘标准开局对称对局全部干净完赛（G1 三次重复判和，G2–G4 将死分出胜负）；G1 白方 62.a8=Q?? 遭黑方 62...Ra5+! 疯狂车逼和守平，G3 黑方 Neon ACPL 7.6、零恶手。",
+      "noteEn": "All 4 color-balanced games finished cleanly (G1 threefold repetition draw; G2–G4 checkmates): in G1, 62.a8=Q?? allowed Black's desperado rook draw 62...Ra5+!; in G3, Neon won with 7.6 ACPL and 0 blunders.",
+      "report": "docs/results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md"
+    },
     {
       "id": "opus56-xhigh-vs-astra63-max-ch-20261230",
       "variant": "chess",

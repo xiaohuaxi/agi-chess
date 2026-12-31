@@ -1,0 +1,122 @@
+{
+ "game": "chess",
+ "sides": {
+  "w": {
+   "player": "agy:gemini-4-neon",
+   "plies": 77,
+   "undecided": 77,
+   "blunders": 2,
+   "mistakes": 6,
+   "events": 2,
+   "acpl": 33.0,
+   "acpl_undecided": 33.0,
+   "blunder_rate": 0.026,
+   "mistake_rate": 0.0779,
+   "lichess": {
+    "Inaccuracy": 3,
+    "Mistake": 3,
+    "Blunder": 3,
+    "Inaccuracy_rate": 0.039,
+    "Mistake_rate": 0.039,
+    "Blunder_rate": 0.039,
+    "avg_wp_loss": 2.4
+   },
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 4.0
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 11.1
+    },
+    {
+     "range": "31-45",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 62.1
+    },
+    {
+     "range": "46-",
+     "plies": 32,
+     "undecided": 32,
+     "blunders": 2,
+     "acpl": 43.2
+    }
+   ]
+  },
+  "b": {
+   "player": "claude:opus",
+   "plies": 77,
+   "undecided": 77,
+   "blunders": 2,
+   "mistakes": 5,
+   "events": 2,
+   "acpl": 29.6,
+   "acpl_undecided": 29.6,
+   "blunder_rate": 0.026,
+   "mistake_rate": 0.0649,
+   "lichess": {
+    "Inaccuracy": 6,
+    "Mistake": 2,
+    "Blunder": 3,
+    "Inaccuracy_rate": 0.0779,
+    "Mistake_rate": 0.026,
+    "Blunder_rate": 0.039,
+    "avg_wp_loss": 2.2
+   },
+   "phases": [
+    {
+     "range": "1-15",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 4.3
+    },
+    {
+     "range": "16-30",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 0,
+     "acpl": 34.2
+    },
+    {
+     "range": "31-45",
+     "plies": 15,
+     "undecided": 15,
+     "blunders": 1,
+     "acpl": 32.9
+    },
+    {
+     "range": "46-",
+     "plies": 32,
+     "undecided": 32,
+     "blunders": 1,
+     "acpl": 37.7
+    }
+   ]
+  }
+ },
+ "opening_plies": 0,
+ "events_global": 3,
+ "params": {
+  "version": 1,
+  "game": "chess",
+  "engine": "Stockfish 19",
+  "depth": 18,
+  "hash": 64,
+  "threads": 1,
+  "clip": 1000,
+  "big": 250,
+  "mistake": 100,
+  "opening": 0
+ },
+ "plies": 154
+}

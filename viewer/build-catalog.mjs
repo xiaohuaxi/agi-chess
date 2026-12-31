@@ -330,7 +330,7 @@ export function buildCatalogObject() {
   const series = meta.series.map((s) => aggregateMatchGroup(s, false));
   const exploratory = meta.exploratory.map((e) => aggregateMatchGroup(e, true));
 
-  // 严格校验全部 69 盘无引擎对局 100% 归入 series ∪ exploratory，零遗漏
+  // 严格校验全部 81 盘无引擎对局 100% 归入 series ∪ exploratory，零遗漏
   const allH2hDirs = games.filter((g) => g.cat === 'h2h').map((g) => g.dir);
   const missingH2h = allH2hDirs.filter((d) => !coveredH2h.has(d));
   if (missingH2h.length) {
@@ -412,17 +412,18 @@ export function buildCatalogObject() {
     analyzed: games.filter((g) => g.analyzed).length,
   };
 
-  if (counts.total !== 205 || counts.chess !== 117 || counts.xiangqi !== 88) {
-    throw new Error(`总盘数分布偏离预期 205 (117+88)：${JSON.stringify(counts)}`);
+  if (counts.total !== 209 || counts.chess !== 121 || counts.xiangqi !== 88) {
+    throw new Error(`总盘数分布偏离预期 209 (121+88)：${JSON.stringify(counts)}`);
   }
-  if (counts.h2h !== 77 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
-    throw new Error(`类别分布偏离预期 77 + (126+2)：${JSON.stringify(counts)}`);
+  if (counts.h2h !== 81 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
+    throw new Error(`类别分布偏离预期 81 + (126+2)：${JSON.stringify(counts)}`);
   }
-  if (counts.analyzed !== 204) {
-    throw new Error(`已分析盘数偏离预期 204：${counts.analyzed}`);
+  if (counts.analyzed !== 208) {
+    throw new Error(`已分析盘数偏离预期 208：${counts.analyzed}`);
   }
 
   const golden = {
+    'neon-xhigh-vs-opus56-xhigh-20261231': [3.5, 0.5, 25.0, 37.3, 5, 10],
     'opus56-xhigh-vs-astra63-max-ch-20261230': [2.5, 1.5, 18.9, 21.8, 5, 5],
     'opus56-xhigh-vs-astra63-max-xq-20261230': [4, 0, 31.2, 64.0, 2, 10],
     'neon-vs-astra63-20261217': [0.5, 3.5, 34.4, 25.4, 4, 3],
@@ -478,7 +479,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.error(`索引产物已漂移：${OUT_PATH} 与现场重算不一致（请运行 node viewer/build-catalog.mjs 更新）`);
       process.exit(1);
     }
-    console.log(`Catalog check passed: 205 games, 15 symmetric series, 9 exploratory groups (${OUT_PATH})`);
+    console.log(`Catalog check passed: 209 games, 16 symmetric series, 9 exploratory groups (${OUT_PATH})`);
   } else {
     const tmp = `${OUT_PATH}.tmp`;
     writeFileSync(tmp, expected, 'utf8');
