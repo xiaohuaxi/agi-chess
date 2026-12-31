@@ -2,17 +2,17 @@
 
 # 棋谱浏览与视频录制
 
-阅读器直接读取 PGN：国际象棋用标准 PGN，中国象棋用 xqbase PGN。可以直接浏览随仓入库的 209 盘正式模型对局（96 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）、测试样例和自己的棋谱，不需要模型账号或棋类引擎。
+阅读器直接读取 PGN：国际象棋用标准 PGN，中国象棋用 xqbase PGN。可以直接浏览随仓入库的 212 盘模型棋谱（209 盘正式完赛 + 3 盘未完探索局；99 个单盘目录 `runs/<tag>/game.pgn` [96 正式 + 3 未完] 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）、测试样例和自己的棋谱，不需要模型账号或棋类引擎。
 
 阅读器默认中文，页面顶栏与空白首页可直接一键切换中英文（也可在网址加 `lang=en`）。安装总览见[安装与运行](setup.md)，实现与完整参数说明见[阅读器设计](viewer.md)，素材与工具许可见[依赖说明](dependencies.md)。
 
 ## 免安装在线浏览（GitHub Pages）
 
-若只想查看仓库已入库的 209 盘正式模型对局（或拖入自己的本地 `.pgn` 棋谱），无需克隆仓库或启动本地服务，直接在桌面或手机浏览器打开在线棋谱站即可（三页顶栏互通，传入对局目录名会自动叠加同目录 `analysis.jsonl` 的逐着引擎评分、最佳着与恶手标注）：
+若只想查看仓库已入库的 212 盘棋谱（209 盘正式完赛 + 3 盘未完探索局，或拖入自己的本地 `.pgn` 棋谱），无需克隆仓库或启动本地服务，直接在桌面或手机浏览器打开在线棋谱站即可（三页顶栏互通，传入对局目录名会自动叠加同目录 `analysis.jsonl` 的逐着引擎评分、最佳着与恶手标注）：
 
 - **[精选阅读器首页](https://xiaohuaxi.github.io/agi-chess/)**（[English UI](https://xiaohuaxi.github.io/agi-chess/?lang=en)）：内置代表局一键直达、本地 `.pgn` 拖放与中英切换。
-- **[无引擎对阵总览榜（`series.html`）](https://xiaohuaxi.github.io/agi-chess/series.html)**（[中国象棋分栏 `?variant=xiangqi`](https://xiaohuaxi.github.io/agi-chess/series.html?variant=xiangqi) · [English](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en)）：按棋种与可比实验条件分列展示无引擎模型番棋总览、三模型循环赛摘要、引擎标定锚点及经典名场面直达入口。
-- **[全部 209 盘可筛选目录（`catalog.html`）](https://xiaohuaxi.github.io/agi-chess/catalog.html)**（[批次直达示例 `?batch=zc`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=zc) · [English](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en)）：收录全部 209 盘正式对局，支持按棋种、对阵类别（模型互弈 / 对引擎或随机走子）、模型胶囊与关键词组合筛选；从总览榜或目录页点进阅读器看谱后，顶栏可一键带筛选上下文返回原页面。
+- **[无引擎对阵总览榜（`series.html`）](https://xiaohuaxi.github.io/agi-chess/series.html)**（[中国象棋分栏 `?variant=xiangqi`](https://xiaohuaxi.github.io/agi-chess/series.html?variant=xiangqi) · [English](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en)）：按棋种与可比实验条件分列展示 16 组无引擎对称番棋主榜、11 组探索/对照折叠区（含未完探索，不计正式比分）、三模型循环赛摘要、引擎标定锚点及经典名场面直达入口。
+- **[全部 212 盘可筛选目录（`catalog.html`）](https://xiaohuaxi.github.io/agi-chess/catalog.html)**（[批次直达示例 `?batch=zc`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=zc) · [未完探索合集 `?batch=opus56-max-exploration`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=opus56-max-exploration) · [English](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en)）：收录全部 209 盘正式完赛对局与 3 盘独立标注的未完探索局，支持按棋种、对阵类别（模型互弈 / 对引擎或随机走子）、模型胶囊与关键词组合筛选；从总览榜或目录页点进阅读器看谱后，顶栏可一键带筛选上下文返回原页面。
 - 代表局与关键失误现场直达：
   - [国际象棋 · Claude Opus 5.6 `xhigh` vs Gemini 4 Neon `xhigh`（第 3 局，第 61 半回合 `31.Rd8??` 29k 长考送两步杀 / Neon 7.6 ACPL）](https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-opus56-xhigh-20261231-3&ply=61)
   - [国际象棋 · Gemini 4 Neon `xhigh` vs Carbon `high`（第 1 局，第 40 半回合 `20...Re8??` 现场）](https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-carbon-high-20261119&ply=40)
@@ -22,7 +22,7 @@
   - [中国象棋巅峰对局（Opus Max vs Astra Max 第 1 局）](https://xiaohuaxi.github.io/agi-chess/?files=runs/g7-x-opus-astra-1)
   - [国际象棋等级分锚定局（Opus Max vs Maia-1900）](https://xiaohuaxi.github.io/agi-chess/?files=runs/zc/maia-1900-s1-w)
 
-仓库 `runs/` 目录包含全部 103 个正式模型对局目录（共 209 盘）的 `game.pgn`：其中 **96 个单盘目录**（81 个模型互弈 + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接写成 `runs/<tag>`，**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `runs/<batch>/<game>`（如 `runs/zc/maia-1900-s1-w`）。将在线网址中的 `files=` 替换为任意目录路径即可直接查看该盘棋谱、模型思考理由与引擎恶手徽章。
+仓库 `runs/` 目录包含 106 个模型对局目录——103 个正式完赛目录（共 209 盘）+ 3 个未完探索单盘目录（合计 **212 盘棋谱**）——的 `game.pgn`：其中 **99 个单盘目录**（84 个模型互弈 [81 完赛 + 3 未完] + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接写成 `runs/<tag>`，**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `runs/<batch>/<game>`（如 `runs/zc/maia-1900-s1-w`）。将在线网址中的 `files=` 替换为任意目录路径即可直接查看该盘棋谱、模型思考理由与引擎恶手徽章。
 
 ## 本地离线运行、查看自跑新对局与测试样例
 
@@ -54,7 +54,7 @@ node viewer/serve.mjs
 | 上一盘 / 下一盘 | PgUp / PgDn |
 
 - **桌面双栏与手机端纵向堆叠**：全站固定采用暗色护眼主题，棋手条思考 token 采用双轨定宽槽位，消除 `+0` 闪烁并保持上下累计右缘对齐。桌面宽窗口（至少 900 像素）采用左右双栏，单局棋盘零纵跳并兼顾视口宽高双约束；右栏依次排布对局头、双方信息、翻步控制、**局势折线与恶手跳转条**、**置顶主阅读棋评区**与**可折叠定高着法表**（桌面 4 行，矮屏 3 行，收起后棋评区自动吸收空间）。手机端或窄于 900 像素的普通浏览窗口会自动切换为锁定顺序的纵向堆叠版式：**棋盘 → 翻步栏 → 定高当步棋评（国象评估条双行定高防裁切、步间零纵跳） → 局势折线与恶手跳转条 → 可折叠 4 行整行对齐着法滚动框 → 对局头与棋手信息**，无需横屏即可顺畅翻步读评（仅录制模式 `rec=1` 或显式传 `layout=compact` 时才隐藏信息栏、只保留棋盘与棋手条）。
-- **局势折线、恶手快跳与评注区交互**：控制栏旁的进度/局势跳转条显示当前半回合进度，有分析时绘制先手视角静态 SVG 局势折线与大错（`??`）红点（无分析自动退化为细进度条），支持点击/拖动定位（聚焦滑块后亦可用方向键与 `Home`/`End` 在本盘内微调）及右侧 `◀ ?? ▶` 按钮在恶手间直跳。评注区分为固定顶栏（着法、标注/将军或将死徽章、仅当步有异常时亮显的微徽章、行棋方与定高引擎评估条）和独立滚动正文（首行直呈模型理由，连续通道重试 `⚠` 告警默认折叠在可展开摘要块内，用时与 token 等统计指标弱化沉底，溢出可滚时底部渐隐提示）；共享评分模块 `viewer/lib/eval.js` 将评分与胜率统一翻转为**先手（白方 / 红方）固定视角**，同步驱动双棋种左侧 `12px` 竖向 Eval Bar——国际象棋开局读取第 1 步真实 `wp_before` 按走子方翻转，中国象棋仅以红方厘兵/杀棋值经单调饱和函数驱动上黑下红高度并显示厘兵/杀棋读数（绝不伪造 `%` 胜率）；终局有分析时按 `Result` 覆盖评估条，侧栏在将死/绝杀终局步 `after="end …"` 隐藏引擎评分与胜率，仅非绝杀终局如子力不足、三次重复判和等保留引擎原始末步胜率供对照；缺分析时自动隐藏条体。
+- **局势折线、恶手快跳与评注区交互**：控制栏旁的进度/局势跳转条显示当前半回合进度，有分析时绘制先手视角静态 SVG 局势折线与大错（`??`）红点（无分析自动退化为细进度条），支持点击/拖动定位（聚焦滑块后亦可用方向键与 `Home`/`End` 在本盘内微调）及右侧 `◀ ?? ▶` 按钮在恶手间直跳。评注区分为固定顶栏（着法、标注/将军或将死徽章、仅当步有异常时亮显的微徽章、行棋方与定高引擎评估条）和独立滚动正文（首行直呈模型理由，连续通道重试 `⚠` 告警默认折叠在可展开摘要块内，用时与 token 等统计指标弱化沉底，溢出可滚时底部渐隐提示）；共享评分模块 `viewer/lib/eval.js` 将评分与胜率统一翻转为**先手（白方 / 红方）固定视角**，同步驱动双棋种左侧 `12px` 竖向 Eval Bar——国际象棋开局读取第 1 步真实 `wp_before` 按走子方翻转，中国象棋仅以红方厘兵/杀棋值经单调饱和函数驱动上黑下红高度并显示厘兵/杀棋读数（绝不伪造 `%` 胜率）；已完赛终局有分析时按 `Result` 覆盖评估条，侧栏在将死/绝杀终局步 `after="end …"` 隐藏引擎评分与胜率，仅非绝杀终局如子力不足、三次重复判和等保留引擎原始末步胜率供对照；对**未完对局（`Result "*"` 且含非空 `Termination`）**，末步在棋盘上展示暗场中性灰横幅（`#banner.unfinished`）并在 `#s-note` 呈现停盘原因，不点亮胜负也不计入比分，同时左侧 Eval Bar 保留真实非终局引擎评分；自动播放与录屏时，未完局停盘 `result` 帧保持 `resulthold` 停留但静音（`sound: null`），多盘全未完则停在最后一盘停盘横幅、不自动切入总比分页（显式传 `?summary=1` 渲染无比分的「未完探索记录」）；缺分析时自动隐藏条体。
 - **双棋种统一广播暗场 2.5D 主题**：国际象棋与中国象棋均已定稿合入统一的护眼暗场调色（主文字上限 `#DCDCDC`）、实木棋盘、左侧 `12px` Eval Bar、轻量化暗玻终局横幅与去嵌套大字号总比分页（遗留 `?theme=classic` 书签自动优雅忽略，网页端与录屏态统一使用对外显示名）。国际象棋提供双原创纯矢量 2.5D Staunton 棋子皮肤（默认 `modern` 现代清晰、可选 `sculpted` 立体雕塑，非 `.compact` 网页端侧栏提供「现代 | 雕塑」二项切换）与首局 2.0s 3D 品牌开场；中国象棋采用本仓原创温润浅原木自然实木盘面（`xq-wood-board.webp`，基色 `#D2B992`，无拉丝感）、霞鹜文楷 TC v1.530（SIL OFL 1.1）36 字预烘焙居中 SVG 矢量轮廓（`xq-glyphs.js`，零 `<text>`、全平台零缺字且天然精确居中）、零 `<filter>` 三层接触影正宗传统双浅木 2.5D 车削立体圆子（浅象牙木红子朱砂红字红圈 / 浅蜜木黑子浓墨黑字黑圈）、高对比暖金走子锚点、朱砂将死亮环不压灰棋字、按实测卡片高度动态避让绝杀区的终局卡片及纯中象系列东方暗场总比分页（不触发西洋棋 3D 开场），同时在非 `.compact` 网页端侧栏提供「新版 | 旧版」（`?xqstyle=new|classic`，配 `localStorage` 记忆）实时对照切换。
 - **手动翻步自动同步地址栏 `ply`**：手动按方向键、点击着法或点按翻步按钮后，浏览器地址栏会自动更新当前 `ply=`（及多盘时的 `game=`），直接复制当前网址即可把指定半回合局面分享给他人。
 - **界面语言切换**：页面顶栏与空白首页提供中英切换入口，也可通过网址参数 `lang=en` / `lang=zh` 指定。阅读器只渲染记录中已有的理由与标注，不实时调用引擎，也不会凭空补齐棋谱未记录的指标。
@@ -85,7 +85,7 @@ node viewer/serve.mjs
 
 录制由 Node.js 脚本启动无头 Chromium 截图，再用 FFmpeg 拼成 MP4，不需要 Python 规则库，也不会调用模型。准备：
 
-1. **Node.js >= 22** 与 npm（`node --test 'viewer/test/*.test.js'` 的引号通配需要 Node.js 22+；若使用 Node 18/20，可去掉单引号由 shell 展开：`node --test viewer/test/*.test.js`；当前测试套件共 139 项，含 76 项纯 JS 与棋谱回归 + 60 项浏览器/录屏测试 [其中 5 项另需 FFmpeg] + 3 项需 Python 规则库的往返测试。2026-11-05 实测环境为 Node.js 24.20.0、npm 11.19.0）。
+1. **Node.js >= 22** 与 npm（`node --test 'viewer/test/*.test.js'` 的引号通配需要 Node.js 22+；若使用 Node 18/20，可去掉单引号由 shell 展开：`node --test viewer/test/*.test.js`；截至 2026-12-31 测试套件共 145 项：79 项纯 JS 与棋谱回归 + 62 项浏览器/录屏测试 [其中 5 项另需 FFmpeg] + 4 项需 Python 规则库的往返测试，覆盖未完局展示、PGN 标签引号/反斜杠往返与全部 212 盘棋谱回归。2026-11-05 实测环境为 Node.js 24.20.0、npm 11.19.0）。
 2. 在仓库根目录安装 `viewer/` 锁文件中的开发依赖：
 
    ```sh
@@ -106,7 +106,7 @@ node viewer/serve.mjs
 node viewer/record.mjs viewer/test/fixtures/chess-sample.pgn -o /tmp/chess-sample.mp4 --gap 1.5 --openhold 0.5
 ```
 
-输出默认 3:4、1080×1440、H.264、30 fps，带走子和终局音效。多个输入按命令行顺序连播，最后加总比分：
+输出默认 3:4、1080×1440、H.264、30 fps，带走子和终局音效（未完局停盘 `result` 帧保持 `resulthold` 停留但静音）。多个输入按命令行顺序连播，最后加总比分（若输入全为未完局，则停在最后一盘停盘横幅、不切入总比分页；网页端显式传 `?summary=1` 才渲染无比分的「未完探索记录」）：
 
 ```sh
 node viewer/record.mjs viewer/test/fixtures/chess-sample.pgn viewer/test/fixtures/xq-sample.pgn -o /tmp/two-samples.mp4 --gap 1.5 --openhold 0.5
@@ -128,6 +128,6 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix
 
 默认应为 H.264 High、yuv420p、1080×1440、30/1。再实际打开视频，检查开头、几步走子、中文和终局横幅（中国象棋盘面字形已预烘焙为居中矢量轮廓，跨平台外观一致）。
 
-已入库的 96 个单盘目录 `runs/<tag>/game.pgn` 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn` 已是最新导出的完整棋谱，可直接浏览或录制（无需也不可对其运行 `export`，因为体积庞大的底层 `game.jsonl` 未入库）。若录制自己新跑的模型对局，先确认对局已结束（本机 `game.jsonl` 最后一条为 `type=end`），再用 `python -m agi_chess export runs/<tag>` 导出或更新棋谱。
+已入库的 99 个单盘目录 `runs/<tag>/game.pgn`（96 个正式完赛 + 3 个未完探索）与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn` 已是最新导出的棋谱，可直接浏览或录制（无需也不可对其运行 `export`，因为体积庞大的底层 `game.jsonl` 未入库）。若录制自己新跑的模型对局，先确认对局已结束（本机 `game.jsonl` 最后一条为 `type=end`），再用 `python -m agi_chess export runs/<tag>` 导出或更新棋谱；若确需导出未完探索局，可显式传 `python -m agi_chess export --unfinished-reason "<公开停盘原因>" runs/<tag>`（写出 `Result "*"` 与停盘原因，不改 `game.jsonl`）。
 
 英文录制在原命令后加 `--set lang=en --set "names=opus=Claude Opus,astra=GPT astra"`，也可同时用 `--openhold 0.5`。象棋英文着法为 WXF 显示，输入棋谱仍用 xqbase 格式。
