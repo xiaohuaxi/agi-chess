@@ -868,10 +868,10 @@ def finish(ctx):
     print(write_exports(ctx).get('record.txt', ''))
 
 
-def write_exports(ctx):
+def write_exports(ctx, unfinished_reason=None):
     """按记录写棋谱文件（record.txt、game.pgn），原子替换。终局时 finish 调；已结束的盘也可以
-    用 `python3 -m agi_chess export <目录>` 重新导出（load 重放后调这里，不写任何记录）。返回 {文件名: 内容}。"""
-    files = render_exports(ctx)
+    用 `python3 -m agi_chess export <目录>` 重新导出（未完局需显式传 unfinished_reason；不写任何记录）。返回 {文件名: 内容}。"""
+    files = render_exports(ctx, unfinished_reason=unfinished_reason)
     for name, text in files.items():
         path = os.path.join(ctx['dir'], name)
         tmp = path + '.tmp'
@@ -881,7 +881,7 @@ def write_exports(ctx):
     return files
 
 
-def render_exports(ctx):
+def render_exports(ctx, unfinished_reason=None):
     """棋谱文件该写成什么样（{文件名: 内容}），不落盘。阅读器的回归测试拿它判断盘上的导出是不是现在的写法。"""
     G, cfg, st, end = ctx['G'], ctx['cfg'], ctx['st'], ctx['end']
     summ = records.summary(ctx['stats'], cfg['players'])
@@ -891,4 +891,4 @@ def render_exports(ctx):
         lines.insert(0, '前 %d 个半回合是随机开局，由程序替双方走（种子 %s，不算棋手的着法）：%s' % (
             len(op['moves']), op.get('seed'), ' '.join(op.get('record') or op['moves'])))
     meta = records.move_meta(records.read(ctx['log']))
-    return G.exports(st, cfg, end, lines, meta)
+    return G.exports(st, cfg, end, lines, meta, unfinished_reason=unfinished_reason)

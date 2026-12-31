@@ -813,11 +813,25 @@ def recite_score(st, reply):
 
 
 # ---------------------------------------------------------------- 棋谱
-def exports(st, cfg, end, summary_lines, meta=None):
+def _unfinished_reason(unfinished_reason):
+    if (not isinstance(unfinished_reason, str) or '\r' in unfinished_reason or '\n' in unfinished_reason
+            or not unfinished_reason.strip()):
+        raise ValueError('未完局导出必须提供不含换行的非空 unfinished_reason')
+    return unfinished_reason.strip()
+
+
+def exports(st, cfg, end, summary_lines, meta=None, unfinished_reason=None):
     """meta：{半回合号: 元信息}（records.move_meta）。record.txt 不是哪种通行格式，每步元信息照 PGN 评注的写法
     跟在着法后面：{[%emt h:mm:ss] [%think N] … 说明文字}（design.md 第四节，自定义）。有评注时一个半回合一行，
-    黑方照 PGN 写「N...」；没有评注时照旧一回合一行。"""
-    res = ('%s胜' % SIDES[end['winner']] if end['winner'] else '和棋') + '（%s）' % end['reason']
+    黑方照 PGN 写「N...」；没有评注时照旧一回合一行。
+    未完局（end is None）需显式提供非空 unfinished_reason，写入 PGN [Result "*"] / [Termination "..."] 与 record.txt。"""
+    if end is None:
+        reason = _unfinished_reason(unfinished_reason)
+        res = '未完（%s）' % reason
+    else:
+        if unfinished_reason is not None:
+            raise ValueError('已结束对局不能传入 unfinished_reason')
+        res = ('%s胜' % SIDES[end['winner']] if end['winner'] else '和棋') + '（%s）' % end['reason']
     lines = ['中国象棋 · 模型对弈 · %s' % cfg['tag'],
              '红方：%s　黑方：%s' % (cfg['players']['w'], cfg['players']['b']),
              '结果：%s，共 %d 个半回合' % (res, len(st['moves'])), '']
@@ -831,20 +845,27 @@ def exports(st, cfg, end, summary_lines, meta=None):
         for i in range(0, len(rec), 2):
             lines.append('%d. %s%s' % (i // 2 + 1, rec[i], '　' + rec[i + 1] if i + 1 < len(rec) else ''))
     lines += ['', 'ICCS：' + ' '.join(st['moves']), ''] + summary_lines
-    return {'record.txt': '\n'.join(lines) + '\n', 'game.pgn': pgn(st, cfg, end, meta or {})}
+    return {'record.txt': '\n'.join(lines) + '\n', 'game.pgn': pgn(st, cfg, end, meta or {}, unfinished_reason=unfinished_reason)}
 
 
-def pgn(st, cfg, end, meta):
+def pgn(st, cfg, end, meta, unfinished_reason=None):
     """xqbase PGN（www.xqbase.com/protocol/cchess_pgn.htm）：Game 标签必须在第一个；双方是 Red / Black；
     不写 Format，着法默认即中文纵线记谱（pgn_move）；RedEffort / BlackEffort 是本项目自定义标签（只给模型棋手）。
     每步评注写法和国际象棋一致（records.meta_tokens）。评注后面的黑方着法照规范原文例子直接接着写，不补「N...」。
     起始局面都是标准开局（随机开局那几步也是着法），所以不写 FEN 标签。"""
-    res = '1-0' if end['winner'] == 'w' else '0-1' if end['winner'] == 'b' else '1/2-1/2'
+    if end is None:
+        res = '*'
+        termination = _unfinished_reason(unfinished_reason)
+    else:
+        if unfinished_reason is not None:
+            raise ValueError('已结束对局不能传入 unfinished_reason')
+        res = '1-0' if end['winner'] == 'w' else '0-1' if end['winner'] == 'b' else '1/2-1/2'
+        termination = end['reason']
     eff = records.efforts(cfg)
     tags = [('Game', 'Chinese Chess'), ('Event', 'agi-chess %s' % cfg['tag']),
             ('Red', cfg['players']['w']), ('Black', cfg['players']['b'])]
     tags += [(('RedEffort' if side == 'w' else 'BlackEffort'), eff[side]) for side in 'wb' if side in eff]
-    tags += [('Result', res), ('Termination', end['reason'])]
+    tags += [('Result', res), ('Termination', termination)]
     toks = []
     for i, mv in enumerate(st['moves']):
         if i % 2 == 0:

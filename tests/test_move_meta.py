@@ -6,13 +6,14 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
 
 import chess.pgn
 
-from agi_chess import chess_ as C, cli, records
+from agi_chess import chess_ as C, cli, records, runner
 from agi_chess import xiangqi as X
 
 
@@ -153,6 +154,110 @@ class ExportsWithMeta(unittest.TestCase):
         self.assertIn('2. Nf3', pgn)
         self.assertIn('1... e5', pgn)          # 评注后面的黑方着法补「N...」
 
+    def test_unfinished_exports_chess_and_xiangqi_and_draw_distinction(self):
+        reason = '白方思考量过大触及 5 小时额度上限'
+        cst = C.start()
+        for mv in ['e2e4', 'e7e5', 'g1f3']:
+            C.push(cst, mv)
+        ccfg = {'tag': 'uc', 'players': {'w': 'claude:opus', 'b': 'codex:gpt-6.3-astra'},
+                'sides': {'w': {'effort': 'max'}, 'b': {'effort': 'max'}}}
+        cfiles = C.exports(cst, ccfg, None, ['stat line'], self.META, unfinished_reason=reason)
+        self.assertIn('结果：未完（%s），共 3 个半回合' % reason, cfiles['record.txt'])
+        self.assertIn('stat line', cfiles['record.txt'])
+        self.assertIn('[Result "*"]', cfiles['game.pgn'])
+        self.assertIn('[Termination "%s"]' % reason, cfiles['game.pgn'])
+        self.assertTrue(cfiles['game.pgn'].rstrip().endswith('*'), cfiles['game.pgn'])
+        g = chess.pgn.read_game(io.StringIO(cfiles['game.pgn']))
+        self.assertEqual(g.headers['Result'], '*')
+        self.assertEqual(g.headers['Termination'], reason)
+        self.assertEqual([n.san() for n in g.mainline()], ['e4', 'e5', 'Nf3'])
+
+        # 0 步未完局同样合法导出
+        c0 = C.exports(C.start(), ccfg, None, [], unfinished_reason=reason)
+        self.assertTrue(c0['game.pgn'].rstrip().endswith('*'))
+        self.assertIn('结果：未完（%s），共 0 个半回合' % reason, c0['record.txt'])
+
+        # end={'winner': None, ...} 仍是正常和棋 1/2-1/2，不能与 end=None 混淆
+        cdraw = C.exports(cst, ccfg, {'winner': None, 'reason': '逼和，判和'}, [])
+        self.assertIn('[Result "1/2-1/2"]', cdraw['game.pgn'])
+        self.assertTrue(cdraw['game.pgn'].rstrip().endswith('1/2-1/2'))
+        self.assertIn('结果：和棋（逼和，判和），共 3 个半回合', cdraw['record.txt'])
+
+        # 中国象棋平行实现
+        xst = X.start()
+        for mv in ['h2e2', 'h9g7']:
+            X.push(xst, mv)
+        xcfg = {'tag': 'ux', 'players': {'w': 'claude:opus', 'b': 'codex:gpt-6.3-astra'},
+                'sides': {'w': {'effort': 'max'}, 'b': {'effort': 'max'}}}
+        xfiles = X.exports(xst, xcfg, None, ['stat line'], self.META, unfinished_reason=reason)
+        self.assertIn('结果：未完（%s），共 2 个半回合' % reason, xfiles['record.txt'])
+        self.assertIn('stat line', xfiles['record.txt'])
+        self.assertIn('[Game "Chinese Chess"]', xfiles['game.pgn'])
+        self.assertIn('[Result "*"]', xfiles['game.pgn'])
+        self.assertIn('[Termination "%s"]' % reason, xfiles['game.pgn'])
+        self.assertTrue(xfiles['game.pgn'].rstrip().endswith('*'), xfiles['game.pgn'])
+
+        x0 = X.exports(X.start(), xcfg, None, [], unfinished_reason=reason)
+        self.assertTrue(x0['game.pgn'].rstrip().endswith('*'))
+
+        xdraw = X.exports(xst, xcfg, {'winner': None, 'reason': '同一局面出现三次，判和'}, [])
+        self.assertIn('[Result "1/2-1/2"]', xdraw['game.pgn'])
+        self.assertTrue(xdraw['game.pgn'].rstrip().endswith('1/2-1/2'))
+        self.assertIn('结果：和棋（同一局面出现三次，判和），共 2 个半回合', xdraw['record.txt'])
+
+        # 内部契约校验：end=None 缺 reason / 空白 / 含换行抛 ValueError；已完局传 reason 抛 ValueError
+        for bad in (None, '', '   ', 'a\nb', 'a\rb'):
+            with self.assertRaises(ValueError):
+                C.exports(cst, ccfg, None, [], unfinished_reason=bad)
+            with self.assertRaises(ValueError):
+                X.exports(xst, xcfg, None, [], unfinished_reason=bad)
+            with self.assertRaises(ValueError):
+                X.pgn(xst, xcfg, None, {}, unfinished_reason=bad)
+        with self.assertRaises(ValueError):
+            C.exports(cst, ccfg, {'winner': None, 'reason': '和'}, [], unfinished_reason=reason)
+        with self.assertRaises(ValueError):
+            X.exports(xst, xcfg, {'winner': None, 'reason': '和'}, [], unfinished_reason=reason)
+        with self.assertRaises(ValueError):
+            X.pgn(xst, xcfg, {'winner': None, 'reason': '和'}, {}, unfinished_reason=reason)
+
+    def test_unfinished_reason_escapes_quotes_and_backslashes_both_games(self):
+        cases = [
+            '人工暂停，提示 "限额"',
+            '含 \\ 反斜杠',
+            '人工暂停，提示 "限额" 与 \\ 反斜杠，末尾\\',
+            '含 \\\\ 与 \\" 组合"',
+        ]
+        cst = C.start()
+        for mv in ['e2e4', 'e7e5']:
+            C.push(cst, mv)
+        ccfg = {'tag': 'uc-esc', 'players': {'w': 'claude:opus', 'b': 'codex:gpt-6.3-astra'},
+                'sides': {'w': {'effort': 'max'}, 'b': {'effort': 'max'}}}
+
+        xst = X.start()
+        for mv in ['h2e2', 'h9g7']:
+            X.push(xst, mv)
+        xcfg = {'tag': 'ux-esc', 'players': {'w': 'claude:opus', 'b': 'codex:gpt-6.3-astra'},
+                'sides': {'w': {'effort': 'max'}, 'b': {'effort': 'max'}}}
+
+        for reason in cases:
+            want_tag = records.pgn_tag('Termination', reason)
+            want_escaped_val = reason.replace('\\', '\\\\').replace('"', '\\"')
+            with self.subTest(reason=reason):
+                cfiles = C.exports(cst, ccfg, None, [], unfinished_reason=reason)
+                self.assertIn(want_tag, cfiles['game.pgn'].splitlines())
+                self.assertIn('结果：未完（%s），共 2 个半回合' % reason, cfiles['record.txt'])
+                g = chess.pgn.read_game(io.StringIO(cfiles['game.pgn']))
+                self.assertEqual(g.errors, [])
+                self.assertEqual(g.headers['Result'], '*')
+                self.assertEqual([n.san() for n in g.mainline()], ['e4', 'e5'])
+                # python-chess 1.11 读标签不做 PGN 字符串反转义，保留单次转义后的内文（不可双重转义）
+                self.assertEqual(g.headers['Termination'], want_escaped_val)
+                self.assertEqual(re.sub(r'\\(["\\])', r'\1', g.headers['Termination']), reason)
+
+                xfiles = X.exports(xst, xcfg, None, [], unfinished_reason=reason)
+                self.assertIn(want_tag, xfiles['game.pgn'].splitlines())
+                self.assertIn('结果：未完（%s），共 2 个半回合' % reason, xfiles['record.txt'])
+
 
 class ExtractReason(unittest.TestCase):
     def test_cuts_at_last_move_marker(self):
@@ -207,8 +312,114 @@ class ExportCommand(unittest.TestCase):
         out = os.path.join(self.tmp, 'runs')
         self.quiet(['play', '--game', 'xiangqi', '--tag', 'x1', '--out', out, '--red', 'random', '--black', 'random',
                     '--seed', '3', '--max-plies', '10', '--stop-after', '2'])
+        run_dir = os.path.join(out, 'x1')
+        with self.assertRaisesRegex(SystemExit, '还没下完'):
+            self.quiet(['export', run_dir])
+        self.assertFalse(os.path.exists(os.path.join(run_dir, 'game.pgn')))
+        self.assertFalse(os.path.exists(os.path.join(run_dir, 'record.txt')))
+
+    def test_unfinished_reason_validation_rejects_bad_values(self):
+        out = os.path.join(self.tmp, 'runs')
+        self.quiet(['play', '--game', 'chess', '--tag', 'c-bad', '--out', out, '--white', 'random', '--black', 'random',
+                    '--seed', '3', '--max-plies', '10', '--stop-after', '2'])
+        run_dir = os.path.join(out, 'c-bad')
+        for bad in ('', '   ', '第一行\n第二行', '第一行\r第二行', '原因(括号)', '原因（全角括号）', '右括号)', '左括号（'):
+            with self.subTest(bad=bad):
+                with self.assertRaises(SystemExit):
+                    self.quiet(['export', run_dir, '--unfinished-reason', bad])
+        self.assertFalse(os.path.exists(os.path.join(run_dir, 'game.pgn')))
+        # 不存在的目录传合法 --unfinished-reason 报错，且不得因拿锁意外建目录
+        missing = os.path.join(out, 'nonexistent')
         with self.assertRaises(SystemExit):
-            self.quiet(['export', os.path.join(out, 'x1')])
+            self.quiet(['export', missing, '--unfinished-reason', '人工暂停'])
+        self.assertFalse(os.path.exists(missing))
+
+    def test_finished_game_rejects_unfinished_reason(self):
+        out = os.path.join(self.tmp, 'runs')
+        self.assertEqual(self.quiet(['play', '--game', 'chess', '--tag', 'c-done', '--out', out, '--white', 'random',
+                                     '--black', 'random', '--seed', '3', '--max-plies', '4']), 0)
+        run_dir = os.path.join(out, 'c-done')
+        with open(os.path.join(run_dir, 'game.pgn'), 'rb') as f:
+            pgn_before = f.read()
+        with open(os.path.join(run_dir, 'game.jsonl'), 'rb') as f:
+            log_before = f.read()
+        with self.assertRaisesRegex(SystemExit, '已经结束'):
+            self.quiet(['export', run_dir, '--unfinished-reason', '人工暂停'])
+        with open(os.path.join(run_dir, 'game.pgn'), 'rb') as f:
+            self.assertEqual(f.read(), pgn_before)
+        with open(os.path.join(run_dir, 'game.jsonl'), 'rb') as f:
+            self.assertEqual(f.read(), log_before)
+
+    def test_unfinished_game_export_chess_and_xiangqi_and_log_immutable(self):
+        out = os.path.join(self.tmp, 'runs')
+        reason = '人工暂停，因黑方思考量过大未续跑'
+        for game, tag, flag in (('chess', 'c-unfin', '--white'), ('xiangqi', 'x-unfin', '--red')):
+            with self.subTest(game=game):
+                self.assertEqual(self.quiet(['play', '--game', game, '--tag', tag, '--out', out,
+                                             flag, 'random', '--black', 'random',
+                                             '--seed', '5', '--max-plies', '10', '--stop-after', '3']), 3)
+                run_dir = os.path.join(out, tag)
+                log_path = os.path.join(run_dir, 'game.jsonl')
+                with open(log_path, 'rb') as f:
+                    before = f.read()
+                self.assertEqual(self.quiet(['export', run_dir, '--unfinished-reason', reason]), 0)
+                with open(log_path, 'rb') as f:
+                    self.assertEqual(f.read(), before)
+                recs = records.read(log_path)
+                self.assertFalse(any(r['type'] == 'end' for r in recs))
+                with open(os.path.join(run_dir, 'game.pgn'), encoding='utf-8') as f:
+                    pgn = f.read()
+                with open(os.path.join(run_dir, 'record.txt'), encoding='utf-8') as f:
+                    txt = f.read()
+                self.assertIn('[Result "*"]', pgn)
+                self.assertIn('[Termination "%s"]' % reason, pgn)
+                self.assertTrue(pgn.rstrip().endswith('*'), pgn)
+                self.assertIn('结果：未完（%s），共 3 个半回合' % reason, txt)
+                # render_exports 透传且输出与落盘一致
+                ctx = runner.load(cli.game_module(game), run_dir)
+                rendered = runner.render_exports(ctx, unfinished_reason=reason)
+                self.assertEqual(rendered['game.pgn'], pgn)
+                self.assertEqual(rendered['record.txt'], txt)
+                if game == 'chess':
+                    g = chess.pgn.read_game(io.StringIO(pgn))
+                    self.assertEqual(g.headers['Result'], '*')
+                    self.assertEqual(g.headers['Termination'], reason)
+                    self.assertEqual(len(list(g.mainline())), 3)
+
+    def test_unfinished_export_blocked_while_game_locked(self):
+        out = os.path.join(self.tmp, 'runs')
+        self.assertEqual(self.quiet(['play', '--game', 'chess', '--tag', 'c-lock', '--out', out,
+                                     '--white', 'random', '--black', 'random',
+                                     '--seed', '7', '--max-plies', '10', '--stop-after', '2']), 3)
+        run_dir = os.path.join(out, 'c-lock')
+        with runner.game_lock(run_dir):
+            with self.assertRaisesRegex(SystemExit, '已有运行中的进程'):
+                self.quiet(['export', run_dir, '--unfinished-reason', '人工暂停'])
+        self.assertFalse(os.path.exists(os.path.join(run_dir, 'game.pgn')))
+        self.assertFalse(os.path.exists(os.path.join(run_dir, 'record.txt')))
+        # 锁释放后恢复正常导出
+        self.assertEqual(self.quiet(['export', run_dir, '--unfinished-reason', '人工暂停']), 0)
+        self.assertTrue(os.path.exists(os.path.join(run_dir, 'game.pgn')))
+
+    def test_unfinished_cli_export_escapes_quotes_and_backslashes(self):
+        out = os.path.join(self.tmp, 'runs')
+        reason = '人工暂停，提示 "限额" 与 \\ 反斜杠'
+        want_tag = records.pgn_tag('Termination', reason)
+        for game, tag, flag in (('chess', 'c-esc', '--white'), ('xiangqi', 'x-esc', '--red')):
+            with self.subTest(game=game):
+                self.assertEqual(self.quiet(['play', '--game', game, '--tag', tag, '--out', out,
+                                             flag, 'random', '--black', 'random',
+                                             '--seed', '11', '--max-plies', '10', '--stop-after', '2']), 3)
+                run_dir = os.path.join(out, tag)
+                self.assertEqual(self.quiet(['export', run_dir, '--unfinished-reason', reason]), 0)
+                with open(os.path.join(run_dir, 'game.pgn'), encoding='utf-8') as f:
+                    pgn = f.read()
+                self.assertIn(want_tag, pgn.splitlines())
+                if game == 'chess':
+                    g = chess.pgn.read_game(io.StringIO(pgn))
+                    self.assertEqual(g.errors, [])
+                    self.assertEqual(g.headers['Result'], '*')
+                    self.assertEqual(re.sub(r'\\(["\\])', r'\1', g.headers['Termination']), reason)
 
 
 if __name__ == '__main__':

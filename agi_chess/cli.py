@@ -532,19 +532,50 @@ def cmd_resume(a):
         return 3
 
 
+def _validate_unfinished_reason(reason):
+    if '\r' in reason or '\n' in reason:
+        raise SystemExit('--unfinished-reason 不能包含换行符')
+    if any(ch in reason for ch in '()（）'):
+        raise SystemExit('--unfinished-reason 不能包含中英文括号（阅读器会剥除括号内文字）')
+    cleaned = reason.strip()
+    if not cleaned:
+        raise SystemExit('--unfinished-reason 不能为空')
+    return cleaned
+
+
 def cmd_export(a):
-    """已结束的盘按记录重新导出棋谱（带每步元信息），不调模型、不写记录。"""
+    """按记录重新导出棋谱（带每步元信息），不调模型、不写 game.jsonl。
+    默认只允许已结束的盘；传 --unfinished-reason 时显式授权导出未完局。"""
+    unfinished_reason = getattr(a, 'unfinished_reason', None)
+    if unfinished_reason is not None:
+        unfinished_reason = _validate_unfinished_reason(unfinished_reason)
     run_dir = pathlib.Path(a.dir)
     log_path = run_dir / 'game.jsonl'
     if not log_path.exists():
         if (run_dir / 'game.pgn').exists():
             raise SystemExit('%s 已有导出的公开棋谱 game.pgn，底层原始记录 game.jsonl 未随仓入库，无需重新 export' % run_dir)
         raise SystemExit('%s 下没有对局记录 game.jsonl' % run_dir)
-    cfg = records.read(log_path)[0]['cfg']
-    ctx = runner.load(game_module(cfg['game']), str(run_dir))
-    if not ctx['end']:
-        raise SystemExit('%s 还没下完（已走 %d 个半回合），下完再导出' % (run_dir, len(ctx['st']['moves'])))
-    files = runner.write_exports(ctx)
+
+    def _do_export():
+        cfg = records.read(log_path)[0]['cfg']
+        ctx = runner.load(game_module(cfg['game']), str(run_dir))
+        if unfinished_reason is not None:
+            if ctx['end'] is not None:
+                raise SystemExit('%s 已经结束（%s），不能用 --unfinished-reason 覆盖真实结果' % (run_dir, ctx['end']['reason']))
+            return runner.write_exports(ctx, unfinished_reason=unfinished_reason)
+        if ctx['end'] is None:
+            raise SystemExit('%s 还没下完（已走 %d 个半回合），下完再导出（如确需导出未完局，请传 --unfinished-reason）' % (
+                run_dir, len(ctx['st']['moves'])))
+        return runner.write_exports(ctx)
+
+    if unfinished_reason is not None:
+        try:
+            with runner.game_lock(str(run_dir)):
+                files = _do_export()
+        except runner.GameLocked as e:
+            raise SystemExit(str(e))
+    else:
+        files = _do_export()
     print('已重新导出 %s：%s' % (run_dir, '、'.join(sorted(files))))
     return 0
 
@@ -617,8 +648,10 @@ def main(argv=None):
                    '（--retry-idle-timeout 是旧名）')
     r.add_argument('--agy-retries', dest='agy_retries', type=int,
                    help='这次续跑改用的 agy 传输类失败自动重发上限（每方每半回合），默认沿用 config（旧盘 0）')
-    e = sub.add_parser('export', help='已结束的盘按记录重新导出棋谱（record.txt / game.pgn，带每步元信息）')
+    e = sub.add_parser('export', help='按记录重新导出棋谱（record.txt / game.pgn，带每步元信息；未完局需传 --unfinished-reason）')
     e.add_argument('dir')
+    e.add_argument('--unfinished-reason', dest='unfinished_reason', default=None,
+                   help='显式授权导出尚未结束的对局，并提供公开停盘原因（写入 PGN Termination 与 record.txt；不能含换行符或中英文括号）')
     a = ap.parse_args(argv)
     try:
         return {'play': cmd_play, 'resume': cmd_resume, 'export': cmd_export}[a.cmd](a)

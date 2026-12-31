@@ -525,9 +525,27 @@ def recite_score(st, reply):
 
 
 # ---------------------------------------------------------------- 棋谱
-def exports(st, cfg, end, summary_lines, meta=None):
-    """meta：{半回合号: 元信息}（records.move_meta），写进 PGN 每步后的评注（records.meta_comment）。"""
-    res = ('%s胜' % SIDES[end['winner']] if end['winner'] else '和棋') + '（%s）' % end['reason']
+def _unfinished_reason(unfinished_reason):
+    if (not isinstance(unfinished_reason, str) or '\r' in unfinished_reason or '\n' in unfinished_reason
+            or not unfinished_reason.strip()):
+        raise ValueError('未完局导出必须提供不含换行的非空 unfinished_reason')
+    return unfinished_reason.strip()
+
+
+def exports(st, cfg, end, summary_lines, meta=None, unfinished_reason=None):
+    """meta：{半回合号: 元信息}（records.move_meta），写进 PGN 每步后的评注（records.meta_comment）。
+    未完局（end is None）需显式提供非空 unfinished_reason，写入 PGN [Result "*"] / [Termination "..."] 与 record.txt。"""
+    if end is None:
+        reason = _unfinished_reason(unfinished_reason)
+        res = '未完（%s）' % reason
+        pgn_result = '*'
+        termination = reason
+    else:
+        if unfinished_reason is not None:
+            raise ValueError('已结束对局不能传入 unfinished_reason')
+        res = ('%s胜' % SIDES[end['winner']] if end['winner'] else '和棋') + '（%s）' % end['reason']
+        pgn_result = '1-0' if end['winner'] == 'w' else '0-1' if end['winner'] == 'b' else '1/2-1/2'
+        termination = end['reason']
     lines = ['国际象棋 · 模型对弈 · %s' % cfg['tag'],
              '白方：%s　黑方：%s' % (cfg['players']['w'], cfg['players']['b']),
              '结果：%s，共 %d 个半回合' % (res, len(st['moves'])), '', _movetext(st), '',
@@ -535,11 +553,13 @@ def exports(st, cfg, end, summary_lines, meta=None):
     g = chess.pgn.Game.from_board(st['board'])
     g.headers['Event'] = 'agi-chess %s' % cfg['tag']
     g.headers['White'], g.headers['Black'] = cfg['players']['w'], cfg['players']['b']
-    g.headers['Result'] = '1-0' if end['winner'] == 'w' else '0-1' if end['winner'] == 'b' else '1/2-1/2'
-    g.headers['Termination'] = end['reason']
+    g.headers['Result'] = pgn_result
+    g.headers['Termination'] = termination
     for side, e in records.efforts(cfg).items():   # 自定义标签，只给模型棋手（docs/viewer.md「仓库里的配套改动」）
         g.headers['WhiteEffort' if side == 'w' else 'BlackEffort'] = e
-    head = str(g).split('\n\n', 1)[0]           # 标签部分用 python-chess 的；着法部分自己排，评注要按词折行
+    # python-chess 的 StringExporter 原样输出标签值、不按 PGN 规范转义反斜杠与双引号，这里统一用 records.pgn_tag 序列化；
+    # 着法部分自己排，评注要按词折行。
+    head = '\n'.join(records.pgn_tag(k, v) for k, v in g.headers.items())
     return {'record.txt': '\n'.join(lines) + '\n', 'game.pgn': head + '\n\n' + _pgn_movetext(g, meta or {}) + '\n\n'}
 
 
