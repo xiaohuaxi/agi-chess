@@ -2,7 +2,7 @@
 
 # 安装与运行
 
-先复算已有结果或浏览仓内已入库的 212 盘棋谱（209 盘正式完赛 + 3 盘未完探索局）与样例，再按需要准备规则库、引擎和模型调用环境。前两项不调用模型、不消耗订阅或 API 额度。
+先复算已有结果或浏览仓内已入库的 216 盘棋谱（213 盘正式完赛 + 3 盘未完探索局）与样例，再按需要准备规则库、引擎和模型调用环境。前两项不调用模型、不消耗订阅或 API 额度。
 
 本文命令都从仓库根目录运行。研究结论见[研究索引](research.md)，依赖来源与许可见[依赖说明](dependencies.md)，项目入口见 [README](../README.zh-CN.md)。
 
@@ -10,7 +10,7 @@
 
 | 用途 | 直达命令 | 需要什么 | 是否调用模型 |
 | --- | --- | --- | --- |
-| 浏览正式对局、样例或自己的棋谱 | **免安装在线版**：[精选阅读器](https://xiaohuaxi.github.io/agi-chess/) · [对阵总览榜](https://xiaohuaxi.github.io/agi-chess/series.html) · [全部 212 盘目录](https://xiaohuaxi.github.io/agi-chess/catalog.html)；**本机离线版**：`node viewer/serve.mjs`（打开 `http://127.0.0.1:8765/viewer/`） | 在线版仅需浏览器；本机版另起静态服务，无需构建或 npm 安装 | 否 |
+| 浏览正式对局、样例或自己的棋谱 | **免安装在线版**：[精选阅读器](https://xiaohuaxi.github.io/agi-chess/) · [对阵总览榜](https://xiaohuaxi.github.io/agi-chess/series.html) · [全部 216 盘目录](https://xiaohuaxi.github.io/agi-chess/catalog.html)；**本机离线版**：`node viewer/serve.mjs`（打开 `http://127.0.0.1:8765/viewer/`） | 在线版仅需浏览器；本机版另起静态服务，无需构建或 npm 安装 | 否 |
 | 复算已入库的评级数字 | `python3 analysis/rating/rate.py report --boot 10`（快检 1.5s；去掉 `--boot 10` 跑完整 1,000 次约 1.5m） | Python 标准库；`analysis/rating/` 的 CSV、JSON | 否 |
 | 复算 9 批局面题判卷汇总表 | `python3 -m agi_chess.quiz report --batch batch2`（可换 `batch1`、`batch2`、`batch3`、`4p`、`4p2`、`5-ds`、`5-sol`、`6r`、`6r-sol`） | Python 标准库；`runs/quiz-*/judged.jsonl` | 否 |
 | 校验题库与跑 Python 测试 | `python3 data/batch1/select_positions.py check && python3 data/batch2/select_positions.py check && python3 -m unittest discover -s tests -t . -v` | Python、`chess`、`pyffish`；21 项真引擎测试另需本机 `stockfish` 与 `fairy-stockfish`（未装自动 skip） | 否 |
@@ -40,10 +40,10 @@ python3 -m agi_chess.quiz report --batch batch2    # 可换 batch1、batch2、ba
 
 ## 免费入门：浏览正式对局与样例
 
-若只想直接查看已入库的 212 盘棋谱（209 盘正式完赛 + 3 盘未完探索局，或拖入本地 `.pgn` 棋谱），无需克隆仓库或启动本机服务，直接打开 GitHub Pages 在线版即可：
+若只想直接查看已入库的 216 盘棋谱（213 盘正式完赛 + 3 盘未完探索局，或拖入本地 `.pgn` 棋谱），无需克隆仓库或启动本机服务，直接打开 GitHub Pages 在线版即可：
 
 - 在线阅读器首页（含代表局一键直达与中英切换）：<https://xiaohuaxi.github.io/agi-chess/>
-- 无引擎对阵总览榜（`series.html`）：<https://xiaohuaxi.github.io/agi-chess/series.html> · 全部 212 盘可筛选目录（`catalog.html`）：<https://xiaohuaxi.github.io/agi-chess/catalog.html>
+- 无引擎对阵总览榜（`series.html`）：<https://xiaohuaxi.github.io/agi-chess/series.html> · 全部 216 盘可筛选目录（`catalog.html`）：<https://xiaohuaxi.github.io/agi-chess/catalog.html>
 - 在线直达单盘示例（`files=runs/<tag>`）：<https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-carbon-high-20261119&ply=40> · <https://xiaohuaxi.github.io/agi-chess/?files=runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9>
 
 若需在离线环境浏览、查看本机新跑出的 `runs/<tag>` 对局或验证仓内测试样例，在仓库根目录启动本机静态服务：
@@ -63,7 +63,7 @@ node viewer/serve.mjs
 - 国际象棋测试样例：<http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/chess-sample.pgn>
 - 中国象棋测试样例：<http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/xq-sample.pgn>
 
-仓库 `runs/` 已随仓包含 106 个模型对局目录——103 个正式完赛目录（共 209 盘）+ 3 个未完探索单盘目录（合计 **212 盘棋谱**）——的 `game.pgn`（包含原记录中各模型步的可见思考理由、耗时与 token 元数据）：其中 **99 个单盘目录**（84 个模型互弈 [81 完赛 + 3 未完] + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接传 `/runs/<tag>`（或 `/runs/<tag>/game.pgn`），**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `/runs/<batch>/<game>`（如 `?files=/runs/zc/maia-1900-s1-w`）；阅读器会自动请求同目录的 `analysis.jsonl` 叠加恶手徽章（若无则静默忽略）。按空格播放，左右键逐步看；用完在服务终端按 Ctrl-C。服务只绑定本机；若 8765 端口已占用，可用 `node viewer/serve.mjs --port 8000` 换端口并同步修改网址。页面不能直接用 `file://` 打开。更多操作见[棋谱浏览与视频录制](viewer-guide.md)。
+仓库 `runs/` 已随仓包含 110 个模型对局目录——107 个正式完赛目录（共 213 盘）+ 3 个未完探索单盘目录（合计 **216 盘棋谱**）——的 `game.pgn`（包含原记录中各模型步的可见思考理由、耗时与 token 元数据）：其中 **103 个单盘目录**（88 个模型互弈 [85 完赛 + 3 未完] + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接传 `/runs/<tag>`（或 `/runs/<tag>/game.pgn`），**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `/runs/<batch>/<game>`（如 `?files=/runs/zc/maia-1900-s1-w`）；阅读器会自动请求同目录的 `analysis.jsonl` 叠加恶手徽章（若无则静默忽略）。按空格播放，左右键逐步看；用完在服务终端按 Ctrl-C。服务只绑定本机；若 8765 端口已占用，可用 `node viewer/serve.mjs --port 8000` 换端口并同步修改网址。页面不能直接用 `file://` 打开。更多操作见[棋谱浏览与视频录制](viewer-guide.md)。
 
 阅读器默认中文；在网址后加 `&lang=en` 切换英文，`names=` 可覆盖棋手显示名。具体写法见[阅读器指南](viewer-guide.md)。
 
@@ -100,7 +100,7 @@ python -m agi_chess export runs/demo-random
 python -m agi_chess export --unfinished-reason "人工暂停示例" runs/<unfinished-tag>
 ```
 
-> **提示**：`python3 -m agi_chess export` 默认仅导出已结束对局；传入 `--unfinished-reason "<公开停盘原因>"` 时显式授权导出未完局，仅向 `game.pgn`（`[Result "*"]` 与 `[Termination "<原因>"]`）和 `record.txt` 写出，**不修改 `game.jsonl`**（原因不能为空且不能含换行符或中英文括号；已结束对局不能传入该参数）。`python3 -m agi_chess.analyze` 需读取对局目录下的原始 `game.jsonl` 重放落定着法（`--table` 多盘汇总表同样需读取本地 `game.jsonl`）；仓内已入库的 106 个模型对局目录（103 个正式完赛 + 3 个未完探索）均已预先算好并随仓提交了 211 份 `analysis.jsonl` 与 `analysis-summary.json`（208 正式 + 3 未完；恶手字段国际象棋看 `lichess: "Blunder"`，中国象棋看 `cls: "blunder"`），无需重跑引擎即可直接分析或用 `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` 核对已入库分析摘要。
+> **提示**：`python3 -m agi_chess export` 默认仅导出已结束对局；传入 `--unfinished-reason "<公开停盘原因>"` 时显式授权导出未完局，仅向 `game.pgn`（`[Result "*"]` 与 `[Termination "<原因>"]`）和 `record.txt` 写出，**不修改 `game.jsonl`**（原因不能为空且不能含换行符或中英文括号；已结束对局不能传入该参数）。`python3 -m agi_chess.analyze` 需读取对局目录下的原始 `game.jsonl` 重放落定着法（`--table` 多盘汇总表同样需读取本地 `game.jsonl`）；仓内已入库的 110 个模型对局目录（107 个正式完赛 + 3 个未完探索）均已预先算好并随仓提交了 215 份 `analysis.jsonl` 与 `analysis-summary.json`（212 正式 + 3 未完；恶手字段国际象棋看 `lichess: "Blunder"`，中国象棋看 `cls: "blunder"`），无需重跑引擎即可直接分析或用 `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` 核对已入库分析摘要。
 
 按需校验题库或运行完整测试（不是试跑首盘的前置步骤）：
 
@@ -224,4 +224,4 @@ python -m agi_chess play --game chess --tag ds-smoke --white deepseek:v4-pro --b
 node --test 'viewer/test/*.test.js'   # 引号通配需 Node 22+；Node 18/20 请去掉单引号运行 node --test viewer/test/*.test.js
 ```
 
-JS 测试会校验阅读器解析、界面展示与已入库 `runs/` 下全部 212 盘棋谱（209 盘正式完赛 + 3 盘未完探索）的 `game.pgn`，并说明跳过的项目：纯 JS 与棋谱回归无需额外依赖；未安装 `playwright-core`/Chromium（录屏项另需 FFmpeg）或未安装 Python 规则库时，浏览器/录屏测试与 4 项 Python 往返测试会按缺失项自动跳过；安装依赖并具备 Chromium、FFmpeg 与 Python 规则库后全部通过（0 fail / 0 skip；具体项数见[阅读器设计](viewer.md)）。跳过不表示该部分已验证。
+JS 测试会校验阅读器解析、界面展示与已入库 `runs/` 下全部 216 盘棋谱（213 盘正式完赛 + 3 盘未完探索）的 `game.pgn`，并说明跳过的项目：纯 JS 与棋谱回归无需额外依赖；未安装 `playwright-core`/Chromium（录屏项另需 FFmpeg）或未安装 Python 规则库时，浏览器/录屏测试与 4 项 Python 往返测试会按缺失项自动跳过；安装依赖并具备 Chromium、FFmpeg 与 Python 规则库后全部通过（0 fail / 0 skip；具体项数见[阅读器设计](viewer.md)）。跳过不表示该部分已验证。
