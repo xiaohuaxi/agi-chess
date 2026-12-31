@@ -1,6 +1,6 @@
 // 截图 / 录制脚本用的本机静态服务：只绑 127.0.0.1，端口由系统挑。
 // root 是站点根（仓库根目录）；mounts 把网址前缀映射到别的目录（例如把 /runs/ 指向外部未入库的本地对局目录；
-// 已入库的 212 盘棋谱（209 盘正式完赛 + 3 盘未完探索）game.pgn 直接在仓内 runs/ 下，worktree 里也有）。
+// 已入库的 216 盘棋谱（213 盘正式完赛 + 3 盘未完探索）game.pgn 直接在仓内 runs/ 下，worktree 里也有）。
 import http from 'node:http';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';

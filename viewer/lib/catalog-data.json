@@ -1,16 +1,16 @@
 {
   "counts": {
-    "total": 212,
-    "finished": 209,
+    "total": 216,
+    "finished": 213,
     "unfinished": 3,
-    "chess": 124,
+    "chess": 128,
     "xiangqi": 88,
-    "h2h": 84,
-    "h2hFinished": 81,
+    "h2h": 88,
+    "h2hFinished": 85,
     "engine": 128,
     "vsEngineOnly": 126,
     "vsRandom": 2,
-    "analyzed": 211
+    "analyzed": 215
   },
   "roundRobin": {
     "chess20261119": {
@@ -105,6 +105,134 @@
     }
   },
   "series": [
+    {
+      "id": "neon-xhigh-vs-astra63-max-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "selfPlay": false,
+      "sideA": {
+        "raw": "agy:gemini-4-neon",
+        "techName": "Gemini 4 Neon",
+        "effort": "xhigh",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "shortLabel": "Neon xhigh"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "techName": "GPT-6.3 Astra",
+        "effort": "max",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/neon-xhigh-vs-astra63-max-20261231-1",
+        "runs/neon-xhigh-vs-astra63-max-20261231-2",
+        "runs/neon-xhigh-vs-astra63-max-20261231-3",
+        "runs/neon-xhigh-vs-astra63-max-20261231-4"
+      ],
+      "gamesCount": 4,
+      "completedCount": 4,
+      "unfinishedCount": 0,
+      "scoreA": 1,
+      "scoreB": 3,
+      "aFirst": {
+        "w": 0,
+        "d": 0,
+        "l": 2,
+        "pts": 0,
+        "total": 2
+      },
+      "aSecond": {
+        "w": 1,
+        "d": 0,
+        "l": 1,
+        "pts": 1,
+        "total": 2
+      },
+      "acplA": 35.2,
+      "acplB": 25,
+      "blundersA": 6,
+      "blundersB": 3,
+      "games": [
+        {
+          "no": 1,
+          "dir": "runs/neon-xhigh-vs-astra63-max-20261231-1",
+          "aSide": "w",
+          "result": "0-1",
+          "finished": true,
+          "aScore": 0,
+          "plies": 136,
+          "aAcpl": 34.4,
+          "bAcpl": 19.6,
+          "aBlunders": 1,
+          "bBlunders": 0
+        },
+        {
+          "no": 2,
+          "dir": "runs/neon-xhigh-vs-astra63-max-20261231-2",
+          "aSide": "w",
+          "result": "0-1",
+          "finished": true,
+          "aScore": 0,
+          "plies": 102,
+          "aAcpl": 54.2,
+          "bAcpl": 36.8,
+          "aBlunders": 3,
+          "bBlunders": 2
+        },
+        {
+          "no": 3,
+          "dir": "runs/neon-xhigh-vs-astra63-max-20261231-3",
+          "aSide": "b",
+          "result": "1-0",
+          "finished": true,
+          "aScore": 0,
+          "plies": 69,
+          "aAcpl": 43.6,
+          "bAcpl": 15.4,
+          "aBlunders": 2,
+          "bBlunders": 0
+        },
+        {
+          "no": 4,
+          "dir": "runs/neon-xhigh-vs-astra63-max-20261231-4",
+          "aSide": "b",
+          "result": "0-1",
+          "finished": true,
+          "aScore": 1,
+          "plies": 86,
+          "aAcpl": 7.4,
+          "bAcpl": 27.5,
+          "aBlunders": 0,
+          "bBlunders": 1
+        }
+      ],
+      "reportUrl": "https://github.com/xiaohuaxi/agi-chess/blob/main/docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md",
+      "protocol": "real",
+      "sessionMode": "session",
+      "roundRobinGroup": null,
+      "keyBlunders": [
+        {
+          "file": "runs/neon-xhigh-vs-astra63-max-20261231-2",
+          "gameNo": 2,
+          "ply": 69,
+          "labelZh": "G2 · 35.Rf2??",
+          "labelEn": "G2 · 35.Rf2??"
+        },
+        {
+          "file": "runs/neon-xhigh-vs-astra63-max-20261231-3",
+          "gameNo": 3,
+          "ply": 44,
+          "labelZh": "G3 · 22...Qc3+??",
+          "labelEn": "G3 · 22...Qc3+??"
+        }
+      ],
+      "noteZh": "4 盘对称复测全部将死干净完赛，重现 12-17 强弱格局；G3 黑方 22...Qc3+?? 送后致负，G4 黑方 Neon 7.4 ACPL 零瑕疵并走出 24...Rxa3!! 攻王胜局。",
+      "noteEn": "All 4 color-balanced rematch games ended cleanly in checkmate, reproducing the 2026-12-17 hierarchy: Neon blundered its queen with 22...Qc3+?? in G3, then won G4 with 7.4 ACPL, zero inaccuracies/mistakes/blunders, and the king-attack sacrifice 24...Rxa3!!."
+    },
     {
       "id": "neon-xhigh-vs-opus56-xhigh-20261231",
       "variant": "chess",
@@ -3045,6 +3173,206 @@
     }
   },
   "games": [
+    {
+      "dir": "runs/neon-xhigh-vs-astra63-max-20261231-1",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "finished": true,
+      "termination": "将死",
+      "plies": 136,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "astra"
+      ],
+      "report": "docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md",
+      "w": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 68,
+        "acpl": 34.4,
+        "blunders": 1,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      },
+      "b": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 68,
+        "acpl": 19.6,
+        "blunders": 0,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      }
+    },
+    {
+      "dir": "runs/neon-xhigh-vs-astra63-max-20261231-2",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "finished": true,
+      "termination": "将死",
+      "plies": 102,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "astra"
+      ],
+      "report": "docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md",
+      "w": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 51,
+        "acpl": 54.2,
+        "blunders": 3,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      },
+      "b": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 51,
+        "acpl": 36.8,
+        "blunders": 2,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      }
+    },
+    {
+      "dir": "runs/neon-xhigh-vs-astra63-max-20261231-3",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1-0",
+      "finished": true,
+      "termination": "将死",
+      "plies": 69,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "astra"
+      ],
+      "report": "docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md",
+      "w": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 35,
+        "acpl": 15.4,
+        "blunders": 0,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      },
+      "b": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 34,
+        "acpl": 43.6,
+        "blunders": 2,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      }
+    },
+    {
+      "dir": "runs/neon-xhigh-vs-astra63-max-20261231-4",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "finished": true,
+      "termination": "将死",
+      "plies": 86,
+      "openingPlies": 0,
+      "analyzed": true,
+      "modelTags": [
+        "neon",
+        "astra"
+      ],
+      "report": "docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md",
+      "w": {
+        "raw": "codex:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 43,
+        "acpl": 27.5,
+        "blunders": 1,
+        "aliases": [
+          "Astra 6.3 max"
+        ]
+      },
+      "b": {
+        "raw": "agy:gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "labelZh": "Gemini 4 Neon",
+        "labelEn": "Gemini 4 Neon",
+        "short": "gemini-4-neon",
+        "effort": "xhigh",
+        "plies": 43,
+        "acpl": 7.4,
+        "blunders": 0,
+        "aliases": [
+          "Neon xhigh"
+        ]
+      }
+    },
     {
       "dir": "runs/neon-xhigh-vs-opus56-xhigh-20261231-1",
       "variant": "chess",

@@ -1,4 +1,4 @@
-// 共享评分纯函数模块（viewer/lib/eval.js）单元测试 + 全仓 212 盘入库对局（209 完赛 + 3 未完探索）离线方向回归测试。
+// 共享评分纯函数模块（viewer/lib/eval.js）单元测试 + 全仓 216 盘入库对局（213 完赛 + 3 未完探索）离线方向回归测试。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -232,14 +232,14 @@ test('computeEvalState：中国象棋红方视角、独立单调饱和映射且�
   assert.equal(formatStepEval({ side: 'w', eval: { before: 'cp 0', after: 'cp -705', wp_before: 50, wp_after: 5 } }, false, 'en').score, '0.00 → -7.05');
 });
 
-test('全仓 212 盘入库对局离线方向回归：124 盘国象 wp_after 与 87 盘中象厘兵零反转、零越界；209 完赛终局对齐 Result、3 未完末步保留真实评分', (t) => {
+test('全仓 216 盘入库对局离线方向回归：128 盘国象 wp_after 与 87 盘中象厘兵零反转、零越界；213 完赛终局对齐 Result、3 未完末步保留真实评分', (t) => {
   const pgns = execFileSync('git', ['ls-files', '-z', 'runs/'], { cwd: ROOT, maxBuffer: 16 * 1024 * 1024 })
     .toString('utf8')
     .split('\0')
     .filter((f) => /^runs\/(?!quiz-).+\/game\.pgn$/.test(f))
     .sort();
 
-  assert.equal(pgns.length, 212, '入库对局应为 212 盘（209 完赛 + 3 未完探索）');
+  assert.equal(pgns.length, 216, '入库对局应为 216 盘（213 完赛 + 3 未完探索）');
 
   let chessGames = 0, chessPlies = 0;
   let xqGames = 0, xqWithAna = 0, xqPlies = 0, noAnaGames = 0;
@@ -338,7 +338,7 @@ test('全仓 212 盘入库对局离线方向回归：124 盘国象 wp_after 与 
       xqPlies++;
     }
 
-    // 末步按 points(res) 分流：209 完赛严格对齐 Result（isTerminal=true），3 未完保留真实非终局白方视角 wp_after（isTerminal=false）
+    // 末步按 points(res) 分流：213 完赛严格对齐 Result（isTerminal=true），3 未完保留真实非终局白方视角 wp_after（isTerminal=false）
     const sEnd = computeEvalState(entry, total);
     assert.equal(sEnd.available, true, `${rel} end`);
     if (points(res) !== null) {
@@ -371,11 +371,11 @@ test('全仓 212 盘入库对局离线方向回归：124 盘国象 wp_after 与 
     }
   }
 
-  assert.equal(chessGames, 124);
+  assert.equal(chessGames, 128);
   assert.equal(xqGames, 88);
   assert.equal(xqWithAna, 87);
   assert.equal(noAnaGames, 1);
-  assert.equal(finishedWithAna, 208);
+  assert.equal(finishedWithAna, 212);
   assert.equal(unfinishedWithAna, 3);
-  t.diagnostic(`全仓 212 盘回归通过：国象 ${chessGames} 盘（${chessPlies} 半回合），中象 ${xqWithAna}/${xqGames} 盘带分析（${xqPlies} 半回合），完赛带分析 ${finishedWithAna} 盘，未完探索 ${unfinishedWithAna} 盘，无分析 ${noAnaGames} 盘`);
+  t.diagnostic(`全仓 216 盘回归通过：国象 ${chessGames} 盘（${chessPlies} 半回合），中象 ${xqWithAna}/${xqGames} 盘带分析（${xqPlies} 半回合），完赛带分析 ${finishedWithAna} 盘，未完探索 ${unfinishedWithAna} 盘，无分析 ${noAnaGames} 盘`);
 });

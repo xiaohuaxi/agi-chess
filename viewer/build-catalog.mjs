@@ -421,7 +421,7 @@ export function buildCatalogObject() {
   const series = meta.series.map((s) => aggregateMatchGroup(s, { isExploratory: false, gameByDir, coveredH2h, meta, rootDir: ROOT }));
   const exploratory = meta.exploratory.map((e) => aggregateMatchGroup(e, { isExploratory: true, gameByDir, coveredH2h, meta, rootDir: ROOT }));
 
-  // 严格校验全部 84 盘无引擎对局（81 完赛 + 3 未完探索）100% 归入 series ∪ exploratory，零遗漏
+  // 严格校验全部 88 盘无引擎对局（85 完赛 + 3 未完探索）100% 归入 series ∪ exploratory，零遗漏
   const allH2hDirs = games.filter((g) => g.cat === 'h2h').map((g) => g.dir);
   const missingH2h = allH2hDirs.filter((d) => !coveredH2h.has(d));
   if (missingH2h.length) {
@@ -506,17 +506,18 @@ export function buildCatalogObject() {
     analyzed: games.filter((g) => g.analyzed).length,
   };
 
-  if (counts.total !== 212 || counts.finished !== 209 || counts.unfinished !== 3 || counts.chess !== 124 || counts.xiangqi !== 88) {
-    throw new Error(`总盘数分布偏离预期 212 (209 完赛 + 3 未完; 124+88)：${JSON.stringify(counts)}`);
+  if (counts.total !== 216 || counts.finished !== 213 || counts.unfinished !== 3 || counts.chess !== 128 || counts.xiangqi !== 88) {
+    throw new Error(`总盘数分布偏离预期 216 (213 完赛 + 3 未完; 128+88)：${JSON.stringify(counts)}`);
   }
-  if (counts.h2h !== 84 || counts.h2hFinished !== 81 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
-    throw new Error(`类别分布偏离预期 84 (81 完赛) + (126+2)：${JSON.stringify(counts)}`);
+  if (counts.h2h !== 88 || counts.h2hFinished !== 85 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
+    throw new Error(`类别分布偏离预期 88 (85 完赛) + (126+2)：${JSON.stringify(counts)}`);
   }
-  if (counts.analyzed !== 211) {
-    throw new Error(`已分析盘数偏离预期 211：${counts.analyzed}`);
+  if (counts.analyzed !== 215) {
+    throw new Error(`已分析盘数偏离预期 215：${counts.analyzed}`);
   }
 
   const golden = {
+    'neon-xhigh-vs-astra63-max-20261231': [1, 3, 35.2, 25.0, 6, 3],
     'neon-xhigh-vs-opus56-xhigh-20261231': [3.5, 0.5, 25.0, 37.3, 5, 10],
     'opus56-xhigh-vs-astra63-max-ch-20261230': [2.5, 1.5, 18.9, 21.8, 5, 5],
     'opus56-xhigh-vs-astra63-max-xq-20261230': [4, 0, 31.2, 64.0, 2, 10],

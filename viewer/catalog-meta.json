@@ -2,6 +2,16 @@
   "repoBlobBase": "https://github.com/xiaohuaxi/agi-chess/blob/main/",
   "batchRules": [
     {
+      "prefix": "runs/neon-xhigh-vs-astra63-max-20261231",
+      "date": "2026-12-31",
+      "batch": "2026-12-31",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "h2h",
+      "report": "docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md"
+    },
+    {
       "prefix": "runs/neon-xhigh-vs-opus56-max-20261231",
       "date": "2026-12-31",
       "batch": "opus56-max-exploration",
@@ -433,6 +443,37 @@
     }
   ],
   "series": [
+    {
+      "id": "neon-xhigh-vs-astra63-max-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "protocol": "real",
+      "sessionMode": "session",
+      "sideA": {
+        "raw": "agy:gemini-4-neon",
+        "effort": "xhigh",
+        "shortLabel": "Neon xhigh"
+      },
+      "sideB": {
+        "raw": "codex:gpt-6.3-astra",
+        "effort": "max",
+        "shortLabel": "Astra 6.3 max"
+      },
+      "files": [
+        "runs/neon-xhigh-vs-astra63-max-20261231-1",
+        "runs/neon-xhigh-vs-astra63-max-20261231-2",
+        "runs/neon-xhigh-vs-astra63-max-20261231-3",
+        "runs/neon-xhigh-vs-astra63-max-20261231-4"
+      ],
+      "keyBlunders": [
+        { "file": "runs/neon-xhigh-vs-astra63-max-20261231-2", "ply": 69, "labelZh": "G2 · 35.Rf2??", "labelEn": "G2 · 35.Rf2??" },
+        { "file": "runs/neon-xhigh-vs-astra63-max-20261231-3", "ply": 44, "labelZh": "G3 · 22...Qc3+??", "labelEn": "G3 · 22...Qc3+??" }
+      ],
+      "noteZh": "4 盘对称复测全部将死干净完赛，重现 12-17 强弱格局；G3 黑方 22...Qc3+?? 送后致负，G4 黑方 Neon 7.4 ACPL 零瑕疵并走出 24...Rxa3!! 攻王胜局。",
+      "noteEn": "All 4 color-balanced rematch games ended cleanly in checkmate, reproducing the 2026-12-17 hierarchy: Neon blundered its queen with 22...Qc3+?? in G3, then won G4 with 7.4 ACPL, zero inaccuracies/mistakes/blunders, and the king-attack sacrifice 24...Rxa3!!.",
+      "report": "docs/results/neon-xhigh-vs-astra63-max-chess-20261231.md"
+    },
     {
       "id": "neon-xhigh-vs-opus56-xhigh-20261231",
       "variant": "chess",
