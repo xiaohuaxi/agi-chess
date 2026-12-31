@@ -145,10 +145,14 @@ export function aggregateMatchGroup(def, { isExploratory = false, gameByDir, cov
       }
       aSide = 'w';
     } else {
-      const matchW = gm.w.raw === def.sideA.raw && gm.w.effort === def.sideA.effort
-        && gm.b.raw === def.sideB.raw && gm.b.effort === def.sideB.effort;
-      const matchB = gm.b.raw === def.sideA.raw && gm.b.effort === def.sideA.effort
-        && gm.w.raw === def.sideB.raw && gm.w.effort === def.sideB.effort;
+      const fmtOf = (sideObj) => (sideObj.outputFormat || 'text').toLowerCase();
+      const specFmt = (spec) => (spec.outputFormat || '').toLowerCase();
+      const sideMatches = (sideObj, spec) =>
+        sideObj.raw === spec.raw
+        && sideObj.effort === spec.effort
+        && (!specFmt(spec) || fmtOf(sideObj) === specFmt(spec));
+      const matchW = sideMatches(gm.w, def.sideA) && sideMatches(gm.b, def.sideB);
+      const matchB = sideMatches(gm.b, def.sideA) && sideMatches(gm.w, def.sideB);
       if (matchW === matchB) {
         throw new Error(`番棋 ${def.id} 无法唯一匹配双方身份 (${gm.w.raw}+${gm.w.effort} vs ${gm.b.raw}+${gm.b.effort})：${dir}`);
       }
@@ -255,6 +259,7 @@ export function aggregateMatchGroup(def, { isExploratory = false, gameByDir, cov
       raw: spec.raw,
       techName: sideObj.name,
       effort: spec.effort,
+      ...(spec.outputFormat ? { outputFormat: spec.outputFormat } : {}),
       labelZh: spec.labelZh ?? displayName(spec.raw, 'zh'),
       labelEn: spec.labelEn ?? displayName(spec.raw, 'en'),
       ...(spec.shortLabel ? { shortLabel: spec.shortLabel } : {}),
@@ -346,6 +351,8 @@ export function buildCatalogObject() {
     const bDispEn = displayName(bRaw, 'en');
     const wShort = playerOf(g, 'w');
     const bShort = playerOf(g, 'b');
+    const wFmt = (g.tags.RedOutputFormat ?? g.tags.WhiteOutputFormat ?? '').trim().toLowerCase();
+    const bFmt = (g.tags.BlackOutputFormat ?? '').trim().toLowerCase();
 
     const hasRandom = wRaw.toLowerCase() === 'random' || bRaw.toLowerCase() === 'random';
     const hasEngine = wRaw.toLowerCase().startsWith('engine:') || bRaw.toLowerCase().startsWith('engine:');
@@ -395,6 +402,7 @@ export function buildCatalogObject() {
         labelEn: wDispEn,
         short: wShort.name,
         effort: wShort.effort,
+        ...(wFmt && wFmt !== 'text' ? { outputFormat: wFmt } : {}),
         plies: wSt.plies,
         acpl: wSt.acpl,
         blunders: wSt.blunders,
@@ -406,6 +414,7 @@ export function buildCatalogObject() {
         labelEn: bDispEn,
         short: bShort.name,
         effort: bShort.effort,
+        ...(bFmt && bFmt !== 'text' ? { outputFormat: bFmt } : {}),
         plies: bSt.plies,
         acpl: bSt.acpl,
         blunders: bSt.blunders,
@@ -421,7 +430,7 @@ export function buildCatalogObject() {
   const series = meta.series.map((s) => aggregateMatchGroup(s, { isExploratory: false, gameByDir, coveredH2h, meta, rootDir: ROOT }));
   const exploratory = meta.exploratory.map((e) => aggregateMatchGroup(e, { isExploratory: true, gameByDir, coveredH2h, meta, rootDir: ROOT }));
 
-  // 严格校验全部 88 盘无引擎对局（85 完赛 + 3 未完探索）100% 归入 series ∪ exploratory，零遗漏
+  // 严格校验全部 92 盘无引擎对局（89 完赛 + 3 未完探索）100% 归入 series ∪ exploratory，零遗漏
   const allH2hDirs = games.filter((g) => g.cat === 'h2h').map((g) => g.dir);
   const missingH2h = allH2hDirs.filter((d) => !coveredH2h.has(d));
   if (missingH2h.length) {
@@ -506,14 +515,14 @@ export function buildCatalogObject() {
     analyzed: games.filter((g) => g.analyzed).length,
   };
 
-  if (counts.total !== 216 || counts.finished !== 213 || counts.unfinished !== 3 || counts.chess !== 128 || counts.xiangqi !== 88) {
-    throw new Error(`总盘数分布偏离预期 216 (213 完赛 + 3 未完; 128+88)：${JSON.stringify(counts)}`);
+  if (counts.total !== 220 || counts.finished !== 217 || counts.unfinished !== 3 || counts.chess !== 132 || counts.xiangqi !== 88) {
+    throw new Error(`总盘数分布偏离预期 220 (217 完赛 + 3 未完; 132+88)：${JSON.stringify(counts)}`);
   }
-  if (counts.h2h !== 88 || counts.h2hFinished !== 85 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
-    throw new Error(`类别分布偏离预期 88 (85 完赛) + (126+2)：${JSON.stringify(counts)}`);
+  if (counts.h2h !== 92 || counts.h2hFinished !== 89 || counts.engine !== 128 || counts.vsEngineOnly !== 126 || counts.vsRandom !== 2) {
+    throw new Error(`类别分布偏离预期 92 (89 完赛) + (126+2)：${JSON.stringify(counts)}`);
   }
-  if (counts.analyzed !== 215) {
-    throw new Error(`已分析盘数偏离预期 215：${counts.analyzed}`);
+  if (counts.analyzed !== 219) {
+    throw new Error(`已分析盘数偏离预期 219：${counts.analyzed}`);
   }
 
   const golden = {
@@ -535,6 +544,17 @@ export function buildCatalogObject() {
     const actual = got && [got.scoreA, got.scoreB, got.acplA, got.acplB, got.blundersA, got.blundersB];
     if (JSON.stringify(actual) !== JSON.stringify(want)) {
       throw new Error(`金标番棋 ${id} 指标漂移：实得 ${JSON.stringify(actual)}，预期 ${JSON.stringify(want)}`);
+    }
+  }
+
+  const exploratoryGolden = {
+    'control-ab-astra63-json-schema-ch-20261231': [3.5, 0.5, 21.4, 33.2, 4, 5],
+  };
+  for (const [id, want] of Object.entries(exploratoryGolden)) {
+    const got = exploratory.find((e) => e.id === id);
+    const actual = got && [got.scoreA, got.scoreB, got.acplA, got.acplB, got.blundersA, got.blundersB];
+    if (JSON.stringify(actual) !== JSON.stringify(want)) {
+      throw new Error(`金标探索/对照 ${id} 指标漂移：实得 ${JSON.stringify(actual)}，预期 ${JSON.stringify(want)}`);
     }
   }
 

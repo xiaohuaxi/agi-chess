@@ -317,7 +317,7 @@ test('S2：榜单名复制搜目录、空态恢复、三页往返保态与切语
     assert.deepEqual(emptyState, { rows: 0, emptyText: 'No games match the current filters.' });
 
     await page.fill('#cat-q', '');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 216);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 220);
 
     // 筛选 Xiangqi + Model vs Model → 点第一局 → 返回保留筛选与英文
     await page.click('.filter-row .pill-group:nth-child(1) .f-pill[data-val="xiangqi"]');
@@ -605,7 +605,7 @@ test('S6：真实 HTTP 404 恢复 + 非法 files 容错 + 错配文件拖入现�
   page.on('pageerror', (e) => pageErrors.push(String(e?.message || e)));
 
   try {
-    // 1) 真实 HTTP 404（_site/404.html）：三个入口分别跳到 200 的英文首页、Series Board、All Games (216)
+    // 1) 真实 HTTP 404（_site/404.html）：三个入口分别跳到 200 的英文首页、Series Board、All Games (220)
     const missingUrl = `${pagesBase}ladder/missing?lang=en`;
     const r404 = await page.goto(missingUrl);
     assert.equal(r404.status(), 404);
@@ -625,7 +625,7 @@ test('S6：真实 HTTP 404 恢复 + 非法 files 容错 + 错配文件拖入现�
     const [catRes] = await Promise.all([page.waitForNavigation(), page.click('#link-catalog')]);
     assert.equal(catRes.status(), 200);
     await page.evaluate(() => window.pageReady);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 216);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 220);
 
     // 2) 非法 files 容错：单语可见错误卡 + 有效返回链接 + 零未捕获异常
     await page.goto(`${pagesBase}?files=runs/not-exist-999&lang=en`);
@@ -782,12 +782,12 @@ test('S7：移动端视觉防裁切与几何硬断言（360×740 & 375×667）�
   }
 });
 
-test('S8：_site/ 216 盘全量健康体检、432 席命名净度与静态产物许可合规校验', async () => {
+test('S8：_site/ 220 盘全量健康体检、440 席命名净度与静态产物许可合规校验', async () => {
   const catRes = await fetch(`${pagesBase}lib/catalog-data.json`);
   assert.equal(catRes.status, 200);
   const catalog = await catRes.json();
-  assert.equal(catalog.games.length, 216);
-  assert.equal(catalog.games.filter((g) => g.variant === 'chess').length, 128);
+  assert.equal(catalog.games.length, 220);
+  assert.equal(catalog.games.filter((g) => g.variant === 'chess').length, 132);
   assert.equal(catalog.games.filter((g) => g.variant === 'xiangqi').length, 88);
 
   let analyzedOk = 0;
@@ -822,8 +822,8 @@ test('S8：_site/ 216 盘全量健康体检、432 席命名净度与静态产物
       analyzedOk++;
     }
   }
-  assert.equal(seatCount, 432);
-  assert.equal(analyzedOk, 215);
+  assert.equal(seatCount, 440);
+  assert.equal(analyzedOk, 219);
 
   // _site/ 零 quiz-* 泄漏，且根 LICENSE 与所有 vendor LICENSE/SOURCE.md 全部存在
   const leakedQuiz = [];

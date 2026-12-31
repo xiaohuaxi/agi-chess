@@ -253,3 +253,60 @@ test('未完赛 resultParts / resultText / compactTermination / matchTrail：带
     ['*', null, 'Ongoing'],
   ]);
 });
+
+test('输出格式标签（WhiteOutputFormat / BlackOutputFormat）：同模型 A/B 区分身份与总比分，无标签局零变更', () => {
+  const g1 = {
+    tags: {
+      White: 'responses:gpt-6.3-astra',
+      Black: 'responses:gpt-6.3-astra',
+      WhiteEffort: 'max',
+      BlackEffort: 'max',
+      WhiteOutputFormat: 'json-schema',
+      Termination: '将死',
+    },
+    result: '1-0',
+  };
+  const g2 = {
+    tags: {
+      White: 'responses:gpt-6.3-astra',
+      Black: 'responses:gpt-6.3-astra',
+      WhiteEffort: 'max',
+      BlackEffort: 'max',
+      BlackOutputFormat: 'json-schema',
+      Termination: '满 200 个半回合（研究设的上限），判和',
+    },
+    result: '1/2-1/2',
+  };
+  const g3 = { ...g1 };
+  const g4 = { ...g2, tags: { ...g2.tags, Termination: '将死' }, result: '0-1' };
+
+  assert.deepEqual(playerOf(g1, 'w'), { name: 'gpt-6.3-astra', effort: 'max', key: 'gpt-6.3-astra+max+json-schema' });
+  assert.deepEqual(playerOf(g1, 'b'), { name: 'gpt-6.3-astra', effort: 'max', key: 'gpt-6.3-astra+max' });
+  assert.deepEqual(displayPlayer(g1, 'w', { lang: 'en' }), {
+    name: 'GPT-6.3 Astra (json-schema)', effort: 'max', key: 'gpt-6.3-astra+max+json-schema',
+  });
+  assert.deepEqual(displayPlayer(g1, 'b', { lang: 'en' }), {
+    name: 'GPT-6.3 Astra (text)', effort: 'max', key: 'gpt-6.3-astra+max',
+  });
+  assert.deepEqual(fullName(g1, 'w', false), { name: 'gpt-6.3-astra (json-schema)', effort: 'max' });
+  assert.deepEqual(fullName(g1, 'b', false), { name: 'gpt-6.3-astra (text)', effort: 'max' });
+
+  // 异模型单侧带格式标签时，仅标注带格式侧，不强行给另一模型补 (text)
+  const mixed = {
+    tags: { White: 'agy:gemini-4-neon', Black: 'responses:gpt-6.3-astra', WhiteEffort: 'xhigh', BlackEffort: 'max', BlackOutputFormat: 'json-schema' },
+  };
+  assert.equal(displayPlayer(mixed, 'w', { lang: 'en' }).name, 'Gemini 4 Neon');
+  assert.equal(displayPlayer(mixed, 'b', { lang: 'en' }).name, 'GPT-6.3 Astra (json-schema)');
+
+  // 4 盘 A/B 总比分按格式键拆出 3.5 : 0.5，且逐局短名保持版本号在前、后缀在后
+  const t = totals([g1, g2, g3, g4], null, { display: true, lang: 'en' });
+  assert.deepEqual(t.map((p) => [p.name, p.score]), [
+    ['GPT-6.3 Astra (json-schema)', 3.5],
+    ['GPT-6.3 Astra (text)', 0.5],
+  ]);
+  const trail = matchTrail([g1, g2], null, { display: true, lang: 'en' });
+  assert.deepEqual(trail.map((x) => [x.white.short, x.black.short, x.scoreText]), [
+    ['Astra 6.3 (json-schema)', 'Astra 6.3 (text)', '1–0'],
+    ['Astra 6.3 (text)', 'Astra 6.3 (json-schema)', '½–½'],
+  ]);
+});

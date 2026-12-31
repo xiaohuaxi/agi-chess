@@ -435,8 +435,8 @@ test('build-pages.mjs：静态产物完整性、过滤 *.mjs/*.py/package*.json 
     assert.match(built.assetVersion, /^[0-9a-f]{10}$/);
     assert.equal(built.assetVersion, built2.assetVersion, 'assetVersion 必须确定性一致');
     const v = built.assetVersion;
-    assert.equal(built.pgnCount, 216);
-    assert.equal(built.analysisCount, 215);
+    assert.equal(built.pgnCount, 220);
+    assert.equal(built.analysisCount, 219);
     assert.equal(existsSync(join(siteDir, '.nojekyll')), true);
     assert.equal(existsSync(join(siteDir, 'series.html')), true);
     assert.equal(existsSync(join(siteDir, 'catalog.html')), true);

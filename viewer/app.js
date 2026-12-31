@@ -1826,7 +1826,7 @@ function makeHomeTopbar(langHref) {
   cur.setAttribute('aria-current', 'page');
   const series = h('a', 'nav-pill', L.navSeries);
   series.href = pageHref('series', {}, LANG);
-  const cat = h('a', 'nav-pill', L.navCatalog(216));
+  const cat = h('a', 'nav-pill', L.navCatalog(220));
   cat.href = pageHref('catalog', {}, LANG);
   group.append(cur, series, cat);
   left.append(brand, group);

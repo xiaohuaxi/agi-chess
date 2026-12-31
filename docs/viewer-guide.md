@@ -2,17 +2,17 @@
 
 # 棋谱浏览与视频录制
 
-阅读器直接读取 PGN：国际象棋用标准 PGN，中国象棋用 xqbase PGN。可以直接浏览随仓入库的 216 盘模型棋谱（213 盘正式完赛 + 3 盘未完探索局；103 个单盘目录 `runs/<tag>/game.pgn` [100 正式 + 3 未完] 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）、测试样例和自己的棋谱，不需要模型账号或棋类引擎。
+阅读器直接读取 PGN：国际象棋用标准 PGN，中国象棋用 xqbase PGN。可以直接浏览随仓入库的 220 盘模型棋谱（217 盘正式完赛 + 3 盘未完探索局；107 个单盘目录 `runs/<tag>/game.pgn` [104 正式 + 3 未完] 与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn`）、测试样例和自己的棋谱，不需要模型账号或棋类引擎。
 
 阅读器默认中文，页面顶栏与空白首页可直接一键切换中英文（也可在网址加 `lang=en`）。安装总览见[安装与运行](setup.md)，实现与完整参数说明见[阅读器设计](viewer.md)，素材与工具许可见[依赖说明](dependencies.md)。
 
 ## 免安装在线浏览（GitHub Pages）
 
-若只想查看仓库已入库的 216 盘棋谱（213 盘正式完赛 + 3 盘未完探索局，或拖入自己的本地 `.pgn` 棋谱），无需克隆仓库或启动本地服务，直接在桌面或手机浏览器打开在线棋谱站即可（三页顶栏互通，传入对局目录名会自动叠加同目录 `analysis.jsonl` 的逐着引擎评分、最佳着与恶手标注）：
+若只想查看仓库已入库的 220 盘棋谱（217 盘正式完赛 + 3 盘未完探索局，或拖入自己的本地 `.pgn` 棋谱），无需克隆仓库或启动本地服务，直接在桌面或手机浏览器打开在线棋谱站即可（三页顶栏互通，传入对局目录名会自动叠加同目录 `analysis.jsonl` 的逐着引擎评分、最佳着与恶手标注）：
 
 - **[精选阅读器首页](https://xiaohuaxi.github.io/agi-chess/)**（[English UI](https://xiaohuaxi.github.io/agi-chess/?lang=en)）：内置代表局一键直达、本地 `.pgn` 拖放与中英切换。
-- **[无引擎对阵总览榜（`series.html`）](https://xiaohuaxi.github.io/agi-chess/series.html)**（[中国象棋分栏 `?variant=xiangqi`](https://xiaohuaxi.github.io/agi-chess/series.html?variant=xiangqi) · [English](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en)）：按棋种与可比实验条件分列展示 17 组无引擎对称番棋主榜、11 组探索/对照折叠区（含未完探索，不计正式比分）、三模型循环赛摘要、引擎标定锚点及经典名场面直达入口。
-- **[全部 216 盘可筛选目录（`catalog.html`）](https://xiaohuaxi.github.io/agi-chess/catalog.html)**（[批次直达示例 `?batch=zc`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=zc) · [未完探索合集 `?batch=opus56-max-exploration`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=opus56-max-exploration) · [English](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en)）：收录全部 213 盘正式完赛对局与 3 盘独立标注的未完探索局，支持按棋种、对阵类别（模型互弈 / 对引擎或随机走子）、模型胶囊与关键词组合筛选；从总览榜或目录页点进阅读器看谱后，顶栏可一键带筛选上下文返回原页面。
+- **[无引擎对阵总览榜（`series.html`）](https://xiaohuaxi.github.io/agi-chess/series.html)**（[中国象棋分栏 `?variant=xiangqi`](https://xiaohuaxi.github.io/agi-chess/series.html?variant=xiangqi) · [English](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en)）：按棋种与可比实验条件分列展示 17 组无引擎对称番棋主榜、12 组探索/对照折叠区（含未完探索与输出格式 A/B 对照，不计跨模型主榜比分）、三模型循环赛摘要、引擎标定锚点及经典名场面直达入口。
+- **[全部 220 盘可筛选目录（`catalog.html`）](https://xiaohuaxi.github.io/agi-chess/catalog.html)**（[批次直达示例 `?batch=zc`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=zc) · [未完探索合集 `?batch=opus56-max-exploration`](https://xiaohuaxi.github.io/agi-chess/catalog.html?batch=opus56-max-exploration) · [English](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en)）：收录全部 217 盘正式完赛对局与 3 盘独立标注的未完探索局，支持按棋种、对阵类别（模型互弈 / 对引擎或随机走子）、模型胶囊与关键词组合筛选；从总览榜或目录页点进阅读器看谱后，顶栏可一键带筛选上下文返回原页面。
 - 代表局与关键失误现场直达：
   - [国际象棋 · GPT-6.3 Astra `max` vs Gemini 4 Neon `xhigh`（复测第 4 局，第 48 半回合 `24...Rxa3!!` 22.3k 深思弃半子 / Neon 7.4 ACPL `0/0/0`）](https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-astra63-max-20261231-4&ply=48)
   - [国际象棋 · Claude Opus 5.6 `xhigh` vs Gemini 4 Neon `xhigh`（第 3 局，第 61 半回合 `31.Rd8??` 29k 长考送两步杀 / Neon 7.6 ACPL）](https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-opus56-xhigh-20261231-3&ply=61)
@@ -23,7 +23,7 @@
   - [中国象棋巅峰对局（Opus Max vs Astra Max 第 1 局）](https://xiaohuaxi.github.io/agi-chess/?files=runs/g7-x-opus-astra-1)
   - [国际象棋等级分锚定局（Opus Max vs Maia-1900）](https://xiaohuaxi.github.io/agi-chess/?files=runs/zc/maia-1900-s1-w)
 
-仓库 `runs/` 目录包含 110 个模型对局目录——107 个正式完赛目录（共 213 盘）+ 3 个未完探索单盘目录（合计 **216 盘棋谱**）——的 `game.pgn`：其中 **103 个单盘目录**（88 个模型互弈 [85 完赛 + 3 未完] + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接写成 `runs/<tag>`，**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `runs/<batch>/<game>`（如 `runs/zc/maia-1900-s1-w`）。将在线网址中的 `files=` 替换为任意目录路径即可直接查看该盘棋谱、模型思考理由与引擎恶手徽章。
+仓库 `runs/` 目录包含 114 个模型对局目录——111 个正式完赛目录（共 217 盘）+ 3 个未完探索单盘目录（合计 **220 盘棋谱**）——的 `game.pgn`：其中 **107 个单盘目录**（92 个模型互弈 [89 完赛 + 3 未完] + 15 个单盘模型对引擎 `b1-ch-*`/`b1-xq-*`）可直接写成 `runs/<tag>`，**7 个多盘批次目录**（`b1`、`b1-session`、`b2`、`b3max-ch`、`b3max-xq`、`zc`、`zx`，共 113 盘）位于二级子目录 `runs/<batch>/<game>`（如 `runs/zc/maia-1900-s1-w`）。将在线网址中的 `files=` 替换为任意目录路径即可直接查看该盘棋谱、模型思考理由与引擎恶手徽章。
 
 ## 本地离线运行、查看自跑新对局与测试样例
 
@@ -86,7 +86,7 @@ node viewer/serve.mjs
 
 录制由 Node.js 脚本启动无头 Chromium 截图，再用 FFmpeg 拼成 MP4，不需要 Python 规则库，也不会调用模型。准备：
 
-1. **Node.js >= 22** 与 npm（`node --test 'viewer/test/*.test.js'` 的引号通配需要 Node.js 22+；若使用 Node 18/20，可去掉单引号由 shell 展开：`node --test viewer/test/*.test.js`；截至 2026-12-31 测试套件共 145 项：79 项纯 JS 与棋谱回归 + 62 项浏览器/录屏测试 [其中 5 项另需 FFmpeg] + 4 项需 Python 规则库的往返测试，覆盖未完局展示、PGN 标签引号/反斜杠往返与全部 216 盘棋谱回归。2026-11-05 实测环境为 Node.js 24.20.0、npm 11.19.0）。
+1. **Node.js >= 22** 与 npm（`node --test 'viewer/test/*.test.js'` 的引号通配需要 Node.js 22+；若使用 Node 18/20，可去掉单引号由 shell 展开：`node --test viewer/test/*.test.js`；截至 2026-12-31 测试套件共 146 项：80 项纯 JS 与棋谱回归 + 62 项浏览器/录屏测试 [其中 5 项另需 FFmpeg] + 4 项需 Python 规则库的往返测试，覆盖未完局展示、PGN 标签引号/反斜杠往返与全部 220 盘棋谱回归。2026-11-05 实测环境为 Node.js 24.20.0、npm 11.19.0）。
 2. 在仓库根目录安装 `viewer/` 锁文件中的开发依赖：
 
    ```sh
@@ -129,6 +129,6 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,pix
 
 默认应为 H.264 High、yuv420p、1080×1440、30/1。再实际打开视频，检查开头、几步走子、中文和终局横幅（中国象棋盘面字形已预烘焙为居中矢量轮廓，跨平台外观一致）。
 
-已入库的 103 个单盘目录 `runs/<tag>/game.pgn`（100 个正式完赛 + 3 个未完探索）与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn` 已是最新导出的棋谱，可直接浏览或录制（无需也不可对其运行 `export`，因为体积庞大的底层 `game.jsonl` 未入库）。若录制自己新跑的模型对局，先确认对局已结束（本机 `game.jsonl` 最后一条为 `type=end`），再用 `python -m agi_chess export runs/<tag>` 导出或更新棋谱；若确需导出未完探索局，可显式传 `python -m agi_chess export --unfinished-reason "<公开停盘原因>" runs/<tag>`（写出 `Result "*"` 与停盘原因，不改 `game.jsonl`）。
+已入库的 107 个单盘目录 `runs/<tag>/game.pgn`（104 个正式完赛 + 3 个未完探索）与 7 个多盘批次子目录 `runs/<batch>/<game>/game.pgn` 已是最新导出的棋谱，可直接浏览或录制（无需也不可对其运行 `export`，因为体积庞大的底层 `game.jsonl` 未入库）。若录制自己新跑的模型对局，先确认对局已结束（本机 `game.jsonl` 最后一条为 `type=end`），再用 `python -m agi_chess export runs/<tag>` 导出或更新棋谱；若确需导出未完探索局，可显式传 `python -m agi_chess export --unfinished-reason "<公开停盘原因>" runs/<tag>`（写出 `Result "*"` 与停盘原因，不改 `game.jsonl`）。
 
 英文录制在原命令后加 `--set lang=en --set "names=opus=Claude Opus,astra=GPT astra"`，也可同时用 `--openhold 0.5`。象棋英文着法为 WXF 显示，输入棋谱仍用 xqbase 格式。

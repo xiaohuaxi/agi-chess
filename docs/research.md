@@ -2,13 +2,14 @@
 
 # 研究索引
 
-这里导航 `docs/results/` 的全部 40 篇报告，覆盖 2026-09-25 至 12-31 的实验、复盘和历史数据复算。它们研究的是特定模型、提示和会话条件下的表现，不能合成一个跨棋种、跨档位的总排行榜。
+这里导航 `docs/results/` 的全部 41 篇报告，覆盖 2026-09-25 至 12-31 的实验、复盘和历史数据复算。它们研究的是特定模型、提示和会话条件下的表现，不能合成一个跨棋种、跨档位的总排行榜。
 
 想看哪类证据：
 
 - 思考深度与延续：[第一批深度](results/batch1-depth.md)、[延续对照](results/batch1-carryover.md)、[会话内思考量](results/thinking-in-session.md)、[Argon/Opus 思考量对照](results/thinking-tokens-argon-opus-20261025.md)。
 - 送子和漏吃为什么发生：[局面题诊断](results/batch2-capture.md)、[实战失败点重问](results/missed-captures.md)。两者选题和提示不同，错因比例不能直接拼接。
 - 局面如何呈现：[第四批](results/batch4-presentation.md) → [跨模型复测](results/batch5-cross-model-presentation.md) → [真实棋手协议复测](results/batch6-real-presentation.md)。
+- 输出格式与文本协议稳定性：[历史走法解析审计](move-parsing-audit.md)、[Astra 6.3 max 输出格式 A/B 对照（`json-schema` vs `text`）](results/ab-astra63-max-json-schema-vs-text-chess-20261231.md)。
 - 棋力刻度：[Opus Max 对引擎定位](results/opus-max-rating.md)；Argon 的[历史比较](results/argon-high-chess-rating-20261019.md)、[四盘交手](results/argon-vs-agy-opus-high-20261020.md)、Carbon 的[国象四盘交手](results/carbon-vs-agy-opus-high-20261114.md)与[中象四盘交手](results/carbon-vs-agy-opus-high-xq-20261114.md)，以及 [Neon / Carbon / Astra 6.2 国象对称评测](results/neon-carbon-astra-chess-20261119.md)、[Neon / Astra 6.3 国象对称评测](results/neon-vs-astra63-chess-20261217.md)、[Opus 5.6 / Astra 6.3 国象](results/opus56-xhigh-vs-astra63-max-chess-20261230.md)及[中象对称评测](results/opus56-xhigh-vs-astra63-max-xq-20261230.md)、[Neon / Opus 5.6 国象对称评测](results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md)与 [Neon / Astra 6.3 国象复测](results/neon-xhigh-vs-astra63-max-chess-20261231.md)只支持方向与暂定判断。
 - 历史阶段总结：[第一轮总结](results/summary-round1.md)以第一至三批为主体，补入第四批局面呈现结论，不是最新总论；其中旧 Maia 人类评级链已被后续报告更正。
 
@@ -112,17 +113,19 @@
 
 - [Neon (`xhigh`) 对 Astra 6.3 (`max`) 国际象棋复测、新版假说检验与尾噪实录](results/neon-xhigh-vs-astra63-max-chess-20261231.md)（12-31 午后，国际象棋，4 盘对称先后手全部规则将死完赛）。`agy:gemini-4-neon`（`xhigh`，`agy 1.6.7` ACP，经 2 半回合 `medium` 冒烟核验）对 `codex:gpt-6.3-astra`（`max`，`codex-cli 0.180.0`，经本地 HTTP 桩抓包零工具核验），独立连续 `session`、`real`、`--lang en`、`plain`、标准开局，8 段底层会话审计 **0 工具、0 拒答、0 上下文压缩**。`Neon xhigh` **`1:3`** 负于 `Astra 6.3 max`（白 0/2、黑 1/2；加权 ACPL 35.2 / 25.1，未定 44.0 / 31.5，第 16 手起未定 64.6 / 47.5，`avg_wp_loss` 2.02% / 1.55%，`played_best` 56.1% / 56.9%，Lichess `B/M/I` 6/8/10 对 3/6/10；与 12-17 同对手干净 4 盘合并 8 盘参照 `1.5:6.5`，ACPL 34.8 / 25.3）。回到同对手后 `Neon` 全维度复现 12-17 基线（ACPL `35.2` vs `34.4`、思考均值 `3,983.0` vs `3,968.8`、底层标识 `gemini-4-neon-xhigh`），**未观察到支持全量升级为新一代的证据**，同时实录其极端高方差（G4 执黑 `7.4` ACPL / `0/0/0` / `>30 best% 82.1%` / `24...Rxa3!!` 22.3k 弃半子名局 vs G3 658 tok `22...Qc3+??` 径直送后）；另详录 `Astra 6.3 max` 10 次行尾乱码/控制符尾噪（G3 6 + G2 4，含 2 次撞 `[qrbn]` 触发非法重答与 ply 35 423×`U+FFFD`；另 G4 2 次英文口语尾缀）并讨论文本行尾收敛/EOS 退化工作假说与 JSON 结构化输出。双边缓存命中 `95.33% / 96.18%`，Neon API 折算合计 `$18.79`（订阅池 `$6.26`）、Astra 参照 `6.2` 标价 `$9.16`。
 
+- [GPT-6.3 Astra (`max`) 输出格式 A/B 对照实验（`json-schema` vs `text`）国际象棋实录](results/ab-astra63-max-json-schema-vs-text-chess-20261231.md)（12-31 晚间，国际象棋，4 盘配对随机开局对称自弈：3 盘将死、G2 满 200 半回合按规判和）。双方同为 `responses:gpt-6.3-astra`（`max`，外部 Responses 执行器、`--protocol real`、`--lang en`、独立连续 `session`、`plain`、2 组 `random:8` 种子换边），唯一主动自变量为 `json-schema` 对 `text`。剔除开局后落定步 `240` 对 `238`：`json-schema` **`3.5:0.5`** 胜出（白 `2.0/2`、黑 `1.5/2`；加权全盘 ACPL **`21.4 / 33.2`**，未定 **`22.6 / 36.2`**，`>30` 未定 **`24.1 / 43.7`**，`avg_wp_loss` `1.32% / 2.03%`，`played_best` `55.4% / 47.5%`，Lichess `B/M/I` `4/4/8` 对 `5/9/14`），四盘三种 ACPL（全盘/未定/`>30` 未定）均更低（G4 全盘 `played_best` 为 `46.2%` 对 `47.7%`），未观察到严格 JSON 导致棋力降智；本批 `json-schema` 侧 240 次调用未观察到行尾尾噪，同通道 `text` 侧为 `11/238`（`4.62%`，含 G2 ply 107 溢出 `66,934` 字符并泄漏角色标签伪造下一轮提示），脱离 Codex CLI 后仍复现，说明客户端封装并非异常出现的必要条件。8 段底层持久化会话共 478 轮取得回复的调用（另有 G4 ply 116 的 1 次 TLS `SSLError` 断流失败，共 479 条 `call_started`）均持久化了加密思考输出项，未发现工具调用或拒答项、无上下文压缩（G4 断流经 `fail_closed` 与 1 次 `--retry-uncertain` 零污染恢复）；双边缓存 `97.51% / 97.38%`，参照 `6.2` 标价合计 `$9.10 / $11.43`。小样本只看方向，不宣称普适增益，中象与 Prompt-`json` 对照及是否切换默认格式留待后续决定。
+
 ## 仓库里有什么证据
 
 | 入库材料 | 能做什么 | 缺什么 |
 |---|---|---|
-| [40篇结果报告](results/) | 阅读条件、汇总数字、关键案例及限制 | 正式批次的棋谱、引擎分析与判卷汇总已入库 `runs/`；早期临时目录或截断分叉实验的底层事件流不在库 |
-| [正式对局、未完探索局与局面题判卷产物](../runs/) | 直接浏览 **110 个模型对局目录**——107 个正式完赛目录（85 个模型互弈单盘 + 22 个模型对引擎目录 [15 单盘 + 7 多盘批次]，共 **213 盘正式完赛**）+ **3 个独立标注的未完探索单盘目录**（合计 **216 盘棋谱**：128 国际象棋 [125 完赛 + 3 未完] + 88 中国象棋；88 模型互弈 [85 完赛 + 3 未完] + 128 对引擎/随机）——的 `game.pgn`（含每步思考理由、耗时与 token 统计）、`analysis.jsonl` / `analysis-summary.json`（**215 份**：212 正式完赛 + 3 未完探索）、`summary.json` / `summary.md`，以及 9 个正式局面题批次（`quiz-*`，共 50 份 `judged.jsonl`，合计 **119 个目录**：116 个正式目录 + 3 个未完探索目录）的判卷结果 `judged.jsonl` 与 `report.txt` | 不含体积庞大的底层过程事件流 `game.jsonl`、重复的 `record.txt`、纯引擎互弈标定原始对局（结果已在 `games-engines.csv`）及 `.mp4` 录屏 |
+| [41篇结果报告](results/) | 阅读条件、汇总数字、关键案例及限制 | 正式批次的棋谱、引擎分析与判卷汇总已入库 `runs/`；早期临时目录或截断分叉实验的底层事件流不在库 |
+| [正式对局、未完探索局与局面题判卷产物](../runs/) | 直接浏览 **114 个模型对局目录**——111 个正式完赛目录（89 个模型互弈单盘 + 22 个模型对引擎目录 [15 单盘 + 7 多盘批次]，共 **217 盘正式完赛**）+ **3 个独立标注的未完探索单盘目录**（合计 **220 盘棋谱**：132 国际象棋 [129 完赛 + 3 未完] + 88 中国象棋；92 模型互弈 [89 完赛 + 3 未完] + 128 对引擎/随机）——的 `game.pgn`（含每步思考理由、耗时与 token 统计）、`analysis.jsonl` / `analysis-summary.json`（**219 份**：216 正式完赛 + 3 未完探索）、`summary.json` / `summary.md`，以及 9 个正式局面题批次（`quiz-*`，共 50 份 `judged.jsonl`，合计 **123 个目录**：120 个正式目录 + 3 个未完探索目录）的判卷结果 `judged.jsonl` 与 `report.txt` | 不含体积庞大的底层过程事件流 `game.jsonl`、重复的 `record.txt`、纯引擎互弈标定原始对局（结果已在 `games-engines.csv`）及 `.mp4` 录屏 |
 | [第一批题库](../data/batch1/)与[第二批题库](../data/batch2/) | 查看选定局面与选题脚本；配合 `runs/quiz-*/judged.jsonl` 核对 9 个正式局面题批次的逐题判卷记录 | 早期未归入 `quiz-*` 正式目录的临时作答不在库；后续报告按各批剔除条件使用题库 |
 | [评级战绩与脚本](../analysis/rating/) | 从 `games-engines.csv`、`games-opus.csv`、`human-scale.json` 离线复算评级刻度（`rate.py report`），或直接查看已入库的批次汇总 `runs/zc/summary.md`、`runs/zx/summary.md` | `rate.py export` 重导 CSV 所需的纯引擎标定原始目录不在库（导出后的 CSV 已入库）；`stats.py` 统计每盘花费与墙钟需读取未入库的本机 `game.jsonl` |
 | [阅读器 fixtures](../viewer/test/fixtures/) | 测试、演示解析和显示 | 仅供测试演示；查看真实实验对局请直接打开单盘目录 `runs/<tag>/game.pgn` 或多盘批次子目录 `runs/<batch>/<game>/game.pgn` |
 
-评级复算在仓库根运行 `python3 analysis/rating/rate.py report --boot 10`（1.5 秒快检；去掉 `--boot 10` 跑完整 1,000 次自助法抽样约 1.5 分钟），不调用模型或引擎；9 批局面题判卷汇总表可运行 `python3 -m agi_chess.quiz report --batch batch2`（可换 `batch1`、`batch2`、`batch3`、`4p`、`4p2`、`5-ds`、`5-sol`、`6r`、`6r-sol`，0.1 秒出表）。`runs/` 现已随仓入库 **119 个目录（116 个正式目录 + 3 个未完探索局目录）**，含 **216 盘棋谱**（213 盘正式完赛 + 3 盘未完探索）、**215 份引擎逐着复盘 `analysis.jsonl`**（212 正式 + 3 未完）以及 9 批正式局面题判卷结果 `judged.jsonl`；仅体积庞大的底层事件流 `game.jsonl`、纯引擎互弈标定原始目录及录屏 `.mp4` 视频保持被 Git 忽略。
+评级复算在仓库根运行 `python3 analysis/rating/rate.py report --boot 10`（1.5 秒快检；去掉 `--boot 10` 跑完整 1,000 次自助法抽样约 1.5 分钟），不调用模型或引擎；9 批局面题判卷汇总表可运行 `python3 -m agi_chess.quiz report --batch batch2`（可换 `batch1`、`batch2`、`batch3`、`4p`、`4p2`、`5-ds`、`5-sol`、`6r`、`6r-sol`，0.1 秒出表）。`runs/` 现已随仓入库 **123 个目录（120 个正式目录 + 3 个未完探索局目录）**，含 **220 盘棋谱**（217 盘正式完赛 + 3 盘未完探索）、**219 份引擎逐着复盘 `analysis.jsonl`**（216 正式 + 3 未完）以及 9 批正式局面题判卷结果 `judged.jsonl`；仅体积庞大的底层事件流 `game.jsonl`、纯引擎互弈标定原始目录及录屏 `.mp4` 视频保持被 Git 忽略。
 
 ### `runs/` 目录前缀与实验批次速查表
 
@@ -142,6 +145,7 @@
 | `opus56-xhigh-vs-astra63-max-20261230-*`、`opus56-xhigh-vs-astra63-max-xq-20261230-*` | 单盘目录 × 8（8 盘） | 国象 / 中象（`--lang en`）：Opus 5.6 `xhigh` vs Astra 6.3 `max` 国象对称 4 盘（2.5:1.5）与中象对称 4 盘（4:0） | [国象四盘](results/opus56-xhigh-vs-astra63-max-chess-20261230.md)、[中象四盘](results/opus56-xhigh-vs-astra63-max-xq-20261230.md) |
 | `neon-xhigh-vs-opus56-xhigh-20261231-*` | 单盘目录 × 4（4 盘） | 国象（`--lang en`）：Neon `xhigh` vs Opus 5.6 `xhigh` 正式对称 4 盘（3.5:0.5） | [Neon / Opus 5.6 对称评测](results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md) |
 | `neon-xhigh-vs-astra63-max-20261231-*` | 单盘目录 × 4（4 盘） | 国象（`--lang en`）：Neon `xhigh` vs Astra 6.3 `max` 正式对称复测 4 盘（1:3；同对手 8 盘合并参照 1.5:6.5） | [Neon / Astra 6.3 复测](results/neon-xhigh-vs-astra63-max-chess-20261231.md) |
+| `20261231-ab-astra63-max-chess-*` | 单盘目录 × 4（4 盘） | 国象（`--lang en`，`random:8` 配对开局，`responses:` 外部执行器）：Astra 6.3 `max` 输出格式 A/B 对照（`json-schema` vs `text`，3.5:0.5；入探索/对照折叠区） | [Astra 6.3 输出格式 A/B 对照](results/ab-astra63-max-json-schema-vs-text-chess-20261231.md) |
 | `opus56-max-vs-astra63-max-20261230-*` | 单盘目录 × 2（2 盘未完探索） | 国象（`--lang en`，`Result "*"` 未完探索局）：Opus 5.6 `max` vs Astra 6.3 `max`（100 / 50 半回合停盘，含 Stockfish 19 深度 18 分析；仅入探索折叠区，不计正式完赛榜） | [Neon / Opus 5.6 评测与 `max` 探索](results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md) |
 | `neon-xhigh-vs-opus56-max-20261231-*` | 单盘目录 × 1（1 盘未完探索） | 国象（`--lang en`，`Result "*"` 未完探索局）：Neon `xhigh` vs Opus 5.6 `max`（31 半回合停盘，含 ply 28 153k 长考与 Stockfish 19 深度 18 分析；仅入探索折叠区，不计正式完赛榜） | [Neon / Opus 5.6 评测与 `max` 探索](results/neon-xhigh-vs-opus56-xhigh-chess-20261231.md) |
 | `b1-ch-*`、`b1-xq-*` | 单盘目录 × 15（15 盘） | 第一批 B：Opus `high`（`stateless`/`notes`/`session`）对 Maia-1100（9 盘）与 FSF `nodes=100`（6 盘） | [第一批 B：思考延续](results/batch1-carryover.md) |

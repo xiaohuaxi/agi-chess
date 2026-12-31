@@ -126,24 +126,57 @@ export function displayName(raw, lang = 'zh') {
   return s;
 }
 
-// 普通浏览模式的棋手展示信息：复用 playerOf() 的 key 与 effort，但 name 统一走 displayName（显式 names= 覆盖优先）。
-export function displayPlayer(game, side, { lang = 'zh', names = null } = {}) {
-  const p = playerOf(game, side, names);
-  const t = game.tags, raw = side === 'w' ? (t.Red ?? t.White ?? '?') : (t.Black ?? '?');
-  if (shownName(names, raw, playerOf(game, side).name) !== undefined) return p;
-  return { ...p, name: displayName(raw, lang) };
+function rawSideTag(tags, side) {
+  return side === 'w' ? (tags.Red ?? tags.White ?? '?') : (tags.Black ?? '?');
 }
 
-// 两方在标签里的名字：国际象棋 White / Black，中国象棋 Red / Black。side 是 'w'（红 / 白）或 'b'。
-// names 里有这个人时 name 换成显示名；key（算比分用）始终按棋谱里的名字，覆盖不影响谁的分归谁。
-export function playerOf(game, side, names = null) {
-  const t = game.tags;
-  const name = side === 'w' ? (t.Red ?? t.White ?? '?') : (t.Black ?? '?');
-  const effort = side === 'w' ? (t.RedEffort ?? t.WhiteEffort ?? '') : (t.BlackEffort ?? '');
+function rawEffortTag(tags, side) {
+  return side === 'w' ? (tags.RedEffort ?? tags.WhiteEffort ?? '') : (tags.BlackEffort ?? '');
+}
+
+function outputFormatTag(tags, side) {
+  const raw = side === 'w' ? (tags.RedOutputFormat ?? tags.WhiteOutputFormat ?? '') : (tags.BlackOutputFormat ?? '');
+  const fmt = String(raw).trim().toLowerCase();
+  return fmt && fmt !== 'text' ? fmt : '';
+}
+
+function basePlayerInfo(tags, side) {
+  const name = rawSideTag(tags, side);
+  const effort = rawEffortTag(tags, side);
   const i = name.indexOf(':');
   const model = i > 0 && MODEL_PREFIXES.has(name.slice(0, i).toLowerCase());
   const short = model ? name.slice(i + 1).toLowerCase() : name;
-  return { name: shownName(names, name, short) ?? short, effort: model ? effort.toLowerCase() : effort, key: short + '+' + effort };
+  return { name, effort, model, short, key: short + '+' + effort };
+}
+
+// 输出格式展示后缀：非默认 text 时直接标注（如 json-schema / json）；
+// 同模型同档位 A/B 对照中对手带非默认格式而己方省写默认 text 时，补标 (text) 以便区分双方。
+function formatDisplaySuffix(tags, side) {
+  const own = outputFormatTag(tags, side);
+  if (own) return own;
+  const oppSide = side === 'w' ? 'b' : 'w';
+  if (!outputFormatTag(tags, oppSide)) return '';
+  return basePlayerInfo(tags, side).key === basePlayerInfo(tags, oppSide).key ? 'text' : '';
+}
+
+// 普通浏览模式的棋手展示信息：复用 playerOf() 的 key 与 effort，但 name 统一走 displayName（显式 names= 覆盖优先）。
+export function displayPlayer(game, side, { lang = 'zh', names = null } = {}) {
+  const p = playerOf(game, side, names);
+  const t = game.tags || {}, raw = rawSideTag(t, side);
+  if (shownName(names, raw, playerOf(game, side).name) !== undefined) return p;
+  const base = displayName(raw, lang);
+  const fmt = formatDisplaySuffix(t, side);
+  return { ...p, name: fmt ? `${base} (${fmt})` : base };
+}
+
+// 两方在标签里的名字：国际象棋 White / Black，中国象棋 Red / Black。side 是 'w'（红 / 白）或 'b'。
+// names 里有这个人时 name 换成显示名；key（算比分用）始终按棋谱里的名字与非默认输出格式，覆盖不影响谁的分归谁。
+export function playerOf(game, side, names = null) {
+  const t = game.tags || {};
+  const { name, effort, model, short, key: baseKey } = basePlayerInfo(t, side);
+  const fmt = outputFormatTag(t, side);
+  const key = fmt ? `${baseKey}+${fmt}` : baseKey;
+  return { name: shownName(names, name, short) ?? short, effort: model ? effort.toLowerCase() : effort, key };
 }
 
 // names 里给这个人的显示名：先按棋谱原名、再按简称找，都不分大小写；没有返回 undefined。
@@ -158,12 +191,14 @@ const VENDORS = { claude: 'Claude', codex: 'GPT', gpt: 'GPT', openai: 'GPT', res
 // vendor=false：不补厂商（网址参数 vendor=0）。names 覆盖了的名字照显示名写、不补厂商。
 export function fullName(game, side, vendor = true, names = null) {
   const p = playerOf(game, side, names);
-  const t = game.tags, raw = side === 'w' ? (t.Red ?? t.White ?? '?') : (t.Black ?? '?');
+  const t = game.tags || {}, raw = rawSideTag(t, side);
   if (shownName(names, raw, playerOf(game, side).name) !== undefined) return { name: p.name, effort: p.effort };   // 覆盖了
   const v = vendor && VENDORS[raw.slice(0, Math.max(0, raw.indexOf(':'))).toLowerCase()];
   const low = p.name.toLowerCase(), vLow = v ? v.toLowerCase() : '';
   const hasVendor = v && (low === vLow || low.startsWith(vLow + '-') || low.startsWith(vLow + ' ') || low.startsWith(vLow + '_'));
-  return { name: v && !hasVendor ? `${v} ${p.name}` : p.name, effort: p.effort };
+  const base = v && !hasVendor ? `${v} ${p.name}` : p.name;
+  const fmt = formatDisplaySuffix(t, side);
+  return { name: fmt ? `${base} (${fmt})` : base, effort: p.effort };
 }
 
 // 起始局面的回合数（FEN 第 6 段），没有就是 1。
@@ -270,7 +305,10 @@ export function totals(games, names = null, opts = null) {
 export function shortDisplayName(name) {
   const s = String(name ?? '').trim();
   if (!s) return '?';
-  return s
+  const m = s.match(/^(.*?)(\s*\([^)]+\))$/);
+  const core = m && m[1].trim() ? m[1].trim() : s;
+  const suffix = m && m[1].trim() ? m[2] : '';
+  const short = core
     .replace(/^Gemini\s+(\d+(?:\.\d+)?[a-z]?)\s+(.+)$/i, '$2 $1')
     .replace(/^Gemini\s+(.+)$/i, '$1')
     .replace(/^Claude\s+/i, '')
@@ -279,6 +317,7 @@ export function shortDisplayName(name) {
     .replace(/^Fairy-Stockfish\s*·\s*/i, 'FSF ')
     .replace(/^Stockfish\s*·\s*/i, 'SF ')
     .trim();
+  return short + suffix;
 }
 
 function hasNameOverride(game, side, names) {

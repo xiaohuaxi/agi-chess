@@ -2,7 +2,7 @@
 
 # Setup & Running
 
-Start by recomputing published rating numbers or browsing the 216 checked-in games (213 completed official games + 3 unfinished exploratory games) and test samples in the viewer, then set up rule libraries, chess engines, and model CLIs only as needed. The first two activities make no model calls and consume no subscription or API quota.
+Start by recomputing published rating numbers or browsing the 220 checked-in games (217 completed official games + 3 unfinished exploratory games) and test samples in the viewer, then set up rule libraries, chess engines, and model CLIs only as needed. The first two activities make no model calls and consume no subscription or API quota.
 
 All commands in this guide run from the repository root. For experimental conclusions see the [Research Index](research.en.md), for third-party provenance and licensing see [Dependencies & Provenance](dependencies.en.md), and for the project overview see [README](../README.md).
 
@@ -10,7 +10,7 @@ All commands in this guide run from the repository root. For experimental conclu
 
 | Task | Quick Command | What You Need | Calls Models? |
 | --- | --- | --- | --- |
-| Browse official games, samples, or your own PGNs | **Live online**: [Featured Viewer](https://xiaohuaxi.github.io/agi-chess/?lang=en) · [Series Board](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en) · [All 216 Games Catalog](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en); **local offline**: `node viewer/serve.mjs` (open `http://127.0.0.1:8765/viewer/?lang=en`) | Web browser only for online; local static HTTP server for offline (no build step or `npm` install needed) | No |
+| Browse official games, samples, or your own PGNs | **Live online**: [Featured Viewer](https://xiaohuaxi.github.io/agi-chess/?lang=en) · [Series Board](https://xiaohuaxi.github.io/agi-chess/series.html?lang=en) · [All 220 Games Catalog](https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en); **local offline**: `node viewer/serve.mjs` (open `http://127.0.0.1:8765/viewer/?lang=en`) | Web browser only for online; local static HTTP server for offline (no build step or `npm` install needed) | No |
 | Recompute published rating numbers | `python3 analysis/rating/rate.py report --boot 10` (~1.5s quick check; omit `--boot 10` for full 1,000 resamples in ~1.5m) | Python 3 standard library; CSV & JSON files in `analysis/rating/` | No |
 | Recompute 9 position-quiz summary tables | `python3 -m agi_chess.quiz report --batch batch2` (supports `batch1`, `batch2`, `batch3`, `4p`, `4p2`, `5-ds`, `5-sol`, `6r`, `6r-sol`) | Python 3 standard library; `runs/quiz-*/judged.jsonl` | No |
 | Verify position banks & run Python tests | `python3 data/batch1/select_positions.py check && python3 data/batch2/select_positions.py check && python3 -m unittest discover -s tests -t . -v` | Python 3, `chess`, `pyffish`; 21 live-engine tests also require local `stockfish` and `fairy-stockfish` (auto-skipped if absent) | No |
@@ -19,7 +19,7 @@ All commands in this guide run from the repository root. For experimental conclu
 | Run post-game engine blunder analysis | `python3 -m agi_chess.analyze runs/demo-random` (add `--table` for multi-game summary; writes `analysis.jsonl` & `analysis-summary.json`) | Python rule libraries, local engine (`stockfish` for Chess, `fairy-stockfish` for Xiangqi), and a run directory containing `game.jsonl` | No |
 | Run Viewer JS tests | `node --test 'viewer/test/*.test.js'` | Node.js; browser/recording tests also require `playwright-core` + Chromium (recording tests also require FFmpeg), and 4 round-trip tests require Python rule libraries (auto-skipped if absent) | No |
 | Record PGNs to MP4 video | `npm --prefix viewer ci && node viewer/record.mjs runs/g7-c-opus-astra-1 -o /tmp/g7-c-1.mp4 --gap 1.5 --openhold 0.5` | Node.js, `playwright-core`, Chromium, FFmpeg; video verification also uses FFprobe | No |
-| Run full-game model matches | `python3 -m agi_chess play --game chess --tag c1 --white claude:opus --black random --effort medium --max-plies 6 --on-limit pause` | macOS / Linux (including WSL2; `llm_chat.py` relies on `fcntl` and POSIX process groups), Python rule libraries, built-in `llm-chat` (`.agents/skills/llm-chat/`), and a model channel such as a local CLI (`claude` / `codex` / `agy`), a [Claude executor](#claude-executor), or an HTTP API key (`API_KEY_OPENROUTER` / `API_KEY_DEEPSEEK`); engine opponents also require engines | Yes |
+| Run full-game model matches | `python3 -m agi_chess play --game chess --tag c1 --white claude:opus --black random --effort medium --max-plies 6 --on-limit pause` | macOS / Linux (including WSL2; `llm_chat.py` relies on `fcntl` and POSIX process groups), Python rule libraries, built-in `llm-chat` (`.agents/skills/llm-chat/`), and a model channel such as a local CLI (`claude` / `codex` / `agy`), a [Claude executor](#claude-executor), a [Responses executor](#responses-executor), or an HTTP API key (`API_KEY_OPENROUTER` / `API_KEY_DEEPSEEK`); engine opponents also require engines | Yes |
 
 > **Platform Boundary:** The static web viewer (`viewer/`), rating recomputation (`analysis/rating/rate.py`), and quiz report generator (`quiz report`) work cross-platform; the model match invocation layer (`.agents/skills/llm-chat/scripts/llm_chat.py`, which uses `fcntl` file locks and POSIX process groups) targets macOS and Linux (including WSL2) and does not run on native Windows.
 
@@ -40,10 +40,10 @@ python3 -m agi_chess.quiz report --batch batch2    # Supports batch1, batch2, ba
 
 ## Free Quick Start: Browse Official Games & Samples
 
-If you only want to browse the 216 checked-in games (213 completed official games + 3 unfinished exploratory games, or drag in your own `.pgn` files), open the hosted GitHub Pages viewer directly without cloning the repository or starting a local server:
+If you only want to browse the 220 checked-in games (217 completed official games + 3 unfinished exploratory games, or drag in your own `.pgn` files), open the hosted GitHub Pages viewer directly without cloning the repository or starting a local server:
 
 - Live Viewer Home (with featured games & Chinese/English toggle): <https://xiaohuaxi.github.io/agi-chess/?lang=en>
-- No-Engine Series Board (`series.html`): <https://xiaohuaxi.github.io/agi-chess/series.html?lang=en> · All 216 Games Catalog (`catalog.html`): <https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en>
+- No-Engine Series Board (`series.html`): <https://xiaohuaxi.github.io/agi-chess/series.html?lang=en> · All 220 Games Catalog (`catalog.html`): <https://xiaohuaxi.github.io/agi-chess/catalog.html?lang=en>
 - Live Direct Game Examples (`files=runs/<tag>&lang=en`): <https://xiaohuaxi.github.io/agi-chess/?files=runs/neon-xhigh-vs-carbon-high-20261119&ply=40&lang=en> · <https://xiaohuaxi.github.io/agi-chess/?files=runs/carbon-vs-agy-opus-high-xq-20261114-3&ply=9&lang=en>
 
 For offline browsing, inspecting newly played local `runs/<tag>` directories, or verifying built-in test fixtures, start the local static HTTP server from the repository root:
@@ -63,7 +63,7 @@ Keep this terminal running and open in your browser (passing a run directory or 
 - Chess Test Sample: <http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/chess-sample.pgn&lang=en>
 - Xiangqi Test Sample: <http://127.0.0.1:8765/viewer/?files=/viewer/test/fixtures/xq-sample.pgn&lang=en>
 
-The repository's `runs/` directory includes `game.pgn` (includes the visible reasoning, elapsed time, and token metadata recorded for model moves) for 110 model match directories—107 completed official directories (213 games) plus 3 unfinished exploratory single-game directories (**216 games in total**): **103 single-game directories** (88 model-vs-model [85 completed + 3 unfinished] + 15 single-game model-vs-engine `b1-ch-*`/`b1-xq-*`) can be opened directly via `/runs/<tag>` (or `/runs/<tag>/game.pgn`), and **7 multi-game batch directories** (`b1`, `b1-session`, `b2`, `b3max-ch`, `b3max-xq`, `zc`, `zx`, 113 games in total) place each game in a second-level subdirectory `/runs/<batch>/<game>` (e.g. `?files=/runs/zc/maia-1900-s1-w`). The viewer automatically requests `analysis.jsonl` in the same directory to overlay blunder badges (silently ignoring 404s). Press Space to play/pause and Left/Right arrow keys to step through moves; press Ctrl-C in the server terminal when done. The server binds only to `127.0.0.1`; if port 8765 is busy, pass `--port 8000` to `node viewer/serve.mjs` and update the URL. The viewer uses ES modules and cannot be opened directly via `file://`. For full controls and video recording, see the [Viewer & Video Guide](viewer-guide.en.md).
+The repository's `runs/` directory includes `game.pgn` (includes the visible reasoning, elapsed time, and token metadata recorded for model moves) for 114 model match directories—111 completed official directories (217 games) plus 3 unfinished exploratory single-game directories (**220 games in total**): **107 single-game directories** (92 model-vs-model [89 completed + 3 unfinished] + 15 single-game model-vs-engine `b1-ch-*`/`b1-xq-*`) can be opened directly via `/runs/<tag>` (or `/runs/<tag>/game.pgn`), and **7 multi-game batch directories** (`b1`, `b1-session`, `b2`, `b3max-ch`, `b3max-xq`, `zc`, `zx`, 113 games in total) place each game in a second-level subdirectory `/runs/<batch>/<game>` (e.g. `?files=/runs/zc/maia-1900-s1-w`). The viewer automatically requests `analysis.jsonl` in the same directory to overlay blunder badges (silently ignoring 404s). Press Space to play/pause and Left/Right arrow keys to step through moves; press Ctrl-C in the server terminal when done. The server binds only to `127.0.0.1`; if port 8765 is busy, pass `--port 8000` to `node viewer/serve.mjs` and update the URL. The viewer uses ES modules and cannot be opened directly via `file://`. For full controls and video recording, see the [Viewer & Video Guide](viewer-guide.en.md).
 
 The viewer defaults to Chinese; append `&lang=en` to switch the UI to English, and use `names=` to override displayed player names. See the [Viewer & Video Guide](viewer-guide.en.md) for syntax details.
 
@@ -100,7 +100,7 @@ python -m agi_chess export runs/demo-random
 python -m agi_chess export --unfinished-reason "Paused manually" runs/<unfinished-tag>
 ```
 
-> **Note:** `python3 -m agi_chess export` only exports finished games by default; passing `--unfinished-reason "<public stop reason>"` explicitly authorizes exporting an unfinished game with `[Result "*"]` and `[Termination "<reason>"]` to `game.pgn` and `record.txt` **without modifying `game.jsonl`** (the reason must be non-empty and must not contain newlines or ASCII/CJK parentheses, and cannot be passed for an already finished game). `python3 -m agi_chess.analyze` reads the raw `game.jsonl` log in a run directory to replay moves (`--table` also requires local `game.jsonl`). All 110 model match directories checked into `runs/` (107 completed official + 3 unfinished exploratory) already include 215 precomputed `analysis.jsonl` and `analysis-summary.json` files (212 completed + 3 unfinished; for blunder classifications, check `lichess: "Blunder"` in International Chess and `cls: "blunder"` in Xiangqi), so you can inspect them directly or verify their cached summaries via `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` without re-running the engine.
+> **Note:** `python3 -m agi_chess export` only exports finished games by default; passing `--unfinished-reason "<public stop reason>"` explicitly authorizes exporting an unfinished game with `[Result "*"]` and `[Termination "<reason>"]` to `game.pgn` and `record.txt` **without modifying `game.jsonl`** (the reason must be non-empty and must not contain newlines or ASCII/CJK parentheses, and cannot be passed for an already finished game). `python3 -m agi_chess.analyze` reads the raw `game.jsonl` log in a run directory to replay moves (`--table` also requires local `game.jsonl`). All 114 model match directories checked into `runs/` (111 completed official + 3 unfinished exploratory) already include 219 precomputed `analysis.jsonl` and `analysis-summary.json` files (216 completed + 3 unfinished; for blunder classifications, check `lichess: "Blunder"` in International Chess and `cls: "blunder"` in Xiangqi), so you can inspect them directly or verify their cached summaries via `python3 -m agi_chess.analyze runs/g7-c-opus-astra-*` without re-running the engine.
 
 Optionally validate the position banks or run the full test suite; these are not prerequisites for your first match:
 
@@ -112,13 +112,13 @@ python -m unittest discover -s tests -t . -v
 
 `python3 data/batch1/select_positions.py check` and `python3 data/batch2/select_positions.py check` rely only on the two rule libraries above to validate the checked-in Batch 1 and Batch 2 position banks (`data/batch1/{xiangqi,chess}.jsonl` and `data/batch2/{xiangqi,chess}.jsonl` FENs, side to move, and move legality) offline, without launching engines or reading `runs/`.
 
-The Python test suite includes 21 live-engine handshake and move-generation tests. When neither `stockfish` nor `fairy-stockfish` is installed, `unittest -v` skips those tests. Engines are standalone executables not installed by `pip`; their licenses are documented separately in [Dependencies & Provenance](dependencies.en.md).
+The Python test suite (472 tests total) includes 21 live-engine handshake and move-generation tests. When neither `stockfish` nor `fairy-stockfish` is installed, `unittest -v` skips those tests. Engines are standalone executables not installed by `pip`; their licenses are documented separately in [Dependencies & Provenance](dependencies.en.md).
 
 ## Model Matches: Built-in `llm-chat`, Local CLI Subscriptions & HTTP API Keys
 
 Full-game matches run through `agi_chess/chat.py`, which invokes `llm-chat`. **The repository now bundles `llm-chat` (including `scripts/llm_chat.py` and `scripts/agy_core.py`) directly under `.agents/skills/llm-chat/`, and `agi_chess/chat.py` calls this in-repo script by default.** External users do not need to wait for or install any external `llm-chat` skill (though you can still override the script path via the `AGI_CHESS_LLM_CHAT` environment variable, with backward compatibility for `AGICHESS_LLM_CHAT` and `LLMCHESS_LLM_CHAT`).
 
-`llm-chat` drives two categories of model channels for full-game matches:
+`llm-chat` drives three categories of model channels for full-game matches:
 
 1. **Agent CLI Subscription Channel (primary experimental channel):**
    - **Claude:** Uses the local `claude` CLI by default (e.g., `--white claude:opus`), with an optional [external executor](#claude-executor).
@@ -131,11 +131,16 @@ Full-game matches run through `agi_chess/chat.py`, which invokes `llm-chat`. **T
    - Configured via environment variables `API_KEY_OPENROUTER` (or alias `OPENROUTER_API_KEY`) and `API_KEY_DEEPSEEK` (or alias `DEEPSEEK_API_KEY`).
    - **Automatic OpenRouter Fallback for DeepSeek:** When running `deepseek:flash` (`deepseek-flash`) or `deepseek:v4-pro` (`deepseek-v4-pro`), if `API_KEY_DEEPSEEK` (or `DEEPSEEK_API_KEY`) is set, `llm-chat` connects to the official DeepSeek API directly; if only `API_KEY_OPENROUTER` (or `OPENROUTER_API_KEY`) is set without `API_KEY_DEEPSEEK`, `llm-chat` automatically routes the request through OpenRouter (`deepseek-flash` → `deepseek/deepseek-v4.1-flash`, `deepseek-v4-pro` → `deepseek/deepseek-v4-pro`), so you do not need to apply for a separate official DeepSeek API key.
 
+3. **External Responses Executor Channel (`responses:<full-model-id>`):**
+   - Available only for `--protocol real` full games using the bundled `llm-chat`. Set `LLM_CHAT_RESPONSES_EXECUTABLE` to a trusted executor implementing the stateless zero-tool Responses v1 JSON stdin/stdout contract, supporting cross-turn encrypted-thinking carryover, `--drop-thinking on|off`, and native `--output-format json-schema`. Requires a concrete full model ID (e.g., `responses:gpt-6.3-astra`) and never takes over or silently falls back to `codex:`; see [Optional External Responses Executor](#responses-executor).
+
 `--dry-run` generates prompts offline without a model CLI or API key. A custom `AGI_CHESS_LLM_CHAT` is checked only for script existence; its backend requirements belong to that script. Resume keeps the recorded backend, including DeepSeek direct vs. OpenRouter; restore the original route configuration instead of switching channels.
 
 New games use `agy:`; `gemini:` is retained only for old-record resume. Prefer `--white agy:gemini-3.8-flash --effort medium`. Full slugs such as `gemini-3.8-flash-medium` remain supported, but their suffix must match the final effort for that side or the game is rejected before starting. `--effort` supplies the default for both sides; `--w effort=...` / `--b effort=...` overrides one side. Identically named levels across providers do not imply equal compute.
 
 Under `--protocol real` (the default for `play` and `batch run`), prompts default to **English (`--lang en`)**, with `--reason plain` asking for a 1–3 sentence objective third-person position note before `Move: <coord>`. Pass `--lang zh` to use the historical Chinese prompts, `--reason off` for single-line move-only output (`Move: <coord>`), or `--w` / `--b` (`lang=...`, `reason=...`) to configure one side; `resume` automatically preserves the language recorded in the game's `config`.
+
+Reply output format can be selected under `--protocol real` via `--output-format {text,json,json-schema}` (defaults to `text`; override one side via `--w output_format=...` / `--b output_format=...`, and in `batch run` via `--output-format` or `--set output_format=...`): `text` keeps the existing free-text protocol; `json` enables symmetric prompt-level strict JSON across all backends (`reason → note → move` key order, stripping a single outer markdown code fence with `attempt.fenced` audit); `json-schema` forwards a native strict JSON Schema using the same prompt and validator, restricted in v1 to the zero-tool `responses:` backend (other backends fail fast pre-match without silent downgrade/upgrade) and strictly rejecting any code fence as a channel contract anomaly. JSON modes disallow `recite=on`.
 
 <a name="claude-executor"></a>
 
@@ -151,6 +156,15 @@ For `claude:` players, unset it before running quizzes, legacy or direct calls, 
 - To resume a game or batch, keep the same executor and destination. Records pin a hash of the resolved path. Older Claude runs require the default local CLI.
 - A remote request may outlive a disconnect. If the outcome is uncertain, the game stops without waiting for quota or resending, even with `resume --retry-uncertain`. Check the original request using `RUN_ID` if available.
 
+<a name="responses-executor"></a>
+
+### Optional External Responses Executor (`responses:`)
+
+For `responses:<full-model-id>` players in `--protocol real` full games using the bundled `llm-chat`, set `LLM_CHAT_RESPONSES_EXECUTABLE` to the absolute path of a trusted executable implementing the protocol-neutral **JSON stdin → JSON stdout v1 contract** (`protocol_version: 1`, actions `call`, `inspect_session`, and `preflight`). Empty or invalid paths fail without fallback; legacy mode, quizzes, and custom `AGI_CHESS_LLM_CHAT` scripts are not supported.
+
+- **`call` / `inspect_session` / `preflight`:** `call` runs a single turn with `session_id`, `sessions_dir` (`.llm-chat/responses-sessions`), `expected_turn`, `drop_thinking`, and optional `json_schema`; a successful `call` (exit `0`) must return `protocol_version: 1`, `ok: true`, the echoed `session_id`, `session_committed: true`, `turn`, `text`, and `model` (plus optional `response_id`, `policy_warning`, and `usage`). `inspect_session` performs a local read-only check (0 network calls) and on success must return `protocol_version: 1`, `ok: true`, the echoed `session_id`, `exists`, and `turns`. `preflight` checks local readiness (0 LLM calls) and pauses cleanly (exit code `3`) on `circuit_open`.
+- **Isolation & Recovery:** The executor must enforce strict zero-tool isolation and keep tool/refusal evidence strictly ahead of transport or storage errors. Sessions pin `responses_executor_sha256`—computed as SHA-256 over the resolved executor real path, a NUL (`\0`) separator, and the file contents—blocking both path changes and in-place file edits across resumes. `responses:` fails closed (0 automatic retries); `resume --retry-uncertain` is permitted only when `inspect_session` confirms the turn was not committed and there is no tool call, refusal, outer timeout, or uncommitted legal attempt.
+
 ### Configuration and command examples
 
 ```sh
@@ -162,6 +176,13 @@ export API_KEY_DEEPSEEK="sk-..."        # or alias DEEPSEEK_API_KEY
 # Or if you only have an OpenRouter key, deepseek:flash / deepseek:v4-pro routes via OpenRouter automatically:
 export API_KEY_OPENROUTER="sk-or-..."   # or alias OPENROUTER_API_KEY
 python -m agi_chess play --game chess --tag ds-smoke --white deepseek:v4-pro --black random --effort low --max-plies 6 --on-limit pause
+
+# Option 3: Use an external Responses executor with structured output (including per-side A/B format override)
+export LLM_CHAT_RESPONSES_EXECUTABLE="/abs/path/to/your-responses-executor"
+python -m agi_chess play --game chess --tag resp-json-smoke \
+  --white responses:gpt-6.3-astra --black responses:gpt-6.3-astra \
+  --effort medium --w output_format=json-schema --b output_format=text \
+  --max-plies 6 --on-limit pause
 ```
 
 Available model slugs, rate limits, and billing depend on your own accounts and subscriptions; this repository does not provide accounts, credentials, or quota. Note the configuration difference for DeepSeek between the two execution modes:
@@ -209,7 +230,7 @@ Available model slugs, rate limits, and billing depend on your own accounts and 
   }
   ```
 
-Review the CLI `--help` output and Section 9 of [System Design (zh-CN)](design.md) before launching live games. The `--max-plies 6` command against `random` above is only a short smoke check, not a strength evaluation. Use a fresh `--tag` for each run; outputs are written to `runs/<tag>/` (local `game.jsonl` event streams are git-ignored). Never grant model players access to chess engines or rule-library tools. Any tool call attempt or anti-CoT-extraction safety refusal immediately halts the match for inspection without auto-retrying; `agy` and `codex` full-game sessions also fail closed on uncertain call failures (`codex` performs zero automatic retries, and `resume --retry-uncertain` refuses to unlock sessions with `<turn_aborted>`, outer timeout, or an uncommitted legal attempt).
+Review the CLI `--help` output and Section 9 of [System Design (zh-CN)](design.md) before launching live games. The `--max-plies 6` command against `random` above is only a short smoke check, not a strength evaluation. Use a fresh `--tag` for each run; outputs are written to `runs/<tag>/` (local `game.jsonl` event streams are git-ignored). Never grant model players access to chess engines or rule-library tools. Any tool call attempt or anti-CoT-extraction safety refusal immediately halts the match for inspection without auto-retrying; `agy`, `codex`, and `responses` full-game sessions also fail closed on uncertain call failures (`codex` and `responses` perform zero automatic retries, and `resume --retry-uncertain` refuses to unlock sessions with `<turn_aborted>`, committed turn mismatch, outer timeout, or an uncommitted legal attempt).
 
 For engine opponents, International Chess supports `stockfish` (e.g. `--black engine:stockfish:elo=1900` or `engine:stockfish:nodes=1000`) or `lc0` with Maia weights (e.g. `--black engine:maia-1500`; weights are looked up by default at `~/.local/share/maia/maia-1100.pb.gz`, etc., not bundled in this repo). Xiangqi uses `fairy-stockfish`, specified via the player identifier `engine:fsf` (defaults to `nodes=1000`, or pass custom nodes/depth such as `--black engine:fsf:nodes=100` or `engine:fsf:depth=10`). Engine binaries are resolved in order via environment variables (`STOCKFISH`, `LC0`, `FAIRY_STOCKFISH`), `PATH`, and standard system directories (`~/.local/bin`, `/usr/games`, `/usr/local/games`, `/usr/local/bin`, `/usr/bin`, `/opt/homebrew/bin`). Engines serve strictly as opponents or post-game arbiters—never as move advisors for model players.
 
@@ -221,4 +242,4 @@ Browsing PGNs in a web browser requires neither Node.js, Chromium automation, no
 node --test 'viewer/test/*.test.js'   # Quoted globbing requires Node 22+; on Node 18/20, omit single quotes: node --test viewer/test/*.test.js
 ```
 
-The JS test suite validates the PGN parser, UI behavior, and all 216 checked-in `game.pgn` files under `runs/` (213 completed official + 3 unfinished exploratory). It explicitly reports skipped tests: pure-JS and PGN verification tests run with zero extra dependencies; when `playwright-core`/Chromium (plus FFmpeg for recording tests) or the Python rule libraries are absent, the browser/recording tests and 4 Python round-trip tests are skipped accordingly; with `playwright-core`, Chromium, FFmpeg, and the Python rule libraries installed, all tests pass (0 fail / 0 skip; see [Viewer Design (zh-CN)](viewer.md) for suite breakdown).
+The JS test suite validates the PGN parser, UI behavior, and all 220 checked-in `game.pgn` files under `runs/` (217 completed official + 3 unfinished exploratory). It explicitly reports skipped tests: pure-JS and PGN verification tests run with zero extra dependencies; when `playwright-core`/Chromium (plus FFmpeg for recording tests) or the Python rule libraries are absent, the browser/recording tests and 4 Python round-trip tests are skipped accordingly; with `playwright-core`, Chromium, FFmpeg, and the Python rule libraries installed, all 146 tests pass (80 pure-JS & runs regressions + 62 browser/recording + 4 Python round-trip; 0 fail / 0 skip; see [Viewer Design (zh-CN)](viewer.md) for suite breakdown).

@@ -2,6 +2,16 @@
   "repoBlobBase": "https://github.com/xiaohuaxi/agi-chess/blob/main/",
   "batchRules": [
     {
+      "prefix": "runs/20261231-ab-astra63-max-chess-",
+      "date": "2026-12-31",
+      "batch": "2026-12-31-ab-format",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "subcat": "h2h",
+      "report": "docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md"
+    },
+    {
       "prefix": "runs/neon-xhigh-vs-astra63-max-20261231",
       "date": "2026-12-31",
       "batch": "2026-12-31",
@@ -855,6 +865,39 @@
     }
   ],
   "exploratory": [
+    {
+      "id": "control-ab-astra63-json-schema-ch-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "tagZh": "输出格式 A/B 对照",
+      "tagEn": "Output-Format A/B Control",
+      "sideA": {
+        "raw": "responses:gpt-6.3-astra",
+        "effort": "max",
+        "outputFormat": "json-schema",
+        "labelZh": "GPT-6.3 Astra (json-schema)",
+        "labelEn": "GPT-6.3 Astra (json-schema)",
+        "shortLabel": "Astra 6.3 max (json-schema)"
+      },
+      "sideB": {
+        "raw": "responses:gpt-6.3-astra",
+        "effort": "max",
+        "outputFormat": "text",
+        "labelZh": "GPT-6.3 Astra (text)",
+        "labelEn": "GPT-6.3 Astra (text)",
+        "shortLabel": "Astra 6.3 max (text)"
+      },
+      "files": [
+        "runs/20261231-ab-astra63-max-chess-s1-w",
+        "runs/20261231-ab-astra63-max-chess-s1-b",
+        "runs/20261231-ab-astra63-max-chess-s2-w",
+        "runs/20261231-ab-astra63-max-chess-s2-b"
+      ],
+      "descZh": "同模型（GPT-6.3 Astra max）随机 8 半回合配对开局（2 种子 × 换边共 4 局）输出格式 A/B 对照：json-schema 3.5:0.5 胜 text（加权 ACPL 21.4 对 33.2，Lichess 恶手 4 对 5；text 侧录得 11 次行尾异常尾噪含 G2 ply 107 溢出 66.9k 字符，json-schema 0 尾噪；G4 ply 116 经 TLS 瞬断重试恢复）。",
+      "descEn": "Same-model (GPT-6.3 Astra max) paired 8-ply random-opening A/B control (2 seeds x color swap, 4 games): json-schema beat text 3.5:0.5 (weighted ACPL 21.4 vs 33.2, Lichess blunders 4 vs 5; text hit 11 tail-noise anomalies including a 66.9k-char overflow at G2 ply 107 vs 0 for json-schema; G4 ply 116 recovered after a transient TLS error).",
+      "report": "docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md"
+    },
     {
       "id": "unfinished-neon-xhigh-vs-opus56-max-20261231",
       "variant": "chess",

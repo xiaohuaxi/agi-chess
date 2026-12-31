@@ -1,16 +1,16 @@
 {
   "counts": {
-    "total": 216,
-    "finished": 213,
+    "total": 220,
+    "finished": 217,
     "unfinished": 3,
-    "chess": 128,
+    "chess": 132,
     "xiangqi": 88,
-    "h2h": 88,
-    "h2hFinished": 85,
+    "h2h": 92,
+    "h2hFinished": 89,
     "engine": 128,
     "vsEngineOnly": 126,
     "vsRandom": 2,
-    "analyzed": 215
+    "analyzed": 219
   },
   "roundRobin": {
     "chess20261119": {
@@ -2294,6 +2294,120 @@
   ],
   "exploratory": [
     {
+      "id": "control-ab-astra63-json-schema-ch-20261231",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "lang": "en",
+      "selfPlay": false,
+      "sideA": {
+        "raw": "responses:gpt-6.3-astra",
+        "techName": "GPT-6.3 Astra",
+        "effort": "max",
+        "outputFormat": "json-schema",
+        "labelZh": "GPT-6.3 Astra (json-schema)",
+        "labelEn": "GPT-6.3 Astra (json-schema)",
+        "shortLabel": "Astra 6.3 max (json-schema)"
+      },
+      "sideB": {
+        "raw": "responses:gpt-6.3-astra",
+        "techName": "GPT-6.3 Astra",
+        "effort": "max",
+        "outputFormat": "text",
+        "labelZh": "GPT-6.3 Astra (text)",
+        "labelEn": "GPT-6.3 Astra (text)",
+        "shortLabel": "Astra 6.3 max (text)"
+      },
+      "files": [
+        "runs/20261231-ab-astra63-max-chess-s1-w",
+        "runs/20261231-ab-astra63-max-chess-s1-b",
+        "runs/20261231-ab-astra63-max-chess-s2-w",
+        "runs/20261231-ab-astra63-max-chess-s2-b"
+      ],
+      "gamesCount": 4,
+      "completedCount": 4,
+      "unfinishedCount": 0,
+      "scoreA": 3.5,
+      "scoreB": 0.5,
+      "aFirst": {
+        "w": 2,
+        "d": 0,
+        "l": 0,
+        "pts": 2,
+        "total": 2
+      },
+      "aSecond": {
+        "w": 1,
+        "d": 1,
+        "l": 0,
+        "pts": 1.5,
+        "total": 2
+      },
+      "acplA": 21.4,
+      "acplB": 33.2,
+      "blundersA": 4,
+      "blundersB": 5,
+      "games": [
+        {
+          "no": 1,
+          "dir": "runs/20261231-ab-astra63-max-chess-s1-w",
+          "aSide": "w",
+          "result": "1-0",
+          "finished": true,
+          "aScore": 1,
+          "plies": 47,
+          "aAcpl": 16.6,
+          "bAcpl": 68.7,
+          "aBlunders": 0,
+          "bBlunders": 1
+        },
+        {
+          "no": 2,
+          "dir": "runs/20261231-ab-astra63-max-chess-s1-b",
+          "aSide": "b",
+          "result": "1/2-1/2",
+          "finished": true,
+          "aScore": 0.5,
+          "plies": 200,
+          "aAcpl": 20.4,
+          "bAcpl": 25.6,
+          "aBlunders": 2,
+          "bBlunders": 2
+        },
+        {
+          "no": 3,
+          "dir": "runs/20261231-ab-astra63-max-chess-s2-w",
+          "aSide": "w",
+          "result": "1-0",
+          "finished": true,
+          "aScore": 1,
+          "plies": 125,
+          "aAcpl": 21.7,
+          "bAcpl": 34.8,
+          "aBlunders": 1,
+          "bBlunders": 1
+        },
+        {
+          "no": 4,
+          "dir": "runs/20261231-ab-astra63-max-chess-s2-b",
+          "aSide": "b",
+          "result": "0-1",
+          "finished": true,
+          "aScore": 1,
+          "plies": 138,
+          "aAcpl": 23.9,
+          "bAcpl": 32.7,
+          "aBlunders": 1,
+          "bBlunders": 1
+        }
+      ],
+      "reportUrl": "https://github.com/xiaohuaxi/agi-chess/blob/main/docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md",
+      "unfinished": false,
+      "tagZh": "输出格式 A/B 对照",
+      "tagEn": "Output-Format A/B Control",
+      "descZh": "同模型（GPT-6.3 Astra max）随机 8 半回合配对开局（2 种子 × 换边共 4 局）输出格式 A/B 对照：json-schema 3.5:0.5 胜 text（加权 ACPL 21.4 对 33.2，Lichess 恶手 4 对 5；text 侧录得 11 次行尾异常尾噪含 G2 ply 107 溢出 66.9k 字符，json-schema 0 尾噪；G4 ply 116 经 TLS 瞬断重试恢复）。",
+      "descEn": "Same-model (GPT-6.3 Astra max) paired 8-ply random-opening A/B control (2 seeds x color swap, 4 games): json-schema beat text 3.5:0.5 (weighted ACPL 21.4 vs 33.2, Lichess blunders 4 vs 5; text hit 11 tail-noise anomalies including a 66.9k-char overflow at G2 ply 107 vs 0 for json-schema; G4 ply 116 recovered after a transient TLS error)."
+    },
+    {
       "id": "unfinished-neon-xhigh-vs-opus56-max-20261231",
       "variant": "chess",
       "date": "2026-12-31",
@@ -3173,6 +3287,230 @@
     }
   },
   "games": [
+    {
+      "dir": "runs/20261231-ab-astra63-max-chess-s1-b",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31-ab-format",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1/2-1/2",
+      "finished": true,
+      "termination": "满 200 个半回合（研究设的上限），判和",
+      "plies": 200,
+      "openingPlies": 8,
+      "analyzed": true,
+      "modelTags": [
+        "astra"
+      ],
+      "report": "docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md",
+      "w": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 96,
+        "acpl": 25.6,
+        "blunders": 2,
+        "aliases": [
+          "GPT-6.3 Astra (text)",
+          "Astra 6.3 max (text)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (text)",
+        "displayLabelEn": "GPT-6.3 Astra (text)"
+      },
+      "b": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "outputFormat": "json-schema",
+        "plies": 96,
+        "acpl": 20.4,
+        "blunders": 2,
+        "aliases": [
+          "GPT-6.3 Astra (json-schema)",
+          "Astra 6.3 max (json-schema)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (json-schema)",
+        "displayLabelEn": "GPT-6.3 Astra (json-schema)"
+      }
+    },
+    {
+      "dir": "runs/20261231-ab-astra63-max-chess-s1-w",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31-ab-format",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1-0",
+      "finished": true,
+      "termination": "将死",
+      "plies": 47,
+      "openingPlies": 8,
+      "analyzed": true,
+      "modelTags": [
+        "astra"
+      ],
+      "report": "docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md",
+      "w": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "outputFormat": "json-schema",
+        "plies": 20,
+        "acpl": 16.6,
+        "blunders": 0,
+        "aliases": [
+          "GPT-6.3 Astra (json-schema)",
+          "Astra 6.3 max (json-schema)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (json-schema)",
+        "displayLabelEn": "GPT-6.3 Astra (json-schema)"
+      },
+      "b": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 19,
+        "acpl": 68.7,
+        "blunders": 1,
+        "aliases": [
+          "GPT-6.3 Astra (text)",
+          "Astra 6.3 max (text)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (text)",
+        "displayLabelEn": "GPT-6.3 Astra (text)"
+      }
+    },
+    {
+      "dir": "runs/20261231-ab-astra63-max-chess-s2-b",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31-ab-format",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "0-1",
+      "finished": true,
+      "termination": "将死",
+      "plies": 138,
+      "openingPlies": 8,
+      "analyzed": true,
+      "modelTags": [
+        "astra"
+      ],
+      "report": "docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md",
+      "w": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 65,
+        "acpl": 32.7,
+        "blunders": 1,
+        "aliases": [
+          "GPT-6.3 Astra (text)",
+          "Astra 6.3 max (text)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (text)",
+        "displayLabelEn": "GPT-6.3 Astra (text)"
+      },
+      "b": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "outputFormat": "json-schema",
+        "plies": 65,
+        "acpl": 23.9,
+        "blunders": 1,
+        "aliases": [
+          "GPT-6.3 Astra (json-schema)",
+          "Astra 6.3 max (json-schema)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (json-schema)",
+        "displayLabelEn": "GPT-6.3 Astra (json-schema)"
+      }
+    },
+    {
+      "dir": "runs/20261231-ab-astra63-max-chess-s2-w",
+      "variant": "chess",
+      "date": "2026-12-31",
+      "batch": "2026-12-31-ab-format",
+      "cat": "h2h",
+      "subcat": "h2h",
+      "protocol": "real",
+      "lang": "en",
+      "sessionMode": "session",
+      "result": "1-0",
+      "finished": true,
+      "termination": "将死",
+      "plies": 125,
+      "openingPlies": 8,
+      "analyzed": true,
+      "modelTags": [
+        "astra"
+      ],
+      "report": "docs/results/ab-astra63-max-json-schema-vs-text-chess-20261231.md",
+      "w": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "outputFormat": "json-schema",
+        "plies": 59,
+        "acpl": 21.7,
+        "blunders": 1,
+        "aliases": [
+          "GPT-6.3 Astra (json-schema)",
+          "Astra 6.3 max (json-schema)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (json-schema)",
+        "displayLabelEn": "GPT-6.3 Astra (json-schema)"
+      },
+      "b": {
+        "raw": "responses:gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
+        "labelZh": "GPT-6.3 Astra",
+        "labelEn": "GPT-6.3 Astra",
+        "short": "gpt-6.3-astra",
+        "effort": "max",
+        "plies": 58,
+        "acpl": 34.8,
+        "blunders": 1,
+        "aliases": [
+          "GPT-6.3 Astra (text)",
+          "Astra 6.3 max (text)"
+        ],
+        "displayLabelZh": "GPT-6.3 Astra (text)",
+        "displayLabelEn": "GPT-6.3 Astra (text)"
+      }
+    },
     {
       "dir": "runs/neon-xhigh-vs-astra63-max-20261231-1",
       "variant": "chess",

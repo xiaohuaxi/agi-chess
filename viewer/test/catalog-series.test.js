@@ -1,5 +1,5 @@
 // 二期新增功能全套测试：
-// 1. build-catalog.mjs --check 零漂移校验、216 盘（213 完赛 + 3 未完探索）/ 番棋金标与负面护栏断言；
+// 1. build-catalog.mjs --check 零漂移校验、220 盘（217 完赛 + 3 未完探索）/ 番棋金标与负面护栏断言；
 // 2. og-card.png 1200×628 尺寸校验；
 // 3. 逐着引擎评分先手视角换算、最佳着（国象 SAN 含升变、中象四字记谱与 WXF）及 24 条实盘 ⚠ 通道告警无损分段；
 // 4. /agi-chess/ 空根子路径下 index / series / catalog 三页互跳、未完局全链路（wide/mobile/compact、中英、静音、多盘无 0 分）、返回状态保活与零横向溢出。
@@ -26,7 +26,7 @@ import { resolveChromium, serve } from '../serve.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-test('build-catalog.mjs：内存重算与入库 catalog-data.json 逐字节一致，216 盘（213 完赛 + 3 未完探索）分类与番棋金标精确匹配', () => {
+test('build-catalog.mjs：内存重算与入库 catalog-data.json 逐字节一致，220 盘（217 完赛 + 3 未完探索）分类与番棋金标精确匹配', () => {
   const checkedIn = readFileSync(join(ROOT, 'viewer', 'lib', 'catalog-data.json'), 'utf8');
   assert.equal(serializeCatalog(), checkedIn, 'catalog-data.json 与现场重算不一致');
 
@@ -34,24 +34,27 @@ test('build-catalog.mjs：内存重算与入库 catalog-data.json 逐字节一�
     cwd: ROOT,
     encoding: 'utf8',
   });
-  assert.match(out, /Catalog check passed: 216 games \(213 finished, 3 unfinished\), 17 symmetric series, 11 exploratory groups/);
+  assert.match(out, /Catalog check passed: 220 games \(217 finished, 3 unfinished\), 17 symmetric series, 12 exploratory groups/);
 
   const data = buildCatalogObject();
   assert.deepEqual(data.counts, {
-    total: 216,
-    finished: 213,
+    total: 220,
+    finished: 217,
     unfinished: 3,
-    chess: 128,
+    chess: 132,
     xiangqi: 88,
-    h2h: 88,
-    h2hFinished: 85,
+    h2h: 92,
+    h2hFinished: 89,
     engine: 128,
     vsEngineOnly: 126,
     vsRandom: 2,
-    analyzed: 215,
+    analyzed: 219,
   });
   assert.equal(data.series.length, 17);
-  assert.equal(data.exploratory.length, 11);
+  assert.equal(data.exploratory.length, 12);
+  const ab = data.exploratory.find((e) => e.id === 'control-ab-astra63-json-schema-ch-20261231');
+  assert.deepEqual([ab.scoreA, ab.scoreB, ab.acplA, ab.acplB, ab.blundersA, ab.blundersB, ab.aFirst.pts, ab.aSecond.pts], [3.5, 0.5, 21.4, 33.2, 4, 5, 2, 1.5]);
+  assert.deepEqual(ab.games.map((g) => g.aSide), ['w', 'b', 'w', 'b']);
   assert.deepEqual(
     data.roundRobin.chess20261119.standings.map((s) => [s.shortLabel, s.pts, s.losses]),
     [['Neon xhigh', 6, 2], ['Astra 6.2 max', 5, 3], ['Carbon high', 1, 7]],
@@ -459,7 +462,7 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
 
     await page.goto(`${base}catalog.html?lang=en`);
     await page.evaluate(() => window.pageReady);
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 216);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 220);
     assert.deepEqual((await collectUiTexts(page)).filter(hasCjk), [], 'catalog-en CJK');
     await checkNoOverflow(page, 'catalog-375');
 
@@ -499,12 +502,14 @@ test('/agi-chess/ 子路径三页全链路：英文零 CJK、手机窄屏零溢�
     assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 22);
     await page.fill('.search-input', 'Opus 5.6');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 15);
+    await page.fill('.search-input', 'json-schema');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 4);
     await page.click('.clear-btn');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 216);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 220);
 
-    // 筛选模型互弈 (88) + 快捷胶囊 Neon (22) + 排序步数最多
+    // 筛选模型互弈 (92) + 快捷胶囊 Neon (22) + 排序步数最多
     await page.click('.filter-row .pill-group:nth-child(2) .f-pill[data-val="h2h"]');
-    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 88);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 92);
     await page.click('.model-pill[data-val="neon"]');
     assert.equal(await page.evaluate(() => document.querySelectorAll('.cat-row').length), 22);
     await page.selectOption('.sort-select', 'longest');
@@ -802,8 +807,12 @@ test('未完探索局端到端：wide/mobile/compact 双语末步横幅、Eval �
             }));
             return { dirs, unfRows };
           });
-          // 2026-12-31 的 8 盘完赛全部排在 neon-xhigh-vs-opus56-max-20261231-1 前面
-          assert.deepEqual(catOrder.dirs.slice(0, 9), [
+          // 2026-12-31 的 12 盘完赛（4 盘输出格式 A/B 对照 + 8 盘正式番棋）全部排在 neon-xhigh-vs-opus56-max-20261231-1 前面
+          assert.deepEqual(catOrder.dirs.slice(0, 13), [
+            'runs/20261231-ab-astra63-max-chess-s1-b',
+            'runs/20261231-ab-astra63-max-chess-s1-w',
+            'runs/20261231-ab-astra63-max-chess-s2-b',
+            'runs/20261231-ab-astra63-max-chess-s2-w',
             'runs/neon-xhigh-vs-astra63-max-20261231-1',
             'runs/neon-xhigh-vs-astra63-max-20261231-2',
             'runs/neon-xhigh-vs-astra63-max-20261231-3',
@@ -815,7 +824,7 @@ test('未完探索局端到端：wide/mobile/compact 双语末步横幅、Eval �
             'runs/neon-xhigh-vs-opus56-max-20261231-1',
           ]);
           // 2026-12-30 的 8 盘完赛全部排在 2 盘 opus56-max-vs-astra63-max-20261230-* 前面
-          assert.deepEqual(catOrder.dirs.slice(17, 19), [
+          assert.deepEqual(catOrder.dirs.slice(21, 23), [
             'runs/opus56-max-vs-astra63-max-20261230-1',
             'runs/opus56-max-vs-astra63-max-20261230-2',
           ]);
@@ -842,7 +851,7 @@ test('未完探索局端到端：wide/mobile/compact 双语末步横幅、Eval �
           if (lang === 'en') assert.deepEqual((await collectUiTexts(page)).filter(hasCjk), [], 'catalog batch EN CJK');
         }
 
-        // 4) series.html：折叠探索区 2 组未完探索显示「未完 · 不计比分 / Unfinished · No score」且无连播整组按钮
+        // 4) series.html：折叠探索区首位为输出格式 A/B 对照（3.5 : 0.5 + 连播整组），其后 2 组未完探索显示「未完 · 不计比分 / Unfinished · No score」且无连播整组按钮
         for (const lang of ['zh', 'en']) {
           const lq = lang === 'en' ? '?lang=en' : '';
           await page.goto(`${base}series.html${lq}`);
@@ -850,7 +859,7 @@ test('未完探索局端到端：wide/mobile/compact 双语末步横幅、Eval �
           await page.click('details.exp-details > summary');
           const expInfo = await page.evaluate(() => {
             const rows = [...document.querySelectorAll('.exp-row')];
-            return rows.slice(0, 2).map((row) => ({
+            return rows.slice(0, 3).map((row) => ({
               score: row.querySelector('.exp-score')?.textContent || '',
               scoreUnf: row.querySelector('.exp-score')?.classList.contains('unfinished') || false,
               playBtns: row.querySelectorAll('a.btn-play').length,
@@ -858,6 +867,12 @@ test('未完探索局端到端：wide/mobile/compact 双语末步横幅、Eval �
             }));
           });
           assert.deepEqual(expInfo, [
+            {
+              score: '3.5 : 0.5',
+              scoreUnf: false,
+              playBtns: 1,
+              pills: ['G1', 'G2', 'G3', 'G4'],
+            },
             {
               score: lang === 'en' ? 'Unfinished · No score' : '未完 · 不计比分',
               scoreUnf: true,
@@ -873,6 +888,25 @@ test('未完探索局端到端：wide/mobile/compact 双语末步横幅、Eval �
           ]);
           if (lang === 'en') assert.deepEqual((await collectUiTexts(page)).filter(hasCjk), [], 'series unfinished EN CJK');
         }
+
+        // 4b) A/B 对照组端到端核验：单盘棋手条区分 (json-schema) vs (text)，4 盘总比分页正确拆出 3.5 : 0.5
+        const abFiles = [
+          'runs/20261231-ab-astra63-max-chess-s1-w',
+          'runs/20261231-ab-astra63-max-chess-s1-b',
+          'runs/20261231-ab-astra63-max-chess-s2-w',
+          'runs/20261231-ab-astra63-max-chess-s2-b',
+        ].join(',');
+        await page.goto(`${base}?layout=compact&files=${abFiles}&summary=1&lang=en`);
+        await page.evaluate(() => window.viewer.ready);
+        const abSum = await page.evaluate(() => ({
+          nums: [...document.querySelectorAll('#summary .bc-sum-num')].map((e) => e.textContent),
+          players: [...document.querySelectorAll('#summary .bc-sum-pname')].map((e) => e.textContent),
+        }));
+        assert.deepEqual(abSum, {
+          nums: ['3.5', '0.5'],
+          players: ['GPT-6.3 Astra (json-schema)', 'GPT-6.3 Astra (text)'],
+        });
+        assert.deepEqual((await collectUiTexts(page)).filter(hasCjk), [], 'ab summary EN CJK');
 
         // 5) 零步未完局在末步态（ply=0 且 steps.length=0）侧栏渲染 .n-final，常规非零步开局（ply=0 且 steps.length>0）行为零改动
         const zeroPlyPgn = [
