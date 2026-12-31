@@ -22,7 +22,7 @@ GPT 是 codex exec resume，DeepSeek 是脚本自己回放历史正文，Gemini 
 import hashlib, importlib.util, json, math, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile
 from functools import lru_cache
 
-from . import claude_cli
+from . import claude_cli, memory
 
 _REPO_SCRIPT = pathlib.Path(__file__).resolve().parents[1] / '.agents' / 'skills' / 'llm-chat' / 'scripts' / 'llm_chat.py'
 _USER_SCRIPT = pathlib.Path.home() / '.claude' / 'skills' / 'llm-chat' / 'scripts' / 'llm_chat.py'
@@ -150,14 +150,15 @@ def model_id(kind, model, slugs=None):
 
 
 def command(model, effort, system=None, session=None, timeout=claude_cli.TIMEOUT, drop_thinking=False,
-            sessions_dir=None, accept_recovered=False, session_id=None, expected_turn=None):
+            sessions_dir=None, accept_recovered=False, session_id=None, expected_turn=None, json_schema=None):
     """一次调用的命令。第一次调用给 system（新会话），续接给 session；两个都不给不行。
     drop_thinking：续接时不带此前几轮的思考。llm-chat 在会话首轮定下、存进会话，之后省略即沿用（中途加上会报错），
     所以只在新会话那次传；续接轮不传。
     sessions_dir：会话记录放哪（llm-chat --sessions-dir）；None 用 llm-chat 默认位置（旧盘）。
     accept_recovered：agy 报非 SUCCESS 但结果里已有本轮答复时接受并标 recovered（llm-chat --accept-recovered，只限 agy）。
     session_id：新会话预分配的 UUID，或 responses 续接时锁内校验的底层 responses_session_id（llm-chat --session-id）。
-    expected_turn：预期 1-based 轮次（llm-chat --expected-turn，只限 responses），锁内强校验防迟到进程错位。"""
+    expected_turn：预期 1-based 轮次（llm-chat --expected-turn，只限 responses），锁内强校验防迟到进程错位。
+    json_schema：严格 JSON Schema（dict 或 JSON 串；llm-chat --json-schema，只限 responses，每轮显式传）。"""
     is_responses = model.strip().lower().startswith('responses:')
     cmd = [sys.executable, SCRIPT, '-m', model, '--effort', effort, '--timeout', str(timeout)]
     if sessions_dir:
@@ -166,6 +167,10 @@ def command(model, effort, system=None, session=None, timeout=claude_cli.TIMEOUT
         cmd += ['--accept-recovered']
     if expected_turn is not None and is_responses:
         cmd += ['--expected-turn', str(expected_turn)]
+    if json_schema is not None:
+        schema_arg = (json.dumps(json_schema, ensure_ascii=False, separators=(',', ':'))
+                      if isinstance(json_schema, dict) else str(json_schema))
+        cmd += ['--json-schema', schema_arg]
     if session:
         cmd += ['--session', session]
         if session_id and is_responses:
@@ -177,9 +182,10 @@ def command(model, effort, system=None, session=None, timeout=claude_cli.TIMEOUT
     return cmd + (['--drop-thinking'] if drop_thinking else []) + ['--system', system]
 
 
-def shown(model, effort, drop_thinking=False):
-    return 'python3 %s -m %s --effort %s [%s--system <系统提示> | --session <会话>] < <用户提示>' % (
-        SCRIPT, model, effort, '--drop-thinking ' if drop_thinking else '')
+def shown(model, effort, drop_thinking=False, json_schema=False):
+    return 'python3 %s -m %s --effort %s %s[%s--system <系统提示> | --session <会话>] < <用户提示>' % (
+        SCRIPT, model, effort, '--json-schema <schema> ' if json_schema else '',
+        '--drop-thinking ' if drop_thinking else '')
 
 
 def run(cmd, prompt, cwd, env, timeout):
@@ -522,6 +528,14 @@ def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=N
             raise ConfigError(str(e)) from e
         if previous_cfg is not None and previous_cfg.get('responses_executor_sha256') != responses_digest:
             raise ConfigError('Responses 执行器已变更，续跑请恢复原来的 %s 设置' % RESPONSES_EXECUTOR_ENV)
+    for side, spec in players.items():
+        kind = spec.partition(':')[0]
+        if kind in KINDS and kind != 'responses' and memory.is_json_schema((sides or {}).get(side)):
+            err = ConfigError('output_format=json-schema 仅支持 responses: 棋手，不支持 %s（%s）' % (kind, spec))
+            if not has_responses:
+                raise err
+            if first_fatal is None:
+                first_fatal = err
     if any(spec.startswith('claude:') for spec in players.values()):
         try:
             if claude_cli.EXECUTOR_ENV in os.environ:

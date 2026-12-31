@@ -144,6 +144,8 @@ def move_meta(recs):
       calls：调用次数；illegal / flagged / empty：非法、被拦、空回复次数（取 move.stat，和统计口径一致）；
       why：落定那次回复里着法前面的文字（棋手自己写的说明文字，memory.extract_reason），没有为 None；
       dropped：开了去掉思考的一方，本步各次调用 llm-chat 报的 thinking_dropped 之和（没开的不给这一项）。"""
+    cfg = next((r.get('cfg') for r in recs if r.get('type') == 'config'), None)
+    sides = (cfg.get('sides') or {}) if isinstance(cfg, dict) else {}
     moves = {r['ply']: r for r in recs if r.get('type') == 'move' and not r.get('opening')}
     out = {}
     for r in recs:
@@ -158,7 +160,15 @@ def move_meta(recs):
         if 'thinking_dropped' in r:
             m['dropped'] = (m.get('dropped') or 0) + (r['thinking_dropped'] or 0)
         if r.get('legal') and r.get('move') == mv.get('move'):
-            m['why'] = memory.extract_reason(r.get('reply'))
+            if 'rationale' in r:
+                m['why'] = r['rationale']
+            else:
+                sc = sides.get(r['side'])
+                if memory.is_json(sc):
+                    parsed = memory.parse_json_reply(r.get('reply'), sc)
+                    m['why'] = parsed['rationale'] if parsed['ok'] else None
+                else:
+                    m['why'] = memory.extract_reason(r.get('reply'))
         u, known = r.get('usage') or {}, _known(r)
         for k in META_KEYS:
             if m[k] is not None:
@@ -309,6 +319,18 @@ def efforts(cfg):
         sc = (cfg.get('sides') or {}).get(side) or {}
         if sc.get('effort') and player_kind(str(cfg['players'][side])) in MODEL_KINDS:
             out[side] = sc['effort']
+    return out
+
+
+def output_formats(cfg):
+    """{方: 输出格式}，仅给非默认 text 的模型棋手（写进 WhiteOutputFormat / RedOutputFormat / BlackOutputFormat）。"""
+    from .runner import MODEL_KINDS, player_kind
+    out = {}
+    for side in 'wb':
+        sc = (cfg.get('sides') or {}).get(side) or {}
+        fmt = memory.output_format(sc)
+        if fmt != 'text' and player_kind(str(cfg['players'][side])) in MODEL_KINDS:
+            out[side] = fmt
     return out
 
 

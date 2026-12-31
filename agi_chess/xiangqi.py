@@ -404,6 +404,15 @@ def cn_key(text):
     return ''.join(_DIG.get(c, c) for c in t)
 
 
+_STRICT_ICCS = re.compile(r'^[a-i][0-9][a-i][0-9]\Z')
+
+
+def _cn_key_strict(text):
+    """严格中文纵线记谱归一：仅统一繁简字与数字写法，不剥离空白、括号或 markdown 符号。"""
+    t = text.translate(_UNIFY)
+    return ''.join(_DIG.get(c, c) for c in t)
+
+
 def check_iccs(fen, mv):
     board, stm = board_of(fen)
     fr, to = mv[:2], mv[2:]
@@ -436,12 +445,38 @@ def resolve(fen, text):
     return None, '既不是 ICCS 坐标，也对不上任何一步合法着法的中文记谱'
 
 
+def resolve_strict(fen, text, allow_cn=True):
+    """严格整串解析（供 JSON 输出格式使用）：先 .strip()，不剥 markdown、不前缀吞尾噪。
+    接受严格 4 字符 ICCS（^[a-i][0-9][a-i][0-9]$）；allow_cn=True（zh）时另认精确整串中文纵线记谱。"""
+    if text is None:
+        return None, '回复里没有找到着法'
+    t = text.strip()
+    if _STRICT_ICCS.fullmatch(t):
+        return check_iccs(fen, t)
+    if allow_cn and t:
+        key = _cn_key_strict(t)
+        table = {_cn_key_strict(notation(fen, mv)): mv for mv in legal_fen(fen)}
+        if key in table:
+            return table[key], None
+        return None, '既不是 ICCS 坐标，也对不上任何一步合法着法的中文记谱'
+    return None, '既不是 ICCS 坐标（如 h2e2）'
+
+
 def parse(st, text):
     """约定的解析函数：(着法或 None, 不合法原因或 None)。禁着（长将长捉）由循环按 banned() 另查。"""
     fen = st['fens'][-1]
     mv, why = resolve(fen, text)
     if mv and not why and mv not in legal_fen(fen):
         why = '走完自己的帅（将）被将军或照面'   # violation 查不出的兜底
+    return mv, why
+
+
+def parse_strict(st, text, sc=None):
+    """严格整串着法解析（供 JSON 输出格式使用）：en 下只认严格 ICCS，zh 下另认精确整串中文纵线记谱。"""
+    fen = st['fens'][-1]
+    mv, why = resolve_strict(fen, text, allow_cn=not memory.en(sc))
+    if mv and not why and mv not in legal_fen(fen):
+        why = '走完自己的帅（将）被将军或照面'
     return mv, why
 
 
@@ -764,7 +799,14 @@ def system_real(side, sc, memory_text):
              memory_text]
         if sc['selfcheck'] == 'on':
             s.append(SELFCHECK_EN)
-        s.append('Response format: ' + memory.answer_lead(sc) + 'using ICCS coordinates (e.g. Move: h2e2).')
+        if memory.is_json(sc):
+            s.append(memory.json_format_prompt(
+                sc,
+                'your move only, using ICCS coordinates from origin to destination (e.g. h2e2), with no extra words',
+                'h2e2',
+            ))
+        else:
+            s.append('Response format: ' + memory.answer_lead(sc) + 'using ICCS coordinates (e.g. Move: h2e2).')
         return '\n\n'.join(s)
     s = ['你在下一盘中国象棋，执%s。对手是另一位棋手。目标是赢棋。' % SIDES[side],
          '规则按标准中国象棋：将死或困毙对方为胜；不许长将、长捉，走出这类着法按不合法退回；同一局面出现三次且不属于长将、'
@@ -774,10 +816,17 @@ def system_real(side, sc, memory_text):
          memory_text]
     if sc['selfcheck'] == 'on':
         s.append(SELFCHECK)
-    s.append('回答格式：' + memory.answer_lead(sc) + '用 ICCS 坐标（例如 着法: h2e2），'
-             '也可以用中文记谱（例如 着法: 炮二平五）。')
-    if sc.get('threats') == 'on':
-        s.append(THREATS_ASK)
+    if memory.is_json(sc):
+        s.append(memory.json_format_prompt(
+            sc,
+            '只写你的着法，用 ICCS 坐标（例如 h2e2），也可以用中文纵线记谱（例如 炮二平五），不要夹带其他文字',
+            'h2e2',
+        ))
+    else:
+        s.append('回答格式：' + memory.answer_lead(sc) + '用 ICCS 坐标（例如 着法: h2e2），'
+                 '也可以用中文记谱（例如 着法: 炮二平五）。')
+        if sc.get('threats') == 'on':
+            s.append(THREATS_ASK)
     return '\n\n'.join(s)
 
 
@@ -862,9 +911,11 @@ def pgn(st, cfg, end, meta, unfinished_reason=None):
         res = '1-0' if end['winner'] == 'w' else '0-1' if end['winner'] == 'b' else '1/2-1/2'
         termination = end['reason']
     eff = records.efforts(cfg)
+    fmts = records.output_formats(cfg)
     tags = [('Game', 'Chinese Chess'), ('Event', 'agi-chess %s' % cfg['tag']),
             ('Red', cfg['players']['w']), ('Black', cfg['players']['b'])]
     tags += [(('RedEffort' if side == 'w' else 'BlackEffort'), eff[side]) for side in 'wb' if side in eff]
+    tags += [(('RedOutputFormat' if side == 'w' else 'BlackOutputFormat'), fmts[side]) for side in 'wb' if side in fmts]
     tags += [('Result', res), ('Termination', termination)]
     toks = []
     for i, mv in enumerate(st['moves']):

@@ -442,7 +442,8 @@ def retry_event(blockers, kind='retry_uncertain', cfg=None, rollout=None, respon
                 and isinstance(resp_sid, str) and resp_sid and _pos_int(exp_turn)):
             return None
         if fail is not None:
-            if fail.get('timeout') or _responses_fail_committed(fail, exp_turn):
+            if (fail.get('timeout') or _responses_fail_committed(fail, exp_turn)
+                    or fail.get('failure_class') == 'schema_violation'):
                 return None
             evidence = '\n'.join(str(fail.get(k) or '') for k in ('stdout', 'stderr'))
             if (claude_cli.tool_error_text(evidence) or claude_cli.refusal_text(evidence)
@@ -772,6 +773,10 @@ def model_turn(ctx, side, moves, ban):
     external_claude = kind == 'claude' and cfg.get('claude_executor_sha256')
     drop = via_chat and sc.get('drop_thinking') == 'on'     # 旧记录没有这一项，按关
     real = memory.real(sc)
+    json_mode = memory.is_json(sc)
+    json_schema_mode = memory.is_json_schema(sc)
+    if json_schema_mode and (not via_chat or kind != 'responses'):
+        raise chat.ConfigError('output_format=json-schema 仅支持通过 llm-chat 调用的 responses: 棋手')
     codex = kind in codex_cli.KINDS and not via_chat
     if codex and mem == 'session':
         raise SystemExit('%s 棋手只支持无状态（stateless / notes），不支持 session' % kind)
@@ -814,7 +819,8 @@ def model_turn(ctx, side, moves, ban):
                                cfg.get('timeout') or claude_cli.TIMEOUT, drop_thinking=drop and not cmd_session,
                                sessions_dir=ctx.get('chat_sessions'), accept_recovered=bool(cfg.get('agy_recover')),
                                session_id=resp_sid if (kind == 'responses' and cmd_session) else pre_sid,
-                               expected_turn=expected_turn)
+                               expected_turn=expected_turn,
+                               json_schema=memory.json_schema_for(sc) if json_schema_mode else None)
         elif codex:
             new, sid = False, None
             files = codex_cli.prepare(kind, model, sc['effort'], system, ctx['cwd'])
@@ -1053,31 +1059,70 @@ def model_turn(ctx, side, moves, ban):
             redo = True
             continue
         redo = False
-        text = memory.extract_move(reply, loose=real)
-        mv, why = G.parse(st, text)
-        if mv and not why and mv in ban:
-            why = ban[mv]
-        fb = G.feedback(text, why) if real and why else None      # 新协议下告诉棋手的原因类别（memory.FEEDBACK）
+        fenced = False
+        rationale = None
+        if json_mode:
+            parsed = memory.parse_json_reply(reply, sc)
+            if parsed.get('channel_error') == 'fenced_json_schema':
+                # 原生 json-schema 约束下出现代码围栏属于通道契约异常：不记 attempt(legal=False)、不扣重试次数、
+                # 不判负、不自动重发；写入 call_fail 保留原始回复证据并立即停盘核查。
+                fail_rec = {'type': 'call_fail', 'ply': ply, 'side': side, 'attempt': k + 1, **extra,
+                            **ctx.get('tags', {}), 'provider': kind, 'session': sid,
+                            'outcome': 'uncertain', 'failure_class': 'schema_violation',
+                            'channel_error': parsed['channel_error'], 'reply': reply,
+                            'stdout': '', 'stderr': parsed['error'], 'rc': 0, 'timeout': False, 'next_wait': None}
+                if kind == 'responses':
+                    fail_rec['session_committed'] = True
+                    if expected_turn is not None:
+                        fail_rec['committed_turn'] = expected_turn
+                    if resp_sid:
+                        fail_rec['session_id'] = resp_sid
+                ctx['uncertain'] = fail_rec
+                log(ctx, fail_rec)
+                raise Paused('第 %d 个半回合%s（json-schema）返回代码围栏，违反通道约束；已保留原始回复，暂停核查' % (
+                    ply, G.SIDES[side]))
+            if not parsed['ok']:
+                text, mv, why, fb, note = None, None, parsed['error'], 'invalid_json', None
+            else:
+                text = parsed['move_text']
+                rationale = parsed['rationale']
+                fenced = parsed['fenced']
+                note = parsed['note'] if mem == 'notes' else None
+                mv, why = G.parse_strict(st, text, sc)
+                if mv and not why and mv in ban:
+                    why = ban[mv]
+                fb = G.feedback(text, why) if why else None
+        else:
+            text = memory.extract_move(reply, loose=real)
+            mv, why = G.parse(st, text)
+            if mv and not why and mv in ban:
+                why = ban[mv]
+            fb = G.feedback(text, why) if real and why else None      # 新协议下告诉棋手的原因类别（memory.FEEDBACK）
+            note = memory.extract_note(reply) if mem == 'notes' else None
         recovered = (d.get('meta') or {}).get('recovered') if via_chat else None
         if recovered:
             extra['recovered'] = recovered
             print('  ！%s 的 agy 调用报 %s，但结果里已有本轮答复，按 recovered 采用（未重发）' % (
                 G.SIDES[side], recovered.get('status')), flush=True)
-            if fb in ('no_move', 'unreadable'):
+            if fb in ('no_move', 'unreadable', 'invalid_json'):
                 # 中断后取回的答复里读不出着法，可能是被截断的半截答复：不当非法、不判负、不自动重发，按结果不确定停下
                 # （resume --retry-uncertain 可显式授权重发）。读得出但不合法的，照常算一次非法。
                 log(ctx, {'type': 'call_fail', 'ply': ply, 'side': side, 'attempt': k + 1, **extra,
                           'outcome': 'uncertain', 'failure_class': 'transport', 'recovered_reply': reply,
                           'stdout': '', 'stderr': '', 'rc': 0, 'timeout': False, 'next_wait': None})
                 raise Paused('第 %d 个半回合%s中断后取回的答复里读不出着法，结果不确定' % (ply, G.SIDES[side]))
-        note = memory.extract_note(reply) if mem == 'notes' else None
         rs = G.recite_score(st, reply) if sc['recite'] == 'on' else None
         if rs:
             stat.setdefault('recite', []).append(rs)
-        log(ctx, {'type': 'attempt', 'ply': ply, 'side': side, 'try': k + 1, 'player': cfg['players'][side],
-                  'session': sid, 'prompt': prompt, 'reply': reply, 'move_text': text, 'move': mv,
-                  'legal': why is None, 'reason': why, 'feedback': fb, 'note': note, 'recite': rs, 'transcript_flags': transcript,
-                  'usage': u, 'elapsed': round(dt, 1), 'claude': d, **extra})
+        att = {'type': 'attempt', 'ply': ply, 'side': side, 'try': k + 1, 'player': cfg['players'][side],
+               'session': sid, 'prompt': prompt, 'reply': reply, 'move_text': text, 'move': mv,
+               'legal': why is None, 'reason': why, 'feedback': fb, 'note': note, 'recite': rs,
+               'transcript_flags': transcript, 'usage': u, 'elapsed': round(dt, 1), 'claude': d, **extra}
+        if json_mode:
+            att['rationale'] = rationale
+            if fenced:
+                att['fenced'] = True
+        log(ctx, att)
         if extra.get('call_id'):
             ctx.pop('uncertain', None)
         print('  %s 第 %d 次：%s → %s%s（%.0fs，输出 %d tok，思考 %d，$%.3f）' % (

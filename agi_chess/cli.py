@@ -64,7 +64,8 @@ RUNS = ROOT / 'runs'
 GAMES = {'xiangqi': 'agi_chess.xiangqi', 'chess': 'agi_chess.chess_'}
 EFFORTS = ('low', 'medium', 'high', 'xhigh', 'max')
 SIDE_KEYS = {'effort': str, 'memory': str, 'show': str, 'view': str, 'history': int, 'legal': str, 'selfcheck': str,
-             'recite': str, 'notes_keep': int, 'session_view': str, 'reason': str, 'drop_thinking': str, 'lang': str}
+             'recite': str, 'notes_keep': int, 'session_view': str, 'reason': str, 'drop_thinking': str, 'lang': str,
+             'output_format': str}
 
 
 def game_module(name):
@@ -129,10 +130,16 @@ def side_cfg(a, G, overrides, max_plies):
         sc['lang'] = sc['lang'] or 'en'
         if sc['lang'] not in memory.LANGS:
             raise SystemExit('lang 只能是 %s，收到 %r' % ('/'.join(memory.LANGS), sc['lang']))
+        if sc['output_format'] is None:
+            sc['output_format'] = 'text'
+        if sc['output_format'] not in memory.OUTPUT_FORMATS:
+            raise SystemExit('output_format 只能是 %s，收到 %r' % ('/'.join(memory.OUTPUT_FORMATS), sc['output_format']))
         if sc['recite'] == 'on' and sc['lang'] == 'en':
             raise SystemExit('recite=on 仅在中文提示（--lang zh）下可用')
+        if sc['recite'] == 'on' and memory.is_json(sc):
+            raise SystemExit('recite=on 仅在 text 输出格式下可用')
     else:
-        for k in ('reason', 'drop_thinking', 'lang'):     # 旧协议的 config 里没有这三项，保持逐字不变
+        for k in ('reason', 'drop_thinking', 'lang', 'output_format'):     # 旧协议的 config 里没有这四项，保持逐字不变
             if sc.pop(k) is not None:
                 raise SystemExit('%s 只在 real 协议下可用' % k)
     return sc
@@ -204,7 +211,15 @@ def build_cfg(a):
     for side, spec in players.items():
         kind, _, name = spec.partition(':')
         chat.check_effort(kind, name, sides[side]['effort'], side)
-    executors = {} if a.dry_run else (chat.preflight(players, via_chat=a.protocol == 'real', sides=sides) or {})
+    if a.dry_run:
+        for s in 'wb':
+            kind = runner.player_kind(players[s])
+            if memory.is_json_schema(sides[s]) and kind in runner.MODEL_KINDS and kind != 'responses':
+                raise chat.ConfigError('output_format=json-schema 仅支持 responses: 棋手，不支持 %s（%s）' % (
+                    kind, players[s]))
+        executors = {}
+    else:
+        executors = chat.preflight(players, via_chat=a.protocol == 'real', sides=sides) or {}
     margin = cap_margin(a, players)
     if margin:
         for s in 'wb':
@@ -245,7 +260,8 @@ def build_cfg(a):
                 raise SystemExit('--agy-retries 不能是负数')
             cfg['agy_retries'] = a.agy_retries
             cfg['agy_recover'] = True
-        cfg['commands'] = {s: chat.shown(cfg['models'][s], sides[s]['effort'], sides[s]['drop_thinking'] == 'on')
+        cfg['commands'] = {s: chat.shown(cfg['models'][s], sides[s]['effort'], sides[s]['drop_thinking'] == 'on',
+                                         json_schema=memory.is_json_schema(sides[s]))
                            for s in models}
     else:
         cfg['commands'] = {s: claude_cli.shown(claude_cli.command(players[s].split(':', 1)[1], sides[s]['effort'], '-'))
@@ -361,6 +377,12 @@ def cmd_play(a):
         what = '随机开局 %d 个半回合之后' % len(cfg['opening']['moves']) if cfg.get('opening') else '开局'
         print('== %s，%s第一步的用户提示（%s）==\n%s' % (what, G.SIDES[side], cfg['players'][side],
                                                G.render(ctx['st'], sc) + '\n\n' + memory.ask(sc)))
+        if cfg['sides']['w'] != cfg['sides']['b']:
+            other_side = runner.other(side)
+            other_sc = cfg['sides'][other_side]
+            print('\n== %s，%s用户提示格式预览（同当前%s局面，%s）==\n%s' % (
+                what, G.SIDES[other_side], G.SIDES[side], cfg['players'][other_side],
+                G.render(ctx['st'], other_sc) + '\n\n' + memory.ask(other_sc)))
         return 0
     if not a.tag:
         raise SystemExit('要 --tag')
@@ -655,6 +677,9 @@ def main(argv=None):
     p.add_argument('--notes-keep', dest='notes_keep', type=int, default=1)
     p.add_argument('--session-view', dest='session_view', default='full')
     p.add_argument('--lang', default=None, help='提示词语言（只在 real 下）：en（默认，英文提示）或 zh（保留旧中文提示）')
+    p.add_argument('--output-format', dest='output_format', choices=memory.OUTPUT_FORMATS, default=None,
+                   help='回复输出格式（只在 real 下）：text（默认）/ json（Prompt 级严格 JSON）/ '
+                        'json-schema（原生严格 JSON Schema，仅支持 responses: 棋手）；单方覆盖用 --w / --b output_format=...')
     p.add_argument('--reason', default=None, help='plain（默认）：着法之前写出说明（en 为客观第三人称局面短评，zh 为原中文写理由）；'
                    'brief：同上但更简短；off：只需给出着法；detailed：写详细说明，已弃用（易被安全防护拦下），只为复现保留')
     p.add_argument('--drop-thinking', dest='drop_thinking', default=None,

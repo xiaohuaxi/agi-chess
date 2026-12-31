@@ -37,7 +37,7 @@
 """
 import argparse, json, math, os, re, statistics, sys
 
-from . import opening, records
+from . import memory, opening, records, runner
 from .cli import game_module
 from .engine import Engine
 
@@ -383,7 +383,7 @@ def table_rows(run_dirs, depth=None, force=False, log=print):
         summ = analyse_run(d, depth, force, log)
         end, done = end_of(recs)
         for side in 'wb':
-            if not str(cfg['players'][side]).startswith('claude'):
+            if runner.player_kind(str(cfg['players'][side])) not in runner.MODEL_KINDS:
                 continue
             opp = 'b' if side == 'w' else 'w'
             sc = cfg['sides'][side]
@@ -395,7 +395,8 @@ def table_rows(run_dirs, depth=None, force=False, log=print):
                 reason = end['reason']
             row = {'run': os.path.basename(os.path.normpath(d)), 'game': cfg['game'], 'side': side,
                    'player': cfg['players'][side], 'opponent': cfg['players'][opp],
-                   'memory': sc.get('memory'), 'effort': sc.get('effort'), 'finished': done,
+                   'memory': sc.get('memory'), 'effort': sc.get('effort'),
+                   'output_format': memory.output_format(sc), 'finished': done,
                    'result': result, 'reason': reason, 'plies': a['plies'], 'undecided': a['undecided'],
                    'blunders': a['blunders'], 'blunder_rate': a['blunder_rate'], 'mistakes': a['mistakes'],
                    'events': a['events'], 'acpl': a['acpl'],
@@ -415,13 +416,13 @@ GAME_ZH = {'chess': '国际象棋', 'xiangqi': '中国象棋'}
 
 
 def markdown(rows):
-    head = ['盘', '棋种', '模型方', '对手', 'memory', 'effort', '结果', '终局原因', '半回合', '大失误（率）', '失误',
+    head = ['盘', '棋种', '模型方', '对手', 'memory', 'effort', 'output_format', '结果', '终局原因', '半回合', '大失误（率）', '失误',
             '件数', 'ACPL', 'lichess 大失误', '非法', '退回', '拦截', '空回复', '每步输入中位', '缓存读中位',
             '输出中位', '思考中位', '输入 前/中/后', '花费 $', '用时 分']
     lines = ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)]
     for r in rows:
         cells = [r['run'], GAME_ZH.get(r['game'], r['game']), '%s %s' % (r['side'], r['player']), r['opponent'],
-                 r['memory'], r['effort'], r['result'], r['reason'].replace('|', '/'), r['plies'],
+                 r['memory'], r['effort'], r.get('output_format') or 'text', r['result'], r['reason'].replace('|', '/'), r['plies'],
                  '%d（%s，分母 %d）' % (r['blunders'], _f(r['blunder_rate'] if r['blunder_rate'] is None
                                                   else 100 * r['blunder_rate'], '%.0f%%'), r['undecided']),
                  r['mistakes'], r['events'], _f(r['acpl']), _f(r['lichess_blunders']), r['illegal'], r['retries'],

@@ -112,6 +112,10 @@ def batch_meta(a):
         eff_global = g_lang or 'en'
         if (has_model or g_lang is not None) and eff_global != 'zh':
             meta['lang'] = eff_global
+        g_fmt = getattr(a, 'output_format', None)
+        eff_fmt = g_fmt or 'text'
+        if (has_model or g_fmt is not None) and eff_fmt != 'text':
+            meta['output_format'] = eff_fmt
     if show not in (None, 'all') and a.player.startswith('claude:'):
         meta['show'] = show
     return meta
@@ -188,6 +192,8 @@ def play_cmd(a, gdir, opp, seed, side):
            '--seed', str(seed), '--stop-file', os.path.join(os.path.dirname(gdir), STOP)]
     if getattr(a, 'lang', None):
         cmd += ['--lang', a.lang]
+    if getattr(a, 'output_format', None):
+        cmd += ['--output-format', a.output_format]
     for kv in a.set or []:
         cmd += ['--' + side, kv]
     n = opening.parse_mode(a.opening)
@@ -355,6 +361,9 @@ def cmd_run(a):
         k, sep, _ = kv.partition('=')
         if not sep or k not in cli.SIDE_KEYS:
             raise SystemExit('--set 写成 变量=值，变量是 %s 之一：%r' % ('/'.join(cli.SIDE_KEYS), kv))
+    fmt_sets = [kv for kv in a.set or [] if kv.partition('=')[0] == 'output_format']
+    if len(fmt_sets) > 1:
+        raise SystemExit('--set output_format 只能指定一次，收到重复项：%s' % ', '.join(fmt_sets))
     set_kv = dict(x.split('=', 1) for x in a.set or [] if '=' in x)
     g_lang, s_lang = getattr(a, 'lang', None), set_kv.get('lang')
     if a.protocol == 'legacy' and (g_lang is not None or s_lang is not None):
@@ -362,8 +371,18 @@ def cmd_run(a):
     for lv in (g_lang, s_lang):
         if lv is not None and lv not in cli.memory.LANGS:
             raise SystemExit('lang 只能是 %s，收到 %r' % ('/'.join(cli.memory.LANGS), lv))
+    g_fmt, s_fmt = getattr(a, 'output_format', None), set_kv.get('output_format')
+    if a.protocol == 'legacy' and (g_fmt is not None or s_fmt is not None):
+        raise SystemExit('output_format 只在 real 协议下可用')
+    for fv in (g_fmt, s_fmt):
+        if fv is not None and fv not in cli.memory.OUTPUT_FORMATS:
+            raise SystemExit('output_format 只能是 %s，收到 %r' % ('/'.join(cli.memory.OUTPUT_FORMATS), fv))
+    eff_player_fmt = s_fmt or g_fmt or 'text'
+    eff_opp_fmt = g_fmt or 'text'
     if a.protocol == 'real' and (s_lang or g_lang or 'en') == 'en' and set_kv.get('recite') == 'on':
         raise SystemExit('recite=on 仅在中文提示（--lang zh）下可用')
+    if a.protocol == 'real' and set_kv.get('recite') == 'on' and eff_player_fmt != 'text':
+        raise SystemExit('recite=on 仅在 text 输出格式下可用')
     player_effort = a.effort
     for kv in a.set or []:
         if kv.startswith('effort='):
@@ -371,8 +390,12 @@ def cmd_run(a):
     for spec, effort in [(a.player, player_effort), *((o, a.effort) for o in opps)]:
         kind, _, name = spec.partition(':')
         cli.chat.check_effort(kind, name, effort, 'w / --b（batch 我方用 --set）')
-    preflight_sides = {0: {**set_kv, 'effort': player_effort},
-                       **{i: {'effort': a.effort} for i in range(1, len(opps) + 1)}}
+    player_pf = {**set_kv, 'effort': player_effort}
+    opp_pf = {'effort': a.effort}
+    if a.protocol == 'real':
+        player_pf['output_format'] = eff_player_fmt
+        opp_pf['output_format'] = eff_opp_fmt
+    preflight_sides = {0: player_pf, **{i: dict(opp_pf) for i in range(1, len(opps) + 1)}}
     executors = cli.chat.preflight(dict(enumerate([a.player, *opps])), via_chat=a.protocol == 'real',
                                    sides=preflight_sides) or {}
     seeds = parse_seeds(a.seeds)
@@ -624,6 +647,8 @@ def main(argv=None):
     p.add_argument('--protocol', choices=('real', 'legacy'), default='real', help='同 play 的 --protocol')
     p.add_argument('--lang', choices=cli.memory.LANGS, default=None,
                    help='同 play 的 --lang（只在 real 下，默认 en；zh 保留旧中文提示词）')
+    p.add_argument('--output-format', dest='output_format', choices=cli.memory.OUTPUT_FORMATS, default=None,
+                   help='同 play 的 --output-format（只在 real 下：text 默认 / json / json-schema）；单方覆盖用 --set output_format=...')
     p.add_argument('--memory', default=None, help='默认 real 下 session、legacy 下 stateless')
     p.add_argument('--set', action='append', metavar='变量=值', help='只加在我方的变量（同 play 的 --w / --b），可重复')
     p.add_argument('--max-plies', dest='max_plies', type=int, default=200)

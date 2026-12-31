@@ -7,10 +7,11 @@
 两条硬约束：提示里不让它「回忆 / 复述上一轮的思考」（会被安全分类器拦，design.md P6）；
 便条只说「写一段话，程序下一步给你看」，不列要写什么、不提思考（原因见 ASK_NOTES 上方）。
 """
-import re
+import json, re
 
 MODES = ('stateless', 'notes', 'session')
 LANGS = ('en', 'zh')
+OUTPUT_FORMATS = ('text', 'json', 'json-schema')
 
 SYSTEM = {
     'stateless': '每一步都是单独提问，你看不到自己之前的思考和回答。',
@@ -57,6 +58,11 @@ ASK_NOTES_REAL = ('请走一步。回答的最后先写一段以「便条: 」�
 ASK_NOTES_REAL_EN = ('Please make your move. Before the move line, write a short note starting with "Note: " '
                      '(up to ~80 words, content up to you), which the program will show you verbatim in the next prompt; '
                      'then on a new line write "Move: " followed by your move.')
+ASK_NOTES_REAL_JSON = ('请走一步。在 JSON 对象的 "note" 字段里可以附一段便条（不超过约 150 字，写什么由你定；'
+                       '不留则写空字符串 ""），程序会在下一步的提示里原样给你看。')
+ASK_NOTES_REAL_JSON_EN = ('Please make your move. In the "note" field of the JSON object, you may include a short note '
+                          '(up to ~80 words, content up to you; empty string if none), which the program will show you '
+                          'verbatim in the next prompt.')
 # 整盘写理由（用户 2026-09-29 定要写）：着法之前用自己的话写出这步的理由。plain「不修饰」是默认（2026-09-30 用户定：
 #   不限长短，写多少由模型自己判断），所有棋手都用；brief「简短」是之前的默认，保留可选——两者差别很小（results/
 #   missed-captures.md 3.5），不当变量、数据合并统计；detailed「详细」已弃用（2026-09-30 用户定：opus 去掉此前思考 + 详细时
@@ -92,6 +98,93 @@ def en(sc):
     return bool(sc and sc.get('lang') == 'en')
 
 
+def output_format(sc):
+    """棋手回复输出格式：'text'（默认）/ 'json' / 'json-schema'。缺省或 None 一律按 'text'。"""
+    return (sc.get('output_format') or 'text') if sc else 'text'
+
+
+def is_json(sc):
+    """是否使用 JSON 结构化输出（Prompt 级 'json' 或原生约束 'json-schema'）。"""
+    return output_format(sc) in ('json', 'json-schema')
+
+
+def is_json_schema(sc):
+    """是否使用底层原生 strict JSON Schema 约束（'json-schema'）。"""
+    return output_format(sc) == 'json-schema'
+
+
+def json_schema_for(sc):
+    """按 has_reason × has_note 生成 4 组 strict JSON Schema，键序固定 reason → note → move，全键必填，禁止额外键。"""
+    sc = sc or {}
+    has_reason = sc.get('reason') != 'off'
+    has_note = sc.get('memory') == 'notes'
+    keys = []
+    if has_reason:
+        keys.append('reason')
+    if has_note:
+        keys.append('note')
+    keys.append('move')
+    return {
+        'type': 'object',
+        'properties': {k: {'type': 'string'} for k in keys},
+        'required': keys,
+        'additionalProperties': False,
+    }
+
+
+_JSON_REASON_DESC_EN = {
+    'plain': 'a brief objective note on the position (1-3 sentences, third-person summary, no bullet lists)',
+    'brief': 'a one-sentence objective note on the position in third person',
+    'detailed': 'a detailed objective note on the position in third person',
+}
+_JSON_REASON_DESC_ZH = {
+    'plain': '用你自己的话写出这步的理由（为什么这样走），怎么写由你定',
+    'brief': '用你自己的话简短写出这步的理由（为什么这样走），怎么写由你定',
+    'detailed': '用你自己的话详细写出这步的理由（为什么这样走），怎么写由你定',
+}
+
+
+def json_format_prompt(sc, move_desc, move_example):
+    """JSON 输出格式的系统提示段落（real 协议，en / zh 对称，保留防误拦短评语体与 P18 便条写法）。"""
+    sc = sc or {}
+    keys = json_schema_for(sc)['required']
+    r = sc.get('reason')
+    rkey = 'detailed' if r == 'on' else r if r in _JSON_REASON_DESC_EN else 'plain'
+    example = {k: (move_example if k == 'move' else '...') for k in keys}
+    ex_json = json.dumps(example, ensure_ascii=False)
+    if en(sc):
+        if len(keys) == 1:
+            head = ('Response format: Output a single valid JSON object and nothing else '
+                    '(no markdown code fences or extra text), with only the key "move".')
+        else:
+            quoted = ['"%s"' % k for k in keys]
+            key_list = ('%s and %s' % (quoted[0], quoted[1]) if len(quoted) == 2
+                        else ', '.join(quoted[:-1]) + ', and ' + quoted[-1])
+            head = ('Response format: Output a single valid JSON object and nothing else '
+                    '(no markdown code fences or extra text), with keys %s in that order.' % key_list)
+        parts = [head]
+        if 'reason' in keys:
+            parts.append('"reason" must be %s.' % _JSON_REASON_DESC_EN[rkey])
+        if 'note' in keys:
+            parts.append('"note" must be a short note (up to ~80 words, content up to you; empty string if none) '
+                         'which the program will show you verbatim in the next prompt.')
+        parts.append('"move" must be %s.' % move_desc)
+        parts.append('Example: ' + ex_json)
+        return ' '.join(parts)
+    if len(keys) == 1:
+        head = '回答格式：只输出一个合法的 JSON 对象，不要附加 markdown 代码块围栏或其他文字，只包含键 "move"。'
+    else:
+        key_list = '、'.join('"%s"' % k for k in keys)
+        head = '回答格式：只输出一个合法的 JSON 对象，不要附加 markdown 代码块围栏或其他文字，按顺序包含键 %s。' % key_list
+    descs = []
+    if 'reason' in keys:
+        descs.append('"reason" %s' % _JSON_REASON_DESC_ZH[rkey])
+    if 'note' in keys:
+        descs.append('"note" 写留给下一步的便条（不超过约 150 字，写什么由你定；不留则写空字符串 ""），程序会在下一步的提示里原样给你看')
+    descs.append('"move" %s' % move_desc)
+    return head + '；'.join(descs) + '。示例：' + ex_json
+
+
 def answer_lead(sc):
     """real 协议系统提示「回答格式：」/ 'Response format: ' 后面、着法写法说明前面那半句。"""
     r = sc.get('reason')
@@ -119,12 +212,14 @@ def brief_format(system):
 # 非法后告诉棋手的话（astra 定，design.md 第九节）：纯写法问题照实说，和局面有关的一律只说「不合法」，
 # 不点明被将、牵制、照面、长将长捉这类会泄露对方攻击关系的原因。完整原因只进记录（attempt.reason）。
 FEEDBACK = {'no_move': '回答里没有找到着法', 'unreadable': '这步的写法认不出来',
-            'ambiguous': '这步的写法对应不止一步棋，请写明起点和终点坐标', 'illegal': '这步不合法'}
+            'ambiguous': '这步的写法对应不止一步棋，请写明起点和终点坐标', 'illegal': '这步不合法',
+            'invalid_json': '回答不是符合要求格式的 JSON 对象'}
 FEEDBACK_EN = {
     'no_move': 'no move was found in your response',
     'unreadable': 'the move notation could not be parsed',
     'ambiguous': 'that notation matches more than one move; please specify origin and destination coordinates',
     'illegal': 'that move is illegal',
+    'invalid_json': 'your response was not a valid JSON object matching the required schema',
 }
 
 
@@ -144,6 +239,10 @@ def system_text(sc):
 
 def ask(sc):
     if real(sc):
+        if is_json(sc):
+            if sc['memory'] == 'notes':
+                return ASK_NOTES_REAL_JSON_EN if en(sc) else ASK_NOTES_REAL_JSON
+            return ASK_REAL_EN if en(sc) else ASK_REAL
         if en(sc):
             return ASK_NOTES_REAL_EN if sc['memory'] == 'notes' else ASK_REAL_EN
         return ASK_NOTES_REAL if sc['memory'] == 'notes' else ASK_REAL
@@ -227,8 +326,109 @@ def extract_note(reply):
     return note or None
 
 
+_JSON_FENCE = re.compile(r'\A```(?:[jJ][sS][oO][nN])?[ \t]*\r?\n(.*)\r?\n[ \t]*```\Z', re.S)
+_FENCE_LINE = re.compile(r'(?m)^[ \t]*```')
+
+
+def _no_dup_object_pairs(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError('JSON 包含重复键：%r' % (k,))
+        obj[k] = v
+    return obj
+
+
+def _reject_json_constant(val):
+    raise ValueError('JSON 包含非法常量：%r' % (val,))
+
+
+def parse_json_reply(reply, sc):
+    """严格解析 JSON 模式回复，返回 {'ok', 'move_text', 'rationale', 'note', 'fenced', 'feedback', 'error', 'channel_error'}。
+
+    - json（Prompt 级）：允许外围空白；若整段被唯一一层 ```[json]\\n...\\n``` 包裹（围栏外无他文、内部无嵌套围栏），
+      剥离围栏并标记 fenced=True；绝不从前后散文正则捞取 {...}。
+    - json-schema（原生约束）：仅允许外围空白，严格拒绝任何代码围栏并标注 channel_error='fenced_json_schema'
+      （由对局循环按通道契约异常立即停盘核查，不计棋手非法或判负）。
+    - 拒绝重复键、多对象、非 dict、缺键/多键、非 str 字段值、move.strip() 为空；reason 与 note 允许空串并归一化为 None。
+    """
+    def fail(msg, channel_error=None):
+        return {'ok': False, 'move_text': None, 'rationale': None, 'note': None,
+                'fenced': False, 'feedback': 'invalid_json', 'error': msg, 'channel_error': channel_error}
+
+    if not isinstance(reply, str) or not reply.strip():
+        return fail('回答为空，不是合法 JSON 对象')
+    s = reply.strip()
+    fenced = False
+    if is_json_schema(sc):
+        body = s
+    else:
+        m = _JSON_FENCE.match(s)
+        if m:
+            inner = m.group(1)
+            if '```' in inner:
+                return fail('JSON 代码块包含嵌套或多个围栏')
+            body = inner.strip()
+            fenced = True
+        else:
+            body = s
+    try:
+        obj = json.loads(body, object_pairs_hook=_no_dup_object_pairs, parse_constant=_reject_json_constant)
+    except ValueError as e:
+        if is_json_schema(sc) and _FENCE_LINE.search(s):
+            return fail('json-schema 模式下不允许使用 markdown 代码块围栏', channel_error='fenced_json_schema')
+        return fail('JSON 解析失败：%s' % e)
+    if not isinstance(obj, dict):
+        return fail('JSON 顶层必须是对象，收到 %s' % type(obj).__name__)
+    expected = json_schema_for(sc)['required']
+    actual = set(obj.keys())
+    want = set(expected)
+    if actual != want:
+        missing = sorted(want - actual)
+        extra = sorted(actual - want)
+        parts = []
+        if missing:
+            parts.append('缺少键 %s' % ', '.join(missing))
+        if extra:
+            parts.append('包含多余键 %s' % ', '.join(extra))
+        return fail('JSON 键与要求不符（%s）' % '；'.join(parts))
+    for k in expected:
+        if type(obj[k]) is not str:
+            return fail('JSON 字段 %r 必须是字符串，收到 %s' % (k, type(obj[k]).__name__))
+    move_text = obj['move'].strip()
+    if not move_text:
+        return fail('JSON 中 move 字段为空')
+    rationale = obj['reason'].strip() or None if 'reason' in obj else None
+    note = obj['note'].strip() or None if 'note' in obj else None
+    return {'ok': True, 'move_text': move_text, 'rationale': rationale, 'note': note,
+            'fenced': fenced, 'feedback': None, 'error': None, 'channel_error': None}
+
+
 def retry_prompt_real(sc, base, bad, left):
     """新协议的重选话术。bad 是 [(模型写的, 给棋手看的原因)]；session 只说刚才那步，其余把各次错着列回完整提示。"""
+    if is_json(sc):
+        if en(sc):
+            tail = '%d %s remaining on this turn before forfeit.' % (left, 'retry' if left == 1 else 'retries')
+            if sc['memory'] == 'session':
+                m, why = bad[-1]
+                if m in ('（没写）', '(none)', None, '') or why == FEEDBACK_EN['invalid_json']:
+                    return ('Your previous response was invalid: %s. '
+                            'Please respond with a single valid JSON object matching the required format (%s)' % (why, tail))
+                return ('Your previous move "%s": %s. Please choose another move and respond with a single valid JSON '
+                        'object matching the required format (%s)' % (m, why, tail))
+            lines = [('- invalid response: %s' % why if m in ('（没写）', '(none)', None, '') or why == FEEDBACK_EN['invalid_json']
+                      else '- "%s": %s' % (m, why)) for m, why in bad]
+            return (base + '\n\nPrevious attempts on this turn:\n' + '\n'.join(lines)
+                    + '\nPlease respond with a single valid JSON object matching the required format (%s)' % tail)
+        tail = '本步还可重选 %d 次，用完判负。' % left
+        if sc['memory'] == 'session':
+            m, why = bad[-1]
+            if m in ('（没写）', '(none)', None, '') or why == FEEDBACK['invalid_json']:
+                return '你刚才的回答格式无效：%s。请按要求的 JSON 格式重新回答（%s）' % (why, tail)
+            return '你刚才的着法「%s」：%s。请按要求的 JSON 格式重新走一步（%s）' % (m, why, tail)
+        lines = [('- 格式无效：%s' % why if m in ('（没写）', '(none)', None, '') or why == FEEDBACK['invalid_json']
+                  else '- 「%s」：%s' % (m, why)) for m, why in bad]
+        return base + '\n\n你这一步前面的尝试：\n' + '\n'.join(lines) + '\n请按要求的 JSON 格式重新回答（%s）' % tail
     if en(sc):
         norm = [('(none)' if m == '（没写）' else m, why) for m, why in bad]
         tail = '%d %s remaining on this turn before forfeit.' % (left, 'retry' if left == 1 else 'retries')

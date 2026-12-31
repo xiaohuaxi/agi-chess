@@ -192,6 +192,8 @@ def check_uci(b, mv):
 # ---------------------------------------------------------------- 着法解析
 _UCI = re.compile(r'^([a-h])\s*([1-8])\s*[-–—x:>→ ]*\s*([a-h])\s*([1-8])(?:\s*=\s*([qrbn])|\s*([qrbn])(?![a-z0-9]))?')
 _SAN = re.compile(r'^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([QRBN]))?$')
+_STRICT_UCI = re.compile(r'^[a-h][1-8][a-h][1-8][qrbn]?\Z')
+_STRICT_SAN = re.compile(r'^(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|(?:[a-h]x)?[a-h][1-8](?:=[QRBN])?|O-O(?:-O)?|0-0(?:-0)?)[+#]?\Z')
 
 
 def _san_reason(b, t):
@@ -236,6 +238,31 @@ def parse(st, text):
     try:
         mv = b.parse_san(san)
         if mv not in b.legal_moves:               # parse_san 会放过空着（--、0000 之类）
+            return None, '「%s」不是一步合法着法（空着不算）' % san
+        return mv.uci(), None
+    except chess.AmbiguousMoveError:
+        return None, '「%s」有两个以上的子都能走，要写明是哪一个（如 Nbd2）' % san
+    except (chess.IllegalMoveError, chess.InvalidMoveError, ValueError):
+        return None, _san_reason(b, san)
+
+
+def parse_strict(st, text, sc=None):
+    """严格整串着法解析（供 JSON 输出格式使用）：先 .strip()，不剥 markdown、不前缀吞尾噪，拒绝空着。
+    接受严格 UCI（^[a-h][1-8][a-h][1-8][qrbn]?$）与严格整串 SAN（保留歧义 ambiguous 反馈）。"""
+    if text is None:
+        return None, '回复里没有找到着法'
+    b = st['board']
+    t = text.strip()
+    if not t:
+        return None, '既不是 UCI 坐标（如 e2e4），也不是合法的 SAN 写法（如 Nf3、O-O）'
+    if _STRICT_UCI.fullmatch(t):
+        return check_uci(b, t)
+    if not _STRICT_SAN.fullmatch(t):
+        return None, '既不是 UCI 坐标（如 e2e4），也不是合法的 SAN 写法（如 Nf3、O-O）'
+    san = re.sub(r'[+#]\Z', '', t).replace('0-0-0', 'O-O-O').replace('0-0', 'O-O')
+    try:
+        mv = b.parse_san(san)
+        if mv not in b.legal_moves:
             return None, '「%s」不是一步合法着法（空着不算）' % san
         return mv.uci(), None
     except chess.AmbiguousMoveError:
@@ -495,9 +522,18 @@ def system_real(side, sc, memory_text):
              memory_text]
         if sc['selfcheck'] == 'on':
             s.append(SELFCHECK_EN)
-        s.append('Response format: ' + memory.answer_lead(sc) +
-                 'using UCI coordinates from origin to destination (e.g. Move: e2e4; append promotion piece letter, e.g. e7e8q; '
-                 "write castling as the king's move, e.g. e1g1), or SAN (e.g. Move: Nf3, Move: O-O).")
+        if memory.is_json(sc):
+            s.append(memory.json_format_prompt(
+                sc,
+                "your move only, using UCI coordinates from origin to destination (e.g. e2e4; append promotion "
+                "piece letter, e.g. e7e8q; write castling as the king's move, e.g. e1g1), or standard SAN "
+                '(e.g. Nf3, O-O), with no extra words',
+                'e2e4',
+            ))
+        else:
+            s.append('Response format: ' + memory.answer_lead(sc) +
+                     'using UCI coordinates from origin to destination (e.g. Move: e2e4; append promotion piece letter, e.g. e7e8q; '
+                     "write castling as the king's move, e.g. e1g1), or SAN (e.g. Move: Nf3, Move: O-O).")
         return '\n\n'.join(s)
     s = ['你在下一盘国际象棋，执%s。对手是另一位棋手。目标是赢棋。' % SIDES[side],
          '规则按标准国际象棋：将死对方为胜；逼和、双方子力都不足以将死判和；同一局面出现三次、或五十回合没有吃子和兵的走动，'
@@ -506,10 +542,18 @@ def system_real(side, sc, memory_text):
          memory_text]
     if sc['selfcheck'] == 'on':
         s.append(SELFCHECK)
-    s.append('回答格式：' + memory.answer_lead(sc) + '用 UCI 坐标写起点加终点（例如 着法: e2e4；升变在后面加棋子字母，'
-             '如 e7e8q；易位写王的走法，如 e1g1），也可以用 SAN（例如 着法: Nf3、着法: O-O）。')
-    if sc.get('threats') == 'on':
-        s.append(THREATS_ASK)
+    if memory.is_json(sc):
+        s.append(memory.json_format_prompt(
+            sc,
+            '只写你的着法，用 UCI 坐标写起点加终点（例如 e2e4；升变在后面加棋子字母，如 e7e8q；'
+            '易位写王的走法，如 e1g1），也可以用标准 SAN（例如 Nf3、O-O），不要夹带其他文字',
+            'e2e4',
+        ))
+    else:
+        s.append('回答格式：' + memory.answer_lead(sc) + '用 UCI 坐标写起点加终点（例如 着法: e2e4；升变在后面加棋子字母，'
+                 '如 e7e8q；易位写王的走法，如 e1g1），也可以用 SAN（例如 着法: Nf3、着法: O-O）。')
+        if sc.get('threats') == 'on':
+            s.append(THREATS_ASK)
     return '\n\n'.join(s)
 
 
@@ -557,6 +601,8 @@ def exports(st, cfg, end, summary_lines, meta=None, unfinished_reason=None):
     g.headers['Termination'] = termination
     for side, e in records.efforts(cfg).items():   # 自定义标签，只给模型棋手（docs/viewer.md「仓库里的配套改动」）
         g.headers['WhiteEffort' if side == 'w' else 'BlackEffort'] = e
+    for side, fmt in records.output_formats(cfg).items():
+        g.headers['WhiteOutputFormat' if side == 'w' else 'BlackOutputFormat'] = fmt
     # python-chess 的 StringExporter 原样输出标签值、不按 PGN 规范转义反斜杠与双引号，这里统一用 records.pgn_tag 序列化；
     # 着法部分自己排，评注要按词折行。
     head = '\n'.join(records.pgn_tag(k, v) for k, v in g.headers.items())
