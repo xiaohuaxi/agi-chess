@@ -48,6 +48,8 @@ DEEPSEEK_OPENROUTER_MODELS = {
 DEFAULT_TIMEOUT = 600.0
 # Leave time for a custom executor to relay the remote timeout and reap its child.
 CLAUDE_EXECUTOR_MARGIN = 20
+RESPONSES_EXECUTOR_ENV = "LLM_CHAT_RESPONSES_EXECUTABLE"
+RESPONSES_EXECUTOR_MARGIN = 20
 META_PREFIX = "LLM_CHAT_META "
 ERROR_PREFIX = "LLM_CHAT_ERROR "
 # Verified OpenRouter provider slugs for a vendor prefix. Only add entries
@@ -57,6 +59,8 @@ KNOWN_PROVIDER_SLUGS = {"x-ai": "xai", "google": "google-ai-studio", "deepseek":
 CLAUDE_ALIAS = re.compile(r"(opus|sonnet|haiku|fable)(\[1m\])?\Z")
 EFFORT_PATTERN = re.compile(r"[a-z]+\Z")
 SESSION_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
+RESPONSES_SESSION_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+RESPONSES_MODEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*-[A-Za-z0-9._-]*[A-Za-z0-9]\Z")
 # GPT-6 models are forced into code mode: they see exec-like tools that fail
 # when called. Tell them plainly that nothing is available.
 NO_TOOLS_NOTE = "\n\nYou have no tools available. Answer directly in plain text."
@@ -89,7 +93,8 @@ ENV_KEEP = {"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "TMPDIR", "TERM"
             "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
             "http_proxy", "https_proxy", "all_proxy", "no_proxy",
             "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS"}
-FAMILY = {"openrouter": "http", "deepseek": "http", "claude": "claude", "codex": "codex", "agy": "agy"}
+FAMILY = {"openrouter": "http", "deepseek": "http", "claude": "claude", "codex": "codex",
+          "agy": "agy", "responses": "responses"}
 # The agy route uses agy_core.py from the same scripts/ directory.
 _SCRIPT_DIR = Path(__file__).resolve().parent
 AGY_CORE_DIR = _SCRIPT_DIR
@@ -113,6 +118,10 @@ class ChatError(Exception):
 
 class SessionBusy(ChatError):
     """Another process holds this session's lock."""
+
+
+class CircuitOpen(ChatError):
+    """External executor circuit breaker is open; request was not dispatched."""
 
 
 class Cancelled(BaseException):
@@ -163,6 +172,21 @@ def clip(text, limit=2000):
     return text if len(text) <= limit else "..." + text[-limit:]
 
 
+def _single_line_json(obj):
+    """Serialize JSON guaranteed to stay one line under Python str.splitlines().
+
+    json.dumps(..., ensure_ascii=False) already escapes ASCII control chars
+    (\\n, \\r, \\x0b, \\x0c, \\x1c, \\x1d, \\x1e), leaving only NEL (U+0085),
+    Line Separator (U+2028), and Paragraph Separator (U+2029) unescaped.
+    """
+    return (
+        json.dumps(obj, ensure_ascii=False)
+        .replace("\u0085", "\\u0085")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 def deepseek_openrouter_model(name):
     bare = name.split("/", 1)[1] if "/" in name else name
     return DEEPSEEK_OPENROUTER_MODELS.get(bare.lower(), f"deepseek/{bare}")
@@ -178,6 +202,10 @@ def route(model):
         concrete = name.split(":", 1)[1]
         assert_openrouter_allowed(concrete, explicit=True)
         return "openrouter", concrete
+    if low.startswith("responses:"):
+        concrete = name.split(":", 1)[1].strip()
+        assert_responses_allowed(concrete)
+        return "responses", concrete
     bare = low.lstrip("~")
     if bare.startswith("anthropic/"):
         return "claude", name.lstrip("~").split("/", 1)[1]
@@ -225,6 +253,16 @@ def assert_openrouter_allowed(model, explicit=False):
         raise ChatError(f"refusing {model!r}: multi-agent models use tools")
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*", low):
         raise ChatError(f"refusing {model!r}: expected a concrete vendor/model id")
+
+
+def assert_responses_allowed(model):
+    """responses: only accepts explicit full model ids (e.g. gpt-6.3-astra), never empty or short aliases."""
+    name = (model or "").strip()
+    if not name or not RESPONSES_MODEL_PATTERN.fullmatch(name):
+        raise ChatError(
+            f"refusing {model!r}: responses: requires a concrete full model id (e.g. 'responses:gpt-6.3-astra'), "
+            "not an empty name or short alias"
+        )
 
 
 def state_dir():
@@ -532,7 +570,8 @@ def run_process(cmd, stdin_text, cwd, env, timeout, return_on_timeout=False):
     except subprocess.TimeoutExpired as exc:
         stop_group(proc)
         if not return_on_timeout:
-            raise ChatError(f"{cmd[0]} timed out after {timeout:.0f}s")
+            label = "external executable" if os.path.isabs(cmd[0]) else cmd[0]
+            raise ChatError(f"{label} timed out after {timeout:.0f}s")
         exc_out, exc_err = _decode_stream(exc.output), _decode_stream(exc.stderr)
         try:
             # In Python Popen.communicate(), a second call after TimeoutExpired returns
@@ -1177,6 +1216,562 @@ def call_codex(session, user_text, opts, root):
     }
 
 
+# ---------------------------------------------------------------- external Responses executor
+
+RESPONSES_ERROR_KINDS = ("schema_error", "session_conflict", "storage_error", "auth", "rate_limit", "backend")
+RESPONSES_USAGE_KEYS = (
+    "input_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+)
+_RESPONSES_UNSAFE_TEXT_RE = re.compile(
+    r"(?:\b(?:stop_reason|stopreason|finish_reason|finishreason)[\"']?\s*[:=]\s*[\"']?(?:refusal|content_filter|safety)\b"
+    r"|the model called a tool|server-side tools|unexpected codex item)",
+    re.I,
+)
+
+
+def _responses_err(message, kind="backend", source="backend", dispatched=True, **extra):
+    return ChatError(message, {"backend": "responses", "kind": kind, "source": source,
+                               "dispatched": dispatched, **extra})
+
+
+def _is_protocol_v1(val):
+    return type(val) is int and val == 1
+
+
+def _is_nonneg_int(val):
+    return type(val) is int and val >= 0
+
+
+def _is_pos_int(val):
+    return type(val) is int and val > 0
+
+
+def _responses_response_meta(data):
+    """Preserve commit and session evidence from an executor JSON response for LLM_CHAT_ERROR."""
+    out = {}
+    if not isinstance(data, dict):
+        return out
+    if "session_committed" in data and isinstance(data["session_committed"], bool):
+        out["session_committed"] = data["session_committed"]
+    if "committed_turn" in data:
+        ct = data["committed_turn"]
+        if ct is None or _is_nonneg_int(ct):
+            out["committed_turn"] = ct
+    elif out.get("session_committed") is True and _is_pos_int(data.get("turn")):
+        out["committed_turn"] = data["turn"]
+    sid = data.get("session_id")
+    if isinstance(sid, str) and sid:
+        out["session_id"] = sanitize(sid)
+    return out
+
+
+def _parse_responses_dispatched(data):
+    """Parse executor failure response 'dispatched' preserving True / False / None."""
+    if not isinstance(data, dict):
+        return None
+    val = data.get("dispatched")
+    return val if isinstance(val, bool) else None
+
+
+def _clip_partial_text(text, limit=1000):
+    """Sanitize full partial_text first, then preserve head+tail within limit."""
+    clean = sanitize(text)
+    if not clean.strip():
+        return ""
+    if len(clean) <= limit:
+        return clean
+    half = max(1, (limit - 5) // 2)
+    return clean[:half] + " ... " + clean[-half:]
+
+
+def responses_executor():
+    """Return the configured Responses executable real path and its SHA-256 fingerprint."""
+    path = os.environ.get(RESPONSES_EXECUTOR_ENV)
+    if not path or not os.path.isabs(path) or not os.path.isfile(path) or not os.access(path, os.X_OK):
+        raise ChatError(f"{RESPONSES_EXECUTOR_ENV} must be set to an absolute path to an executable file")
+    real = os.path.realpath(path)
+    digest = hashlib.sha256(os.fsencode(real) + b"\0")
+    try:
+        with open(real, "rb") as handle:
+            for chunk in iter(lambda: handle.read(65536), b""):
+                digest.update(chunk)
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__
+        raise ChatError(f"cannot read {RESPONSES_EXECUTOR_ENV} executable: {reason}") from exc
+    return real, digest.hexdigest()
+
+
+def responses_sessions_dir(sessions_dir=None, *, root=None, create=False):
+    """Single path resolver shared by call_responses and inspect_responses_session.
+
+    When --sessions-dir is given (e.g. <run_dir>/.llm-chat/sessions), underlying Responses
+    sessions live in its sibling directory <run_dir>/.llm-chat/responses-sessions (mode 0o700).
+    Only when sessions_dir is omitted does it fall back to <state>/responses-sessions.
+    """
+    if sessions_dir:
+        base = Path(sessions_dir).expanduser().resolve().parent
+    else:
+        base = (Path(root) if root is not None else state_dir()).expanduser().resolve()
+    path = base / "responses-sessions"
+    if path.is_symlink():
+        raise ChatError("responses-sessions directory must not be a symlink")
+    if create:
+        base.mkdir(parents=True, exist_ok=True, mode=0o700)
+        path.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if path.is_symlink() or not path.is_dir():
+            raise ChatError("responses-sessions path must be a real directory")
+        os.chmod(path, 0o700)
+        return Path(os.path.realpath(str(path)))
+    if path.exists():
+        if not path.is_dir():
+            raise ChatError("responses-sessions path must be a directory")
+        return Path(os.path.realpath(str(path)))
+    return path
+
+
+def responses_env(timeout=None):
+    """Isolated environment for the external Responses executor (no API keys or executor path)."""
+    env = cli_env()
+    for key in ("XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        if key in os.environ:
+            env[key] = os.environ[key]
+    if timeout is not None:
+        env["LLM_CHAT_TIMEOUT"] = str(max(1, int(math.ceil(float(timeout)))))
+    return env
+
+
+def parse_json_schema(raw):
+    """Parse --json-schema (file path or JSON object string) and verify it decodes to a dict."""
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text:
+        raise ChatError("--json-schema must be a JSON object or path to a JSON file")
+    if text.startswith("{"):
+        try:
+            obj = json.loads(text)
+        except ValueError as exc:
+            raise ChatError(f"invalid --json-schema JSON: {exc}") from exc
+    else:
+        path = Path(raw).expanduser()
+        if path.is_file():
+            try:
+                obj = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ChatError(f"cannot read --json-schema file: {exc}") from exc
+        else:
+            try:
+                obj = json.loads(text)
+            except ValueError:
+                raise ChatError(f"--json-schema file not found and value is not valid JSON: {raw!r}")
+    if not isinstance(obj, dict):
+        raise ChatError("--json-schema must decode to a JSON object")
+    return obj
+
+
+def _safe_circuit_message(core, raw_msg):
+    clean = clip(raw_msg) if isinstance(raw_msg, str) and raw_msg.strip() else ""
+    if not clean or core._has_refusal_marker(clean) or _RESPONSES_UNSAFE_TEXT_RE.search(clean):
+        return "circuit breaker open (request not dispatched)"
+    return clean
+
+
+def preflight_responses(model, effort=None, *, timeout=30.0):
+    """Read-only local readiness check against the external Responses executor (0 LLM requests)."""
+    assert_responses_allowed(model)
+    executor, fingerprint = responses_executor()
+    payload = {
+        "protocol_version": 1,
+        "action": "preflight",
+        "model": model,
+        "effort": effort,
+    }
+    try:
+        code, out, _err = run_process(
+            [executor], json.dumps(payload, ensure_ascii=False),
+            Path(tempfile.gettempdir()), responses_env(), timeout,
+            return_on_timeout=True,
+        )
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__
+        raise ChatError(f"cannot run responses executor for preflight: {reason}") from exc
+    if code is None:
+        raise ChatError(f"responses executor preflight timed out after {timeout:.0f}s")
+    try:
+        data = json.loads(out.strip())
+    except ValueError:
+        raise ChatError(f"responses executor preflight returned invalid JSON (exit {code})")
+    if not isinstance(data, dict) or not _is_protocol_v1(data.get("protocol_version")):
+        raise ChatError(f"responses executor preflight returned invalid protocol response (exit {code})")
+    if code != 0 or data.get("ok") is not True:
+        error_kind = data.get("error_kind")
+        msg = data.get("message") if isinstance(data.get("message"), str) else ""
+        if error_kind == "circuit_open":
+            core = agy_core()
+            safe_msg = _safe_circuit_message(core, msg)
+            rc_extra = {"returncode": code} if isinstance(code, int) and code != 0 else {}
+            raise CircuitOpen(
+                "responses executor circuit open: " + safe_msg,
+                {"backend": "responses", "kind": "circuit_open", "source": "circuit_open",
+                 "dispatched": False, **rc_extra},
+            )
+        detail = clip(msg) if msg.strip() else ""
+        raise ChatError("responses executor preflight failed" + (f": {detail}" if detail else f" (exit {code})"))
+    return fingerprint
+
+
+def inspect_responses_session(responses_session_id, *, sessions_dir=None, root=None, timeout=30.0):
+    """Read-only local session inspection via the external Responses executor (0 network requests)."""
+    if not isinstance(responses_session_id, str) or not RESPONSES_SESSION_ID_PATTERN.fullmatch(responses_session_id):
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": "invalid responses session_id", "error_kind": "config"}
+    try:
+        executor, _ = responses_executor()
+        resp_dir = responses_sessions_dir(sessions_dir, root=root, create=False)
+    except ChatError as exc:
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": sanitize(exc), "error_kind": "config"}
+    payload = {
+        "protocol_version": 1,
+        "action": "inspect_session",
+        "sessions_dir": str(resp_dir),
+        "session_id": responses_session_id,
+    }
+    try:
+        code, out, _err = run_process(
+            [executor], json.dumps(payload, ensure_ascii=False),
+            Path(tempfile.gettempdir()), responses_env(), timeout,
+            return_on_timeout=True,
+        )
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": f"cannot run responses executor for inspect_session: {reason}",
+                "error_kind": "storage_error"}
+    except ChatError:
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": "responses executor inspect_session failed", "error_kind": "storage_error"}
+    if code is None:
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": f"responses executor inspect_session timed out after {timeout:.0f}s",
+                "error_kind": "storage_error"}
+    try:
+        data = json.loads(out.strip())
+    except ValueError:
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": f"responses executor inspect_session returned invalid JSON (exit {code})",
+                "error_kind": "storage_error"}
+    if not isinstance(data, dict):
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": f"responses executor inspect_session returned non-object JSON (exit {code})",
+                "error_kind": "storage_error"}
+    if code == 0 and _is_protocol_v1(data.get("protocol_version")) and data.get("ok") is True:
+        exists = data.get("exists")
+        turns = data.get("turns")
+        got_sid = data.get("session_id")
+        if isinstance(exists, bool) and _is_nonneg_int(turns) and got_sid == responses_session_id:
+            return {"ok": True, "exists": exists, "turns": turns, "session_id": responses_session_id,
+                    "error": None, "error_kind": None}
+        return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+                "error": "inspect_session returned invalid fields", "error_kind": "storage_error"}
+    msg = data.get("message") if isinstance(data.get("message"), str) else ""
+    return {"ok": False, "exists": None, "turns": None, "session_id": responses_session_id,
+            "error": clip(msg) if msg.strip() else f"inspect_session failed (exit {code})",
+            "error_kind": data.get("error_kind") or "storage_error"}
+
+
+def call_responses(session, user_text, opts, root, sdir):
+    if opts.max_tokens:
+        raise _responses_err("--max-tokens is not supported for responses models",
+                             "config", "config", dispatched=False)
+    try:
+        executor, fingerprint = responses_executor()
+        json_schema = parse_json_schema(getattr(opts, "json_schema", None))
+    except ChatError as exc:
+        raise _responses_err(str(exc), "config", "config", dispatched=False) from exc
+    resuming = bool(getattr(opts, "session", None) or session.get("turns"))
+    if resuming and session.get("responses_executor_sha256") != fingerprint:
+        raise _responses_err(
+            "Responses executor changed; restore this session's original LLM_CHAT_RESPONSES_EXECUTABLE setting",
+            "config", "config", dispatched=False,
+        )
+    resp_sid = session.get("responses_session_id")
+    if not isinstance(resp_sid, str) or not RESPONSES_SESSION_ID_PATTERN.fullmatch(resp_sid):
+        raise _responses_err("missing or invalid responses_session_id in session record",
+                             "config", "config", dispatched=False)
+    req_resp_sid = getattr(opts, "session_id", None) if getattr(opts, "session", None) else None
+    if req_resp_sid is not None:
+        if not isinstance(req_resp_sid, str) or not RESPONSES_SESSION_ID_PATTERN.fullmatch(req_resp_sid):
+            raise _responses_err(f"invalid --session-id {req_resp_sid!r}",
+                                 "config", "config", dispatched=False)
+        if resp_sid != req_resp_sid:
+            raise _responses_err(
+                f"responses session {session['id']} expected responses_session_id {req_resp_sid!r}, "
+                f"but local session has {resp_sid!r}",
+                "session_conflict", "session_conflict", dispatched=False,
+                session_id=resp_sid, expected_session_id=req_resp_sid,
+            )
+    turns = session.get("turns")
+    if not isinstance(turns, list):
+        raise _responses_err("corrupted session record: turns must be a list",
+                             "config", "config", dispatched=False)
+    committed_turns = len(turns)
+    expected_turn = committed_turns + 1
+    if not _is_pos_int(expected_turn):
+        raise _responses_err(f"invalid expected_turn: {expected_turn!r}",
+                             "config", "config", dispatched=False)
+    resume = committed_turns > 0
+    req_turn = getattr(opts, "expected_turn", None)
+    if req_turn is not None:
+        if not _is_pos_int(req_turn):
+            raise _responses_err(f"invalid --expected-turn: {req_turn!r}",
+                                 "config", "config", dispatched=False)
+        if (committed_turns != req_turn - 1
+                or (req_turn == 1 and resume)
+                or (req_turn >= 2 and (not resume or not getattr(opts, "session", None)))):
+            raise _responses_err(
+                f"responses session {session['id']} expected turn {req_turn}, "
+                f"but local session has {committed_turns} committed turn(s)",
+                "session_conflict", "session_conflict", dispatched=False,
+                session_id=resp_sid, committed_turn=committed_turns,
+            )
+    workdir = root / "empty"
+    try:
+        check_empty_dir(workdir)
+        resp_sdir = responses_sessions_dir(getattr(opts, "sessions_dir", None), root=root, create=True)
+    except ChatError as exc:
+        raise _responses_err(str(exc), "config", "config", dispatched=False) from exc
+
+    created_new = not session_path(sdir, session["id"]).exists()
+    # Persist session identity and expected_turn before dispatching so crash recovery can inspect it.
+    session["responses_executor_sha256"] = fingerprint
+    session["expected_turn"] = expected_turn
+    try:
+        save_session(sdir, session)
+    except OSError as exc:
+        detail = exc.strerror or str(exc) or type(exc).__name__
+        raise _responses_err(
+            f"cannot persist responses session before dispatch: {detail}",
+            "storage_error", "storage_error", dispatched=False,
+            session_id=resp_sid, session_committed=False, committed_turn=committed_turns,
+        ) from exc
+
+    timeout_val = int(opts.timeout) if float(opts.timeout).is_integer() else opts.timeout
+    payload = {
+        "protocol_version": 1,
+        "action": "call",
+        "model": session["model"],
+        "effort": opts.effort,
+        "system": session["system"],
+        "prompt": user_text,
+        "session_id": resp_sid,
+        "resume": resume,
+        "sessions_dir": str(resp_sdir),
+        "expected_turn": expected_turn,
+        "drop_thinking": bool(session.get("drop_thinking")),
+        "json_schema": json_schema,
+        "timeout": timeout_val,
+    }
+    try:
+        code, out, err = run_process(
+            [executor], json.dumps(payload, ensure_ascii=False), workdir,
+            responses_env(opts.timeout), opts.timeout + RESPONSES_EXECUTOR_MARGIN,
+            return_on_timeout=True,
+        )
+    except OSError as exc:
+        if created_new:
+            session_path(sdir, session["id"]).unlink(missing_ok=True)
+        reason = exc.strerror or type(exc).__name__
+        raise _responses_err(f"cannot run responses executor: {reason}",
+                             "config", "config", dispatched=False) from exc
+
+    core = agy_core()
+    data = None
+    try:
+        parsed = json.loads(out.strip())
+        if isinstance(parsed, dict):
+            data = parsed
+    except ValueError:
+        data = None
+
+    if data is not None:
+        error_kind = data.get("error_kind")
+        msg = data.get("message") if isinstance(data.get("message"), str) else ""
+        raw_err = data.get("raw_error") if isinstance(data.get("raw_error"), str) else ""
+        partial_text = data.get("partial_text") if isinstance(data.get("partial_text"), str) else ""
+        rc_extra = {"returncode": code} if isinstance(code, int) and code != 0 else {}
+        commit_meta = _responses_response_meta(data)
+        partial_meta = {}
+        if partial_text and error_kind not in ("tool", "circuit_open"):
+            clipped_partial = _clip_partial_text(partial_text)
+            if clipped_partial:
+                partial_meta["partial_text"] = clipped_partial
+        # Safety evidence (refusal and tool) strictly takes priority over timeout, format, or storage errors.
+        if error_kind == "refusal":
+            detail_txt = msg or raw_err or partial_text
+            dispatched = _parse_responses_dispatched(data)
+            raise _responses_err(
+                "responses refused" + (": " + _safe_refusal_snippet(core, detail_txt) if detail_txt else ""),
+                "refusal", "refusal", dispatched=dispatched, **rc_extra, **commit_meta, **partial_meta,
+            )
+        if error_kind == "tool":
+            detail_txt = msg or raw_err
+            dispatched = _parse_responses_dispatched(data)
+            raise _responses_err(
+                "the model called a tool; plain chat allows none" + (": " + clip(detail_txt) if detail_txt else ""),
+                "tool", "tool", dispatched=dispatched, **rc_extra, **commit_meta,
+            )
+        if code is None:
+            timeout_dispatched = _parse_responses_dispatched(data) if "dispatched" in data else True
+            if error_kind != "circuit_open":
+                for candidate in (data.get("text"), partial_text, msg, raw_err):
+                    if isinstance(candidate, str) and candidate and core._has_refusal_marker(candidate):
+                        raise _responses_err(
+                            "responses refused: " + _safe_refusal_snippet(core, candidate),
+                            "refusal", "refusal", dispatched=timeout_dispatched, **commit_meta, **partial_meta,
+                        )
+                if err and core._has_refusal_marker(err):
+                    raise _responses_err(
+                        "responses refused (detected in executor stderr)",
+                        "refusal", "refusal", dispatched=timeout_dispatched, **commit_meta, **partial_meta,
+                    )
+            raise _responses_err(f"responses executor timed out after {opts.timeout:.0f}s",
+                                 "timeout", "hard_timeout", dispatched=timeout_dispatched,
+                                 **commit_meta, **partial_meta)
+        if not _is_protocol_v1(data.get("protocol_version")):
+            dispatched = _parse_responses_dispatched(data)
+            if error_kind != "circuit_open":
+                for candidate in (data.get("text"), partial_text, msg, raw_err):
+                    if isinstance(candidate, str) and candidate and core._has_refusal_marker(candidate):
+                        raise _responses_err(
+                            "responses refused: " + _safe_refusal_snippet(core, candidate),
+                            "refusal", "refusal", dispatched=dispatched, **rc_extra, **commit_meta, **partial_meta,
+                        )
+            raise _responses_err(
+                f"unsupported responses protocol_version: {data.get('protocol_version')!r}",
+                "protocol", "protocol", dispatched=dispatched, **rc_extra, **commit_meta, **partial_meta,
+            )
+        if data.get("ok") is not True or code != 0:
+            dispatched = _parse_responses_dispatched(data)
+            if error_kind == "circuit_open":
+                raise _responses_err(
+                    "responses executor circuit open: " + _safe_circuit_message(core, msg),
+                    "circuit_open", "circuit_open", dispatched=dispatched, **rc_extra, **commit_meta,
+                )
+            for candidate in (partial_text, msg, raw_err):
+                if candidate and core._has_refusal_marker(candidate):
+                    raise _responses_err(
+                        "responses refused: " + _safe_refusal_snippet(core, candidate),
+                        "refusal", "refusal", dispatched=dispatched, **rc_extra, **commit_meta, **partial_meta,
+                    )
+            check_no_tools(
+                data.get("usage"),
+                error=lambda m: _responses_err(m, "tool", "tool", dispatched=dispatched, **rc_extra, **commit_meta),
+            )
+            if error_kind == "timeout":
+                raise _responses_err(
+                    "responses executor timed out" + (": " + clip(msg) if msg else ""),
+                    "timeout", "timeout", dispatched=dispatched, **rc_extra, **commit_meta, **partial_meta,
+                )
+            if error_kind in RESPONSES_ERROR_KINDS:
+                raise _responses_err(
+                    f"responses executor error ({error_kind})" + (": " + clip(msg) if msg else ""),
+                    error_kind, error_kind, dispatched=dispatched, **rc_extra, **commit_meta, **partial_meta,
+                )
+            raise _responses_err(
+                f"responses executor failed (exit {code})" + (": " + clip(msg) if msg else ""),
+                "backend", "exit" if code != 0 else "status", dispatched=dispatched,
+                **rc_extra, **commit_meta, **partial_meta,
+            )
+        text = data.get("text")
+        if isinstance(text, str) and core._has_refusal_marker(text):
+            raise _responses_err("responses refused: " + _safe_refusal_snippet(core, text),
+                                 "refusal", "refusal", dispatched=True, **commit_meta)
+        if partial_text and core._has_refusal_marker(partial_text):
+            raise _responses_err("responses refused: " + _safe_refusal_snippet(core, partial_text),
+                                 "refusal", "refusal", dispatched=True, **commit_meta, **partial_meta)
+        # Tool evidence strictly takes priority over protocol, empty, and storage errors.
+        check_no_tools(
+            data.get("usage"),
+            error=lambda m: _responses_err(m, "tool", "tool", dispatched=True, **commit_meta),
+        )
+        if not isinstance(text, str):
+            raise _responses_err(f"responses returned invalid text field: {type(text).__name__}",
+                                 "protocol", "protocol", dispatched=True, **commit_meta)
+        if not text.strip():
+            raise _responses_err("responses returned an empty answer", "empty", "empty",
+                                 dispatched=True, **commit_meta)
+        resp_model = data.get("model")
+        if not isinstance(resp_model, str) or not resp_model.strip():
+            raise _responses_err(f"responses returned invalid model field: {resp_model!r}",
+                                 "protocol", "protocol", dispatched=True, **commit_meta)
+        response_id = data.get("response_id")
+        if response_id is not None and not isinstance(response_id, str):
+            raise _responses_err(f"responses returned invalid response_id field: {type(response_id).__name__}",
+                                 "protocol", "protocol", dispatched=True, **commit_meta)
+        policy_warning = data.get("policy_warning")
+        if policy_warning is not None and not isinstance(policy_warning, str):
+            raise _responses_err(f"responses returned invalid policy_warning field: {type(policy_warning).__name__}",
+                                 "protocol", "protocol", dispatched=True, **commit_meta)
+        if data.get("session_committed") is not True:
+            raise _responses_err("responses session did not commit turn",
+                                 "storage_error", "storage_error", dispatched=True, **commit_meta)
+        got_turn = data.get("turn")
+        if not (type(got_turn) is int and got_turn == expected_turn):
+            raise _responses_err(f"responses turn mismatch: expected {expected_turn}, got {got_turn!r}",
+                                 "storage_error", "storage_error", dispatched=True, **commit_meta)
+        got_sid = data.get("session_id")
+        if got_sid != resp_sid:
+            raise _responses_err(f"responses session_id mismatch: expected {resp_sid!r}, got {got_sid!r}",
+                                 "storage_error", "storage_error", dispatched=True, **commit_meta)
+        raw_usage = data.get("usage")
+        if raw_usage is not None and not isinstance(raw_usage, dict):
+            raise _responses_err(f"responses returned invalid usage field: {type(raw_usage).__name__}",
+                                 "protocol", "protocol", dispatched=True, **commit_meta)
+        usage = raw_usage or {}
+        for ukey in RESPONSES_USAGE_KEYS:
+            uval = usage.get(ukey)
+            if uval is not None and not _is_nonneg_int(uval):
+                raise _responses_err(
+                    f"responses returned invalid usage.{ukey}: {uval!r}",
+                    "protocol", "protocol", dispatched=True, **commit_meta,
+                )
+        return {
+            "text": text,
+            "model": resp_model,
+            "provider": "responses (external executor)",
+            "cost_usd": None,
+            "cost_basis": None,
+            "cache_read": usage.get("cache_read_tokens"),
+            "cache_write": usage.get("cache_write_tokens"),
+            "input_tokens": usage.get("input_tokens"),
+            "output_tokens": usage.get("output_tokens"),
+            "reasoning_tokens": usage.get("reasoning_tokens"),
+            "response_id": response_id,
+            "responses_session_id": resp_sid,
+            "turn": expected_turn,
+            "policy_warning": policy_warning,
+        }
+
+    if out and core._has_refusal_marker(out):
+        raise _responses_err("responses refused (non-JSON executor output)",
+                             "refusal", "refusal", dispatched=True)
+    if err and core._has_refusal_marker(err):
+        raise _responses_err("responses refused (detected in executor stderr)",
+                             "refusal", "refusal", dispatched=True)
+    if code is None:
+        raise _responses_err(f"responses executor timed out after {opts.timeout:.0f}s",
+                             "timeout", "hard_timeout", dispatched=True)
+    raise _responses_err(
+        f"responses executor returned invalid JSON (exit {code})",
+        "protocol", "non_json", dispatched=True, returncode=code,
+    )
+
+
 # ---------------------------------------------------------------- agy (Gemini via Antigravity CLI)
 
 def agy_core():
@@ -1344,11 +1939,18 @@ def build_parser():
     group.add_argument("--system", help="system message text (required on the first turn)")
     group.add_argument("--system-file", help="file holding the system message (UTF-8)")
     parser.add_argument("--session", help="session id to continue")
+    parser.add_argument("--session-id", dest="session_id",
+                        help="pre-assigned UUID for a new session (or expected responses_session_id "
+                             "when continuing a responses: session with --session)")
     parser.add_argument("--effort", "-e", help="reasoning effort, e.g. low / medium / high")
     parser.add_argument("--max-tokens", type=int, help="output token cap (reasoning counts toward it)")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT, help="seconds, default 600")
     parser.add_argument("--drop-thinking", action="store_true",
                         help="resend earlier turns without their thinking (fixed on the first turn)")
+    parser.add_argument("--json-schema", dest="json_schema", metavar="PATH_OR_JSON",
+                        help="JSON Schema file path or JSON object string (responses backend only)")
+    parser.add_argument("--expected-turn", dest="expected_turn", type=int,
+                        help="expected 1-based turn number (responses backend only)")
     parser.add_argument("--sessions-dir", metavar="DIR",
                         help="directory for session records (default <state>/sessions); pass the same one on every turn")
     parser.add_argument("--accept-recovered", action="store_true",
@@ -1373,12 +1975,16 @@ def read_system(opts):
 def new_session(opts, backend, backend_model, system):
     if not system or not system.strip():
         raise ChatError("a new session needs a non-empty --system or --system-file")
-    sess = {"version": 1, "id": str(uuid.uuid4()), "backend": backend,
+    sid = getattr(opts, "session_id", None) or str(uuid.uuid4())
+    sess = {"version": 1, "id": sid, "backend": backend,
             "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "system": system,
             "system_sha256": sha256(system), "model_requested": opts.model, "model": backend_model,
             "drop_thinking": bool(opts.drop_thinking), "messages": [], "turns": []}
     if backend == "agy":
         sess["allow_attach"] = bool(opts.attach or getattr(opts, "allow_attach", False))
+    elif backend == "responses":
+        sess["responses_session_id"] = sid.replace("-", "")
+        sess["expected_turn"] = 1
     return sess
 
 
@@ -1393,6 +1999,9 @@ def continue_session(session, opts, backend, backend_model, system):
     if backend != session["backend"]:
         raise ChatError(f"session {session['id']} runs on {session['backend']}; "
                         f"model {opts.model!r} routes to {backend}")
+    if session["backend"] == "responses" and backend_model != session["model"]:
+        raise ChatError(f"responses session {session['id']} is pinned to model {session['model']!r}; "
+                        f"cannot switch to {backend_model!r}")
     if opts.model != session["model_requested"] or backend != session["backend"]:
         # Model changes may refresh provider selection, but never switch backend.
         session.update(backend=backend, model_requested=opts.model, model=backend_model)
@@ -1437,7 +2046,22 @@ def run_turn(opts, user_text, root):
         raise ChatError("--allow-attach is supported only on agy models (gemini-* or agy/<slug>)")
     if getattr(opts, "accept_recovered", False) and FAMILY[backend] != "agy":
         raise ChatError("--accept-recovered is supported only on agy models (gemini-* or agy/<slug>)")
+    if getattr(opts, "json_schema", None) is not None and FAMILY[backend] != "responses":
+        raise ChatError("--json-schema is supported only on responses: models")
+    if getattr(opts, "expected_turn", None) is not None:
+        if FAMILY[backend] != "responses":
+            raise ChatError("--expected-turn is supported only on responses: models")
+        if not _is_pos_int(opts.expected_turn):
+            raise _responses_err("--expected-turn must be a positive integer",
+                                 "config", "config", dispatched=False)
     sdir = opts.sessions_path = sessions_dir(opts, root)
+    req_sid = getattr(opts, "session_id", None)
+    if opts.session and req_sid is not None:
+        if FAMILY[backend] != "responses":
+            raise ChatError("--session and --session-id cannot be used together")
+        if not RESPONSES_SESSION_ID_PATTERN.fullmatch(req_sid):
+            raise _responses_err(f"invalid --session-id {req_sid!r}",
+                                 "config", "config", dispatched=False)
     if opts.session:
         if not SESSION_PATTERN.match(opts.session):
             raise ChatError(f"invalid session id {opts.session!r}")
@@ -1445,12 +2069,34 @@ def run_turn(opts, user_text, root):
         if not session_path(sdir, sid).exists():
             raise ChatError(f"session {sid} not found in {sdir}")
     else:
+        if req_sid is not None and not SESSION_PATTERN.match(req_sid):
+            if FAMILY[backend] == "responses":
+                raise _responses_err(f"invalid --session-id {req_sid!r}",
+                                     "config", "config", dispatched=False)
+            raise ChatError(f"invalid --session-id {req_sid!r}")
         session = new_session(opts, backend, backend_model, system)
         sid = session["id"]
     with SessionLock(sdir, sid):
         if opts.session:
             session = load_session(sdir, sid)
             continue_session(session, opts, backend, backend_model, system)
+        elif req_sid and session_path(sdir, sid).exists():
+            if backend == "responses":
+                expected_resp_sid = sid.replace("-", "")
+                extra = {"session_id": expected_resp_sid}
+                try:
+                    existing = load_session(sdir, sid)
+                    if (isinstance(existing, dict) and existing.get("backend") == "responses"
+                            and existing.get("responses_session_id") == expected_resp_sid
+                            and isinstance(existing.get("turns"), list)):
+                        extra["committed_turn"] = len(existing["turns"])
+                except ChatError:
+                    pass
+                raise _responses_err(
+                    f"session {sid} already exists in {sdir}",
+                    "session_conflict", "session_conflict", dispatched=False, **extra,
+                )
+            raise ChatError(f"session {sid} already exists in {sdir}")
         backend = session["backend"]
         if backend == "openrouter":
             result = call_openrouter(session, user_text, opts)
@@ -1461,16 +2107,30 @@ def run_turn(opts, user_text, root):
         elif backend == "agy":
             check_agy_effort(session["model"], opts.effort)
             result = call_agy(session, user_text, opts, root)
+        elif backend == "responses":
+            result = call_responses(session, user_text, opts, root, sdir)
         else:
             result = call_codex(session, user_text, opts, root)
         assistant = result.pop("assistant", None)
         if FAMILY[backend] == "http":
             session["messages"] += [{"role": "user", "content": user_text}, assistant]
-        # Lock the concrete id the backend answered with (aliases change over time).
-        session["model"] = result["model"]
+        if backend != "responses":
+            # Lock the concrete id the backend answered with (aliases change over time).
+            session["model"] = result["model"]
         meta = {"session": sid, **{k: v for k, v in result.items() if k != "text"}}
         session["turns"].append({"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), **meta})
-        save_session(sdir, session)
+        try:
+            save_session(sdir, session)
+        except OSError as exc:
+            if backend == "responses":
+                detail = exc.strerror or str(exc) or type(exc).__name__
+                raise _responses_err(
+                    f"failed to save local responses session after commit: {detail}",
+                    "storage_error", "storage_error", dispatched=True,
+                    session_committed=True, committed_turn=result["turn"],
+                    session_id=result["responses_session_id"],
+                ) from exc
+            raise
     return result["text"], meta
 
 
@@ -1491,7 +2151,7 @@ def main(argv=None, stdin=None, stdout=None, stderr=None):
     except ChatError as exc:
         print("llm-chat: error: " + sanitize(exc), file=stderr)
         if exc.detail:
-            print(ERROR_PREFIX + json.dumps(exc.detail, ensure_ascii=False), file=stderr)
+            print(ERROR_PREFIX + _single_line_json(exc.detail), file=stderr)
         return 1
     except Cancelled as exc:
         # Note: llm-chat writes no session turn on signal cancel, but an underlying
@@ -1503,7 +2163,7 @@ def main(argv=None, stdin=None, stdout=None, stderr=None):
             signal.signal(sig, handler)
     stdout.write(text if text.endswith("\n") else text + "\n")
     stdout.flush()
-    print(META_PREFIX + json.dumps(meta, ensure_ascii=False), file=stderr)
+    print(META_PREFIX + _single_line_json(meta), file=stderr)
     return 0
 
 

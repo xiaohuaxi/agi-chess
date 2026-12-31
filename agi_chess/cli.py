@@ -17,7 +17,7 @@
   非法着法只告诉它不合法、让它重选（每步最多 retries+1 次，用完判负；real 默认 3 次）；模型调用走 llm-chat（chat.py）。legacy 是改协议之前的提示和调用（claude -p 直调，memory 默认 stateless），
   用来续跑、复现旧实验；旧记录的 config 里没有 protocol，resume 自动按旧的走。
 棋手：claude:<模型>（默认 claude:opus）/ codex:<GPT 模型，如 sol 或 gpt-6-sol> / deepseek:<模型，默认 deepseek-v4-pro>
-  / agy:<agy models 中的完整 slug> / openrouter:<vendor/model-id>（后四种只在 real 下）/ engine:<引擎>[:参数] / random。
+  / agy:<agy models 中的完整 slug> / openrouter:<vendor/model-id> / responses:<完整模型名>（后五种只在 real 下）/ engine:<引擎>[:参数] / random。
   例如 agy:gemini-3.8-flash --effort medium；若 slug 已带思考档位，必须与最终 --effort 或 --w / --b effort 一致。
   OpenRouter 是显式 API 渠道（另行付费），Claude / Codex 的默认写法仍走本机 CLI。
   国际象棋引擎 maia-1100 … maia-1900（lc0，go nodes 1）、stockfish[:elo=N|nodes=N|depth=N|movetime=毫秒]；
@@ -28,7 +28,7 @@
   lang en|zh（只在 real 下：默认 en 英文提示，zh 保留旧中文提示）、
   reason plain|brief|detailed|off（只在 real 下：着法之前写出说明，en 下默认客观第三人称局面短评以避开安全误拦，
   zh 下保留原中文「用你自己的话写出理由」，导出棋谱时进该步评注；off 只需给出着法）、
-  drop_thinking on|off（只在 real、memory=session 下，只有 Claude 棋手能开，默认 off：续接时不带此前几轮的思考，
+  drop_thinking on|off（只在 real、memory=session 下，本地 Claude 与 responses 棋手能开，默认 off：续接时不带此前几轮的思考，
   llm-chat --drop-thinking）。reason 不给时一律 plain（不修饰，2026-09-30 定；之前的默认 brief 可选，和 plain 差别很小、
   数据合并）；detailed 已弃用（2026-09-30：opus 去掉思考 + 详细理由频繁被安全防护拦下），只为复现保留。
   例：--w drop_thinking=on 让白方去掉思考，双方都照默认写理由。
@@ -146,7 +146,7 @@ def check_player(G, spec, protocol='legacy'):
         return
     if kind in ('codex', 'deepseek') and protocol == 'real':
         return
-    if kind in ('agy', 'openrouter') and protocol == 'real' and ':' in spec:
+    if kind in ('agy', 'openrouter', 'responses') and protocol == 'real' and ':' in spec:
         chat.model_id(kind, spec.split(':', 1)[1])
         return
     if kind == 'random' and spec == 'random':
@@ -157,8 +157,8 @@ def check_player(G, spec, protocol='legacy'):
         except ValueError as e:
             raise SystemExit(str(e))
         return
-    raise SystemExit('棋手写成 claude:<模型> / codex:<模型> / deepseek[:<模型>] / agy:<完整 slug> / openrouter:<vendor/model-id>'
-                     '（后四种只在 real 协议下）/ '
+    raise SystemExit('棋手写成 claude:<模型> / codex:<模型> / deepseek[:<模型>] / agy:<完整 slug> / openrouter:<vendor/model-id> / responses:<完整模型名>'
+                     '（后五种只在 real 协议下）/ '
                      'engine:<引擎>[:参数] / random，收到 %r' % spec)
 
 
@@ -204,24 +204,26 @@ def build_cfg(a):
     for side, spec in players.items():
         kind, _, name = spec.partition(':')
         chat.check_effort(kind, name, sides[side]['effort'], side)
-    executor = None if a.dry_run else chat.preflight(players, via_chat=a.protocol == 'real', sides=sides)
+    executors = {} if a.dry_run else (chat.preflight(players, via_chat=a.protocol == 'real', sides=sides) or {})
     margin = cap_margin(a, players)
     if margin:
         for s in 'wb':
             sides[s]['cap_margin'] = margin        # 系统提示里的规则跟着写（棋手事先知道赛制）
     for s in 'wb':
         kind = runner.player_kind(players[s])
-        # 去掉此前思考只有 Claude 路支持（llm-chat：GPT 一给就报错，DeepSeek 本来就不回传思考）；引擎、随机不看这一项
-        if sides[s].get('drop_thinking') == 'on' and kind in runner.MODEL_KINDS and kind != 'claude':
-            raise SystemExit('%s（%s）不能开 drop_thinking：只有 Claude 棋手支持去掉此前思考；只给一方开用 --w / --b '
+        # 去掉此前思考仅本地 Claude 与 responses 棋手支持（codex 不支持，DeepSeek 本来就不回传思考）；引擎、随机不看这一项
+        if sides[s].get('drop_thinking') == 'on' and kind in runner.MODEL_KINDS and kind not in ('claude', 'responses'):
+            raise SystemExit('%s（%s）不能开 drop_thinking：只有本地 Claude 与 responses 棋手支持去掉此前思考；只给一方开用 --w / --b '
                              'drop_thinking=on' % (G.SIDES[s], players[s]))
     cfg = {'game': a.game, 'tag': a.tag, 'players': players, 'sides': sides, 'retries': a.retries,
            'max_plies': a.max_plies, 'seed': a.seed if a.seed is not None else random.randrange(10 ** 9),
            'forfeit': runner.FORFEIT_NOTE, 'timeout': a.timeout}
     if margin:
         cfg['adjudicate'] = {'margin': margin}
-    if executor:
-        cfg['claude_executor_sha256'] = executor
+    if isinstance(executors, dict):
+        cfg.update(executors)
+    elif executors:
+        cfg['claude_executor_sha256'] = executors
     cfg['system'] = {s: G.system_prompt(s, sides[s], memory.system_text(sides[s])) for s in 'wb'}
     models = [s for s in 'wb' if runner.player_kind(players[s]) in runner.MODEL_KINDS]
     if a.protocol == 'real':
@@ -338,9 +340,17 @@ def dry_run_position(G, cfg, tmp):
     return side, ctx
 
 
+def _circuit_open_pause(err):
+    print('外部 Responses 执行器通道熔断已开启（预检未派发请求，不计拒答或判负），已安全暂停：%s' % err)
+    return 3
+
+
 def cmd_play(a):
     budget_usd = parse_budget_usd(getattr(a, 'budget_usd', None))
-    G, cfg = build_cfg(a)
+    try:
+        G, cfg = build_cfg(a)
+    except chat.CircuitOpenError as e:
+        return _circuit_open_pause(e)
     add_opening(a, G, cfg)
     if a.dry_run:
         for s in 'wb':
@@ -435,8 +445,39 @@ _CODEX_DENY_HINTS = {
     'rollout_unreadable': '本地 codex rollout 存在但读取失败，无法核验工具与中断状态，禁止 --retry-uncertain。',
 }
 
+_RESPONSES_DENY_HINTS = {
+    'uncommitted_legal': '本半回合已收到合法着法但尚未完成落盘，禁止 --retry-uncertain 重发；请核查原始记录并人工处理。',
+    'tool_call': '本次调用记录包含工具尝试证据，已锁盘，禁止 --retry-uncertain 续跑。',
+    'refusal': '本次调用记录包含拒答证据，已锁盘，禁止 --retry-uncertain 续跑。',
+    'outer_timeout': '外层等待超时，无法确认子进程状态，禁止 --retry-uncertain。',
+    'committed_desync': '底层 Responses 会话已提交本轮（或 call_fail 已含提交证据），存在两阶段失步，禁止 --retry-uncertain 重发；请核查原始记录。',
+    'session_desync': '底层 Responses 会话状态或历史轮次不匹配（首轮要求 exists=False 且 turns=0，续接要求 exists=True 且 turns == expected_turn - 1），禁止 --retry-uncertain；请核查原始记录。',
+    'inspect_failed': '无法通过 inspect_session 只读核查底层 Responses 会话状态（文件损坏或执行器不可查），禁止 --retry-uncertain。',
+    'missing_metadata': '缺少预知的 responses_session_id 或 expected_turn 元数据，无法核查提交状态，禁止 --retry-uncertain。',
+}
+
 
 def _print_uncertain_hint(event, info, run_dir, retry_requested):
+    if info.get('provider') == 'responses':
+        deny = info.get('deny')
+        if deny in _RESPONSES_DENY_HINTS:
+            print(_RESPONSES_DENY_HINTS[deny])
+        elif not retry_requested and event:
+            if event.get('reason') == 'circuit_open' and event.get('dispatched') is False:
+                print('外部 Responses 执行器熔断器已打开（未派发请求），请先排查并解除熔断后，再用 '
+                      'python3 -m agi_chess resume %s --retry-uncertain 继续。' % run_dir)
+            elif event.get('reason') == 'circuit_open':
+                print('外部 Responses 执行器熔断器已打开（派发状态待核验，inspect_session 证实本轮尚未提交）；请先排查并解除熔断后，'
+                      '再用 python3 -m agi_chess resume %s --retry-uncertain 继续。' % run_dir)
+            elif event.get('dispatched') is False:
+                print('调用在派发前失败（未触碰底层会话），排查环境后可用 '
+                      'python3 -m agi_chess resume %s --retry-uncertain 继续。' % run_dir)
+            else:
+                print('Responses 会话调用结果待核验（inspect_session 证实本轮尚未提交）；确认当前无残留活跃执行器进程并排查原因后，'
+                      '可用 python3 -m agi_chess resume %s --retry-uncertain 显式授权重发。' % run_dir)
+        elif retry_requested:
+            print('当前 Responses 锁不满足 --retry-uncertain 解锁条件，禁止续跑；请核查原始记录。')
+        return
     if info.get('provider') == 'codex':
         deny = info.get('deny')
         if deny in _CODEX_DENY_HINTS:
@@ -515,6 +556,8 @@ def cmd_resume(a):
                     return 3
                 runner.log(ctx, event)
                 ctx['uncertain'] = None
+                if event.get('provider') == 'responses':
+                    ctx['responses_retry'] = runner.responses_retry_target(event)
             else:
                 migrate_sessions(ctx)
             rec = {'type': 'resume', 'ply': len(ctx['st']['moves']), 'commit': commit()}
@@ -527,6 +570,8 @@ def cmd_resume(a):
             runner.log(ctx, rec)
             print('接着下 %s：已走 %d 个半回合' % (cfg['tag'], len(ctx['st']['moves'])))
             return play_stoppable(ctx, a, budget_usd=budget_usd)
+    except chat.CircuitOpenError as e:
+        return _circuit_open_pause(e)
     except runner.GameLocked as e:
         print(e)
         return 3
@@ -613,7 +658,7 @@ def main(argv=None):
     p.add_argument('--reason', default=None, help='plain（默认）：着法之前写出说明（en 为客观第三人称局面短评，zh 为原中文写理由）；'
                    'brief：同上但更简短；off：只需给出着法；detailed：写详细说明，已弃用（易被安全防护拦下），只为复现保留')
     p.add_argument('--drop-thinking', dest='drop_thinking', default=None,
-                   help='on：续接时不带此前几轮的思考（llm-chat --drop-thinking，仅限本地 Claude）；默认 off')
+                   help='on：续接时不带此前几轮的思考（llm-chat --drop-thinking，仅限本地 Claude 与 responses）；默认 off')
     p.add_argument('--w', action='append', metavar='变量=值', help='只改先走一方（红 / 白），可重复')
     p.add_argument('--b', action='append', metavar='变量=值', help='只改黑方，可重复')
     p.add_argument('--retries', type=int, default=None,
@@ -655,6 +700,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         return {'play': cmd_play, 'resume': cmd_resume, 'export': cmd_export}[a.cmd](a)
+    except chat.CircuitOpenError as e:
+        return _circuit_open_pause(e)
     except chat.ConfigError as e:
         print(chat.config_error_message(e, sys.argv[1:] if argv is None else argv, 'agi_chess'), file=sys.stderr)
         return 2

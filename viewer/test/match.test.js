@@ -28,6 +28,10 @@ test('标题画面全称：补厂商，认不出的照原名（agy 同时跑多�
   assert.deepEqual(fullName(dupGame, 'w'), { name: 'gpt-6.2-astra', effort: 'max' });
   assert.deepEqual(fullName(dupGame, 'b'), { name: 'gemini-4-argon-high', effort: 'high' });
   assert.deepEqual(playerOf(dupGame, 'w'), { name: 'gpt-6.2-astra', effort: 'max', key: 'gpt-6.2-astra+max' });
+  const respGame = { tags: { White: 'responses:gpt-6.3-astra', WhiteEffort: 'max' } };
+  assert.deepEqual(playerOf(respGame, 'w'), { name: 'gpt-6.3-astra', effort: 'max', key: 'gpt-6.3-astra+max' });
+  assert.deepEqual(fullName(respGame, 'w'), { name: 'gpt-6.3-astra', effort: 'max' });
+  assert.deepEqual(displayPlayer(respGame, 'w', { lang: 'en' }), { name: 'GPT-6.3 Astra', effort: 'max', key: 'gpt-6.3-astra+max' });
   const flashGame = { tags: { Red: 'gemini:gemini-3.8-flash-high', RedEffort: 'high' } };
   assert.deepEqual(fullName(flashGame, 'w'), { name: 'gemini-3.8-flash-high', effort: 'high' });
 });
@@ -118,6 +122,8 @@ test('统一对外显示名 displayName / displayPlayer：规范全仓模型、�
     ['gemini:gemini-3.8-flash-high', 'Gemini 3.8 Flash'],
     ['codex:gpt-6.2-astra', 'GPT-6.2 Astra'],
     ['codex:gpt-6.3-astra', 'GPT-6.3 Astra'],
+    ['responses:gpt-6.3-astra', 'GPT-6.3 Astra'],
+    ['responses:gpt-6.3-astra-max', 'GPT-6.3 Astra'],
     ['claude:opus', 'Claude Opus'],
     ['codex:astra', 'GPT Astra'],
     ['codex:sol', 'GPT Sol'],

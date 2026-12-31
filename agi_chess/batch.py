@@ -371,8 +371,10 @@ def cmd_run(a):
     for spec, effort in [(a.player, player_effort), *((o, a.effort) for o in opps)]:
         kind, _, name = spec.partition(':')
         cli.chat.check_effort(kind, name, effort, 'w / --b（batch 我方用 --set）')
-    executor = cli.chat.preflight(dict(enumerate([a.player, *opps])), via_chat=a.protocol == 'real',
-                                  sides={0: set_kv})
+    preflight_sides = {0: {**set_kv, 'effort': player_effort},
+                       **{i: {'effort': a.effort} for i in range(1, len(opps) + 1)}}
+    executors = cli.chat.preflight(dict(enumerate([a.player, *opps])), via_chat=a.protocol == 'real',
+                                   sides=preflight_sides) or {}
     seeds = parse_seeds(a.seeds)
     colors = {'both': 'wb', 'w': 'w', 'b': 'b'}[a.colors]
     bdir = os.path.join(a.out or str(cli.RUNS), a.batch)
@@ -416,8 +418,10 @@ def cmd_run(a):
     lock = take_lock(bdir)
     try:
         meta = batch_meta(a)
-        if executor:
-            meta['claude_executor_sha256'] = executor
+        if isinstance(executors, dict):
+            meta.update(executors)
+        elif executors:
+            meta['claude_executor_sha256'] = executors
         check_meta(bdir, meta)
         _preflight_unfinished(migrate=True)
         stop = os.path.join(bdir, STOP)
@@ -641,6 +645,9 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         return cmd_run(a) if a.cmd == 'run' else cmd_summary(a)
+    except cli.chat.CircuitOpenError as e:
+        print('外部 Responses 执行器通道熔断已开启（批次预检未派发请求，不计拒答或判负），已安全停批：%s' % e)
+        return 3
     except cli.chat.ConfigError as e:
         print(cli.chat.config_error_message(e, sys.argv[1:] if argv is None else argv, 'agi_chess.batch'), file=sys.stderr)
         return 2

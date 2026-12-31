@@ -124,6 +124,10 @@ def load(G, run_dir):
     ctx['tool_call'] = tool_record(recs)
     ctx['uncertain'] = uncertain_record(recs, cfg)
     ctx['pending'] = pending_ply(recs, len(st['moves']) + 1)
+    ctx['responses_retry'] = (
+        _pending_responses_retry(recs, len(st['moves']) + 1, G.turn(st))
+        if ctx['end'] is None and G.ending(st) is None else None
+    )
     return ctx
 
 
@@ -189,11 +193,229 @@ def _codex_fail_meta(fail):
     return meta if isinstance(meta, dict) else chat.error_meta(fail.get('stderr'))
 
 
-def retry_event(blockers, kind='retry_uncertain', cfg=None, rollout=None):
+def _responses_fail_committed(fail, expected_turn):
+    """Return True if a call_fail record already carries evidence that expected_turn was committed."""
+    em = _codex_fail_meta(fail)
+    for src in (fail, em):
+        if not isinstance(src, dict):
+            continue
+        if src.get('session_committed') is True:
+            return True
+        ct = src.get('committed_turn')
+        if type(ct) is int and ct >= expected_turn:
+            return True
+    return False
+
+
+def _responses_inspect_status(inspect_res, exp_turn, resp_sid=None):
+    """Strict pre-turn verification for responses inspect_session:
+    - Turn 1 (expected_turn == 1): MUST have exists=False and turns == 0;
+    - Continuation (expected_turn >= 2): MUST have exists=True and turns == expected_turn - 1.
+    Returns None when safe to proceed, else a deny reason key.
+    """
+    if not isinstance(inspect_res, dict) or inspect_res.get('ok') is not True:
+        return 'inspect_failed'
+    if resp_sid is not None and inspect_res.get('session_id') != resp_sid:
+        return 'inspect_failed'
+    exists = inspect_res.get('exists')
+    turns = inspect_res.get('turns')
+    if not isinstance(exists, bool) or type(turns) is not int or turns < 0:
+        return 'inspect_failed'
+    if turns >= exp_turn:
+        return 'committed_desync'
+    if exp_turn == 1:
+        return None if (exists is False and turns == 0) else 'session_desync'
+    if exists is not True or turns != exp_turn - 1:
+        return 'session_desync'
+    return None
+
+
+def _has_responses_committed_fail(recs, start, blocker_fails, exp_turn):
+    """Check blocker and any associated call_fail in game.jsonl for committed turn evidence."""
+    call_id = start.get('call_id')
+    ply, side = start.get('ply'), start.get('side')
+    resp_sid = start.get('responses_session_id')
+    for fail in blocker_fails:
+        if _responses_fail_committed(fail, exp_turn):
+            return True
+    last_attempt_idx = -1
+    for i, r in enumerate(recs):
+        if r['type'] == 'attempt' and r.get('ply') == ply and r.get('side') == side:
+            last_attempt_idx = i
+    for i, r in enumerate(recs):
+        if r['type'] != 'call_fail':
+            continue
+        same_call = bool(call_id and r.get('call_id') == call_id)
+        same_pending_turn = i > last_attempt_idx and r.get('ply') == ply and r.get('side') == side
+        if same_call or same_pending_turn:
+            if _responses_fail_committed(r, exp_turn):
+                return True
+            continue
+        em = _codex_fail_meta(r)
+        fail_sid = r.get('session_id') or (em.get('session_id') if isinstance(em, dict) else None)
+        if resp_sid and fail_sid == resp_sid:
+            for src in (r, em):
+                if isinstance(src, dict):
+                    ct = src.get('committed_turn')
+                    if type(ct) is int and ct >= exp_turn:
+                        return True
+    return False
+
+
+def _fail_partial_refusal(fail):
+    """用与完整返回完全同一套 claude_cli.refusal_text 兜底检查 call_fail 透传的 partial_text。"""
+    if not isinstance(fail, dict):
+        return False
+    em = _codex_fail_meta(fail)
+    if isinstance(em, dict) and (em.get('kind') == 'circuit_open' or em.get('source') == 'circuit_open'):
+        return False
+    for src in (fail, em):
+        if isinstance(src, dict):
+            pt = src.get('partial_text')
+            if isinstance(pt, str) and pt and claude_cli.refusal_text(pt):
+                return True
+    return False
+
+
+def responses_retry_target(event):
+    """从已批准的 responses retry_uncertain 事件提取固化的会话与预期轮次，供发前与锁内防漂移复用。"""
+    if not isinstance(event, dict) or event.get('provider') != 'responses':
+        return None
+    resp_sid = event.get('responses_session_id')
+    exp_turn = event.get('expected_turn')
+    ply = event.get('ply')
+    side = event.get('side')
+    if not (isinstance(resp_sid, str) and resp_sid and _pos_int(exp_turn) and _pos_int(ply) and side in ('w', 'b')):
+        return None
+    sess = event.get('session')
+    return {
+        'ply': ply,
+        'side': side,
+        'session': sess if isinstance(sess, str) and sess else None,
+        'responses_session_id': resp_sid,
+        'expected_turn': exp_turn,
+        'call_id': event.get('call_id'),
+    }
+
+
+def _pending_responses_retry(recs, ply, side):
+    """查找当前 (ply, side) 尚未被后续 call_started / attempt / move 消费的 responses 重发授权。"""
+    pinned = None
+    for i, r in enumerate(recs):
+        t = r.get('type')
+        if (t == 'retry_uncertain' and r.get('provider') == 'responses'
+                and r.get('ply') == ply and r.get('side') == side):
+            target = responses_retry_target(r)
+            if target is None:
+                continue
+            if not target['session']:
+                si = r.get('started_record')
+                if type(si) is int and 0 <= si < i:
+                    st_rec = recs[si]
+                    if st_rec.get('type') == 'call_started' and st_rec.get('call_id') == r.get('call_id'):
+                        sess = st_rec.get('session')
+                        if isinstance(sess, str) and sess:
+                            target['session'] = sess
+            pinned = target
+        elif t == 'end':
+            pinned = None
+        elif t in ('call_started', 'attempt', 'move', 'forfeit') and r.get('ply') == ply and r.get('side') == side:
+            pinned = None
+    return pinned
+
+
+def _prepare_responses_turn(ctx, side, ply, mem, drop):
+    """为 responses: 棋手确定本次调用的 (sid, cmd_session, pre_sid, resp_sid, expected_turn)。
+
+    若存在本次刚授权或此前落盘尚未消费的重发授权，强制使用其中固化的 responses_session_id
+    与 expected_turn（绝不从 .json 当前轮数重算），并在写新 call_started 前校验本地 .json
+    与底层会话状态；首轮（expected_turn == 1）、续接（expected_turn >= 2）与授权落盘中断后
+    普通 resume 全部走同一套固定逻辑。
+    """
+    cfg = ctx['cfg']
+    sid = ctx['sessions'].get(side) if mem == 'session' else None
+    recs_now = records.read(ctx['log']) if os.path.exists(ctx['log']) else []
+    pinned = ctx.get('responses_retry')
+    if pinned is not None and (pinned.get('ply'), pinned.get('side')) != (ply, side):
+        pinned = None
+    if pinned is None:
+        pinned = _pending_responses_retry(recs_now, ply, side)
+    if pinned is not None:
+        resp_sid = pinned['responses_session_id']
+        expected_turn = pinned['expected_turn']
+        pinned_sid = pinned.get('session')
+        if expected_turn == 1:
+            if not pinned_sid:
+                raise Paused('重发授权缺少 responses 首轮会话 ID，暂停以避免失步')
+            if sid and sid != pinned_sid:
+                raise Paused('responses 首轮会话 ID（%s）与授权记录（%s）不一致，暂停以避免失步' % (sid, pinned_sid))
+            pre_path = chat.sessions_root(ctx.get('chat_sessions')) / ('%s.json' % pinned_sid)
+            cmd_session = None
+            if pre_path.exists():
+                saved = chat.read_session(pinned_sid, ctx.get('chat_sessions'))
+                turns = saved.get('turns') if isinstance(saved, dict) else None
+                if (not isinstance(saved, dict)
+                        or saved.get('backend') != 'responses'
+                        or saved.get('responses_session_id') != resp_sid
+                        or not isinstance(turns, list)
+                        or saved.get('responses_executor_sha256') != cfg.get('responses_executor_sha256')
+                        or bool(saved.get('drop_thinking')) != bool(drop)):
+                    raise Paused('无法安全复用 responses 首轮会话 %s 的本地状态，暂停以避免失步' % pinned_sid)
+                if len(turns) != 0:
+                    raise Paused('responses 会话 %s 本地记录已推进至第 %d 轮（授权重发固定为第 %d 轮），暂停以避免失步' % (
+                        pinned_sid, len(turns), expected_turn))
+                cmd_session = pinned_sid
+            elif resp_sid != pinned_sid.replace('-', ''):
+                raise Paused('responses 首轮底层会话 ID（%s）与预分配会话（%s）不一致，暂停以避免失步' % (
+                    resp_sid, pinned_sid))
+            insp = chat.inspect_responses_session(resp_sid, sessions_dir=ctx.get('chat_sessions'), session=pinned_sid)
+            deny = _responses_inspect_status(insp, expected_turn, resp_sid)
+            if deny is not None:
+                raise Paused('responses 底层会话 %s 状态与授权固定轮次 %d 不符（%s），暂停以避免失步' % (
+                    resp_sid, expected_turn, deny))
+            return None, cmd_session, pinned_sid, resp_sid, expected_turn
+        target_sid = pinned_sid or sid
+        if not target_sid:
+            raise Paused('重发授权缺少 responses 续接会话 ID，暂停以避免失步')
+        if sid and pinned_sid and sid != pinned_sid:
+            raise Paused('responses 续接会话 ID（%s）与授权记录（%s）不一致，暂停以避免失步' % (sid, pinned_sid))
+        saved = chat.read_session(target_sid, ctx.get('chat_sessions'))
+        turns = saved.get('turns') if isinstance(saved, dict) else None
+        if (not isinstance(saved, dict)
+                or saved.get('backend') != 'responses'
+                or saved.get('responses_session_id') != resp_sid
+                or not isinstance(turns, list)
+                or saved.get('responses_executor_sha256') != cfg.get('responses_executor_sha256')
+                or bool(saved.get('drop_thinking')) != bool(drop)):
+            raise Paused('无法校验 responses 会话 %s 的本地状态（授权固定第 %d 轮），暂停以避免失步' % (
+                target_sid, expected_turn))
+        if len(turns) != expected_turn - 1:
+            raise Paused('responses 会话 %s 本地记录已有 %d 轮（授权重发固定为第 %d 轮，要求前置 %d 轮），暂停以避免失步' % (
+                target_sid, len(turns), expected_turn, expected_turn - 1))
+        insp = chat.inspect_responses_session(resp_sid, sessions_dir=ctx.get('chat_sessions'), session=target_sid)
+        deny = _responses_inspect_status(insp, expected_turn, resp_sid)
+        if deny is not None:
+            raise Paused('responses 底层会话 %s 状态与授权固定轮次 %d 不符（%s），暂停以避免失步' % (
+                resp_sid, expected_turn, deny))
+        return target_sid, target_sid, None, resp_sid, expected_turn
+    if sid:
+        saved = chat.read_session(sid, ctx.get('chat_sessions'))
+        turns = saved.get('turns') if isinstance(saved, dict) else None
+        if (not isinstance(saved, dict) or saved.get('backend') != 'responses'
+                or not saved.get('responses_session_id') or not isinstance(turns, list)):
+            raise Paused('无法读取 responses 会话 %s 的本地状态，暂停以避免失步' % sid)
+        return sid, sid, None, saved['responses_session_id'], len(turns) + 1
+    pre_sid = str(uuid.uuid4())
+    return None, None, pre_sid, pre_sid.replace('-', ''), 1
+
+
+def retry_event(blockers, kind='retry_uncertain', cfg=None, rollout=None, responses_inspect=None):
     """能解除的唯一一个未完成调用（公共匹配 + 按 provider 严格隔离）：
     - agy：支持 transport / interrupted 及对局内 agy_retry；
     - codex：仅限人工显式 retry_uncertain（绝不走 agy_retry），拒绝外层 timeout、tool/refusal、
-      <turn_aborted>、rollout 工具调用或读失败。"""
+      <turn_aborted>、rollout 工具调用或读失败；
+    - responses：仅限人工显式 retry_uncertain（绝不走 agy_retry），拒绝外层 timeout、tool/refusal、
+      缺少预知会话元数据、call_fail 已含提交证据，以及 inspect_session 未严格匹配预期前置轮次。"""
     starts = [(i, r) for i, r in blockers.items() if r['type'] == 'call_started']
     fails = [(i, r) for i, r in blockers.items() if r['type'] == 'call_fail']
     if len(starts) != 1 or len(fails) > 1:
@@ -210,6 +432,44 @@ def retry_event(blockers, kind='retry_uncertain', cfg=None, rollout=None):
     base = {'type': kind, 'failed_record': fi, 'started_record': si,
             'call_id': start['call_id'], 'side': start['side'], 'ply': start['ply']}
     provider = _start_provider(start, cfg)
+    if provider == 'responses':
+        if kind != 'retry_uncertain':
+            return None
+        start_sid = start.get('session')
+        resp_sid = start.get('responses_session_id')
+        exp_turn = start.get('expected_turn')
+        if not (isinstance(start_sid, str) and start_sid
+                and isinstance(resp_sid, str) and resp_sid and _pos_int(exp_turn)):
+            return None
+        if fail is not None:
+            if fail.get('timeout') or _responses_fail_committed(fail, exp_turn):
+                return None
+            evidence = '\n'.join(str(fail.get(k) or '') for k in ('stdout', 'stderr'))
+            if (claude_cli.tool_error_text(evidence) or claude_cli.refusal_text(evidence)
+                    or _fail_partial_refusal(fail)):
+                return None
+            meta = _codex_fail_meta(fail)
+            if isinstance(meta, dict) and (
+                meta.get('kind') in ('tool', 'permission', 'denied', 'refusal', 'filtered')
+                or meta.get('source') in ('tool', 'denied', 'refusal', 'filtered')
+            ):
+                return None
+            raw_dispatched = None
+            if isinstance(meta, dict) and 'dispatched' in meta:
+                raw_dispatched = meta['dispatched']
+            elif 'dispatched' in fail:
+                raw_dispatched = fail['dispatched']
+            dispatched = raw_dispatched if isinstance(raw_dispatched, bool) else None
+            if isinstance(meta, dict) and meta.get('kind') == 'circuit_open':
+                reason = 'circuit_open'
+            else:
+                reason = 'not_dispatched' if dispatched is False else 'responses_failed'
+        else:
+            dispatched, reason = None, 'interrupted'
+        if responses_inspect is not None and _responses_inspect_status(responses_inspect, exp_turn, resp_sid) is not None:
+            return None
+        return dict(base, reason=reason, provider='responses', dispatched=dispatched,
+                    session=start_sid, responses_session_id=resp_sid, expected_turn=exp_turn)
     if provider == 'codex':
         if kind != 'retry_uncertain':
             return None
@@ -316,7 +576,12 @@ def agy_retry_limit(ctx):
 
 
 def retry_decision(ctx, sessions_dir=None):
-    """只读判定当前锁盘能否走 --retry-uncertain，返回 (event 或 None, info)。绝不写盘。"""
+    """只读判定当前锁盘能否走 --retry-uncertain，返回 (event 或 None, info)。绝不写盘。
+
+    并发与子进程清理前提：单盘互斥由 .run.lock（game_lock）保护；llm_chat 子进程超时会通过
+    stop_group 清理完整执行器进程组，外层等待超时则直接硬拒绝。人工执行 --retry-uncertain 前须确认
+    无独立残留的活跃执行器进程仍在操作同一会话。
+    """
     cfg = ctx['cfg']
     recs = records.read(ctx['log'])
     ply, side = len(ctx['st']['moves']) + 1, ctx['G'].turn(ctx['st'])
@@ -330,6 +595,7 @@ def retry_decision(ctx, sessions_dir=None):
     if uncommitted_legal_attempt(recs, ply, side):
         return None, {'provider': provider, 'deny': 'uncommitted_legal'}
     rollout = None
+    responses_inspect = None
     if provider == 'codex':
         starts = [r for r in blockers.values() if r['type'] == 'call_started']
         fails = [r for r in blockers.values() if r['type'] == 'call_fail']
@@ -348,7 +614,72 @@ def retry_decision(ctx, sessions_dir=None):
             return None, {'provider': 'codex', 'deny': 'codex_aborted'}
         if len(fails) == 1 and fails[0].get('timeout'):
             return None, {'provider': 'codex', 'deny': 'outer_timeout'}
-    event = retry_event(blockers, cfg=cfg, rollout=rollout)
+    elif provider == 'responses':
+        starts = [r for r in blockers.values() if r['type'] == 'call_started']
+        fails = [r for r in blockers.values() if r['type'] == 'call_fail']
+        if len(starts) != 1 or len(fails) > 1:
+            return None, {'provider': 'responses', 'deny': 'ineligible'}
+        start = starts[0]
+        if len(fails) == 1:
+            fail = fails[0]
+            if fail.get('timeout'):
+                return None, {'provider': 'responses', 'deny': 'outer_timeout'}
+            evidence = '\n'.join(str(fail.get(k) or '') for k in ('stdout', 'stderr'))
+            em = _codex_fail_meta(fail)
+            if claude_cli.refusal_text(evidence) or _fail_partial_refusal(fail) or (
+                isinstance(em, dict) and (em.get('kind') in ('refusal', 'filtered')
+                                          or em.get('source') in ('refusal', 'filtered'))
+            ):
+                return None, {'provider': 'responses', 'deny': 'refusal'}
+            if claude_cli.tool_error_text(evidence) or (
+                isinstance(em, dict) and (em.get('kind') in ('tool', 'permission', 'denied')
+                                          or em.get('source') in ('tool', 'denied'))
+            ):
+                return None, {'provider': 'responses', 'deny': 'tool_call'}
+        start_sid = start.get('session')
+        resp_sid = start.get('responses_session_id')
+        exp_turn = start.get('expected_turn')
+        if not (isinstance(start_sid, str) and start_sid
+                and isinstance(resp_sid, str) and resp_sid and _pos_int(exp_turn)):
+            return None, {'provider': 'responses', 'deny': 'missing_metadata'}
+        # 已有提交证据时立即硬拒绝，绝不被后续 inspect_session 查无文件覆盖。
+        if _has_responses_committed_fail(recs, start, fails, exp_turn):
+            return None, {'provider': 'responses', 'deny': 'committed_desync', 'expected_turn': exp_turn}
+        sdir = ctx.get('chat_sessions') if sessions_dir is None else sessions_dir
+        local_sdir = sdir.get(start_sid) if isinstance(sdir, dict) else sdir
+        local_path = chat.sessions_root(local_sdir) / ('%s.json' % start_sid)
+        if local_path.exists():
+            saved_local = chat.read_session(start_sid, local_sdir)
+            local_turns_list = saved_local.get('turns') if isinstance(saved_local, dict) else None
+            if (not isinstance(saved_local, dict)
+                    or saved_local.get('backend') != 'responses'
+                    or saved_local.get('responses_session_id') != resp_sid
+                    or not isinstance(local_turns_list, list)):
+                return None, {'provider': 'responses', 'deny': 'session_desync',
+                              'exists': True, 'turns': None, 'expected_turn': exp_turn}
+            local_turns = len(local_turns_list)
+            if local_turns >= exp_turn:
+                return None, {'provider': 'responses', 'deny': 'committed_desync',
+                              'turns': local_turns, 'expected_turn': exp_turn}
+            if local_turns != exp_turn - 1:
+                return None, {'provider': 'responses', 'deny': 'session_desync',
+                              'exists': True, 'turns': local_turns, 'expected_turn': exp_turn}
+        elif exp_turn >= 2:
+            return None, {'provider': 'responses', 'deny': 'session_desync',
+                          'exists': False, 'turns': 0, 'expected_turn': exp_turn}
+        responses_inspect = chat.inspect_responses_session(resp_sid, sessions_dir=sdir, session=start_sid)
+        deny = _responses_inspect_status(responses_inspect, exp_turn, resp_sid)
+        if deny == 'inspect_failed':
+            return None, {'provider': 'responses', 'deny': 'inspect_failed',
+                          'inspect_error': (responses_inspect or {}).get('error')}
+        if deny == 'committed_desync':
+            return None, {'provider': 'responses', 'deny': 'committed_desync',
+                          'turns': responses_inspect.get('turns'), 'expected_turn': exp_turn}
+        if deny == 'session_desync':
+            return None, {'provider': 'responses', 'deny': 'session_desync',
+                          'exists': responses_inspect.get('exists'),
+                          'turns': responses_inspect.get('turns'), 'expected_turn': exp_turn}
+    event = retry_event(blockers, cfg=cfg, rollout=rollout, responses_inspect=responses_inspect)
     if not event or event['ply'] != ply or event['side'] != side:
         return None, {'provider': provider, 'deny': 'ineligible'}
     return event, {'provider': provider, 'deny': None, 'rollout_missing': provider == 'codex' and rollout is None}
@@ -362,6 +693,8 @@ def authorize_retry(ctx, sessions_dir=None):
     # 用户显式接受这次调用可能已在后端执行的风险；不是成功回执，也不修改会话历史。
     log(ctx, event)
     ctx['uncertain'] = None
+    if event.get('provider') == 'responses':
+        ctx['responses_retry'] = responses_retry_target(event)
     return True
 
 
@@ -390,7 +723,8 @@ def refusal_record(recs):
     """旧记录的 flag / flagged 也锁住续跑；历史已结束的盘仍可读取、导出。"""
     return next((r for r in recs if r['type'] == 'refusal'
                  or (r['type'] == 'flag' and r.get('source') in ('result', 'transcript'))
-                 or (r['type'] == 'attempt' and r.get('flagged'))), None)
+                 or (r['type'] == 'attempt' and r.get('flagged'))
+                 or (r['type'] == 'call_fail' and _fail_partial_refusal(r))), None)
 
 
 def pending_ply(recs, ply):
@@ -469,12 +803,18 @@ def model_turn(ctx, side, moves, ban):
             prompt = memory.retry_prompt(sc, base, [(t, why) for t, why, _ in bad], cfg['retries'] + 1 - k)
         else:
             prompt = base
+        pre_sid = resp_sid = expected_turn = None
         if via_chat:
             new = False
             sid = ctx['sessions'].get(side) if mem == 'session' else None
-            cmd = chat.command(cfg['models'][side], sc['effort'], None if sid else system, sid,
-                               cfg.get('timeout') or claude_cli.TIMEOUT, drop_thinking=drop and not sid,
-                               sessions_dir=ctx.get('chat_sessions'), accept_recovered=bool(cfg.get('agy_recover')))
+            cmd_session = sid
+            if kind == 'responses':
+                sid, cmd_session, pre_sid, resp_sid, expected_turn = _prepare_responses_turn(ctx, side, ply, mem, drop)
+            cmd = chat.command(cfg['models'][side], sc['effort'], None if cmd_session else system, cmd_session,
+                               cfg.get('timeout') or claude_cli.TIMEOUT, drop_thinking=drop and not cmd_session,
+                               sessions_dir=ctx.get('chat_sessions'), accept_recovered=bool(cfg.get('agy_recover')),
+                               session_id=resp_sid if (kind == 'responses' and cmd_session) else pre_sid,
+                               expected_turn=expected_turn)
         elif codex:
             new, sid = False, None
             files = codex_cli.prepare(kind, model, sc['effort'], system, ctx['cwd'])
@@ -493,11 +833,32 @@ def model_turn(ctx, side, moves, ban):
             def rebuild(sid=sid):
                 made = claude_cli.transcript_path(ctx['cwd'], sid).exists()
                 return claude_cli.command(model, sc['effort'], system, sid, new_session=not made)
+        partial_refusal = None
         def on_fail(info, k=k):
+            nonlocal partial_refusal
             # 超时 / 调不通落进这盘（这题）自己的记录；ctx['tags'] 是局面题的题号 / 档 / 遍
             rec = dict({'type': 'call_fail', 'ply': ply, 'side': side, 'attempt': k + 1}, **extra,
                        **ctx.get('tags', {}), **info)
             tool_flag = None
+            if via_chat and kind == 'responses':
+                em = chat.error_meta(info.get('stderr'))
+                if em is not None:
+                    rec['error_meta'] = em
+                    for field in ('session_committed', 'committed_turn', 'session_id'):
+                        if field in em:
+                            rec[field] = em[field]
+                    if 'dispatched' in em:
+                        val = em['dispatched']
+                        rec['dispatched'] = val if isinstance(val, bool) else None
+                pt = em.get('partial_text') if isinstance(em, dict) else None
+                if not (isinstance(pt, str) and pt):
+                    raw_pt = info.get('partial_text')
+                    pt = raw_pt if isinstance(raw_pt, str) and raw_pt else None
+                is_cb = isinstance(em, dict) and (em.get('kind') == 'circuit_open' or em.get('source') == 'circuit_open')
+                if pt and not is_cb:
+                    rec['partial_text'] = pt
+                    if claude_cli.refusal_text(pt):
+                        partial_refusal = {'partial_text': pt, 'error_meta': em}
             if via_chat and kind == 'codex':
                 em = chat.error_meta(info.get('stderr'))
                 if em is not None:
@@ -534,10 +895,15 @@ def model_turn(ctx, side, moves, ban):
             def on_start():
                 # 停止检查通过后先落盘再发送；写盘失败不得提交请求。每次发送（含自动重发）一个新 call_id。
                 extra['call_id'] = str(uuid.uuid4())
-                started = {'type': 'call_started', 'ply': ply, 'side': side, 'session': sid,
+                started = {'type': 'call_started', 'ply': ply, 'side': side, 'session': sid or pre_sid,
                            'call_id': extra['call_id'], 'provider': kind, 'outcome': 'uncertain'}
+                if kind == 'responses':
+                    started['responses_session_id'] = resp_sid
+                    started['expected_turn'] = expected_turn
                 log(ctx, started)
                 ctx['uncertain'] = started
+                if kind == 'responses':
+                    ctx['responses_retry'] = None
             call_options['on_start'] = on_start
             if kind in chat.AGY_KINDS:
                 def retry_wait():
@@ -572,14 +938,28 @@ def model_turn(ctx, side, moves, ban):
         bad_cost = None
         if via_chat:
             resumed = bool(sid)
-            d, dt = chat.call(cmd, prompt, on_fail=on_fail, on_wait=on_wait, refusal_check=refusal_check,
-                              **call_options)
+            try:
+                d, dt = chat.call(cmd, prompt, on_fail=on_fail, on_wait=on_wait, refusal_check=refusal_check,
+                                  **call_options)
+            except Paused:
+                if partial_refusal is not None:
+                    pt = partial_refusal['partial_text']
+                    rec = {'type': 'refusal', 'ply': ply, 'side': side, 'provider': kind,
+                           'player': cfg['players'][side], 'session': sid or pre_sid,
+                           'evidence': {'partial_text': pt, 'error_meta': partial_refusal['error_meta']}}
+                    ctx['refusal'] = rec
+                    log(ctx, {'type': 'flag', 'ply': ply, 'side': side, 'source': 'result',
+                              'session': sid or pre_sid, 'count': 0, 'text': pt})
+                    log(ctx, rec)
+                    raise Refused('第 %d 个半回合%s（%s）明确拒答或被安全防护拦截；已保存原始证据，禁止自动续跑' % (
+                        ply, G.SIDES[side], kind))
+                raise
             if claude_cli.tool_used(d):
                 stop_tools(ctx, side, ply, sid, d.get('tool_evidence') or d)
             u = chat.usage(d, kind)
             if 'cost_invalid' in u:
                 bad_cost = u.pop('cost_invalid')
-            if drop and d.get('meta') is not None:
+            if drop and kind == 'claude' and d.get('meta') is not None:
                 extra['thinking_dropped'] = d['meta'].get('thinking_dropped')
                 if resumed and not extra['thinking_dropped']:
                     drop_warn(ctx, side, ply, k, sid, extra['thinking_dropped'])

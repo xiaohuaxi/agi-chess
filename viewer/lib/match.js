@@ -4,7 +4,7 @@
 import { T, reasonEn } from './i18n.js';
 
 // 模型后端前缀：「claude:opus」→「opus」。其余（引擎、random、人）照原名显示。
-const MODEL_PREFIXES = new Set(['agy', 'claude', 'codex', 'deepseek', 'gpt', 'openai', 'gemini', 'grok', 'openrouter']);
+const MODEL_PREFIXES = new Set(['agy', 'claude', 'codex', 'deepseek', 'gpt', 'openai', 'gemini', 'grok', 'openrouter', 'responses']);
 // 模型名尾部自带的思考深度后缀（仅用于对外展示名去重，不影响 playerOf().key 与比分归属）。
 const EFFORT_SUFFIX_RE = /-(?:minimal|low|medium|high|xhigh|max)$/i;
 // 无渠道前缀时仅对整串匹配已知模型 ID 的白名单做规范化，避免误改外部 PGN 棋手人名（如 Claude-Dupont、Stockfish 16）。
@@ -45,8 +45,8 @@ function formatModelToken(id, prefix) {
     return ['Claude', ...rest.split('-').filter(Boolean).map(capWord)].join(' ');
   }
 
-  // GPT / Codex / OpenAI 家族：gpt-6.2-astra → GPT-6.2 Astra，codex:astra → GPT Astra
-  if (low.startsWith('gpt-') || low === 'gpt' || prefix === 'codex' || prefix === 'gpt' || prefix === 'openai') {
+  // GPT / Codex / OpenAI / Responses 家族：gpt-6.2-astra → GPT-6.2 Astra，codex:astra → GPT Astra
+  if (low.startsWith('gpt-') || low === 'gpt' || prefix === 'codex' || prefix === 'gpt' || prefix === 'openai' || prefix === 'responses') {
     const m = clean.match(/^gpt-(\d+(?:\.\d+)?[a-z]?)(?:-(.+))?$/i);
     if (m) {
       const tail = m[2] ? ' ' + m[2].split('-').filter(Boolean).map(capWord).join(' ') : '';
@@ -153,7 +153,7 @@ function shownName(names, raw, short) {
 
 // 标题画面用的全称：观众不一定知道 astra 是哪家，前面补上厂商（「claude:opus」→「Claude opus」、「codex:astra」→「GPT astra」）。
 // 认不出的后端照原名；深度同 playerOf。
-const VENDORS = { claude: 'Claude', codex: 'GPT', gpt: 'GPT', openai: 'GPT', deepseek: 'DeepSeek', gemini: 'Gemini', grok: 'Grok' };
+const VENDORS = { claude: 'Claude', codex: 'GPT', gpt: 'GPT', openai: 'GPT', responses: 'GPT', deepseek: 'DeepSeek', gemini: 'Gemini', grok: 'Grok' };
 
 // vendor=false：不补厂商（网址参数 vendor=0）。names 覆盖了的名字照显示名写、不补厂商。
 export function fullName(game, side, vendor = true, names = null) {

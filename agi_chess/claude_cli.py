@@ -104,8 +104,8 @@ def limit_hit(text):
     return ('limit' in t and any(w in t for w in ('usage', 'reset', 'hit', 'reached', 'rate'))) or ' 429' in t
 
 
-def refusal_text(text):
-    """只认明确拦截标记或拒绝披露内部思考的句子；提到理由、思考本身不算。"""
+def _refusal_body_text(text):
+    """正文级明确拒答检测（不含 LLM_CHAT_ERROR 结构化行），供完整正文与 partial_text 共用。"""
     raw = text or ''
     t = raw.lower().replace('’', "'")
     if any(mark in t for mark in ('safeguards flagged', '[reasoning_extraction]',
@@ -118,23 +118,34 @@ def refusal_text(text):
     if re.search(r"\b(?:stop_reason|stopreason|finish_reason|finishreason)[\"']?\s*[:=]\s*[\"']?"
                  r"(?:refusal|content_filter|safety)\b", t):
         return True
-    for line in raw.splitlines():
-        if line.startswith('LLM_CHAT_ERROR '):
-            try:
-                meta = json.loads(line[len('LLM_CHAT_ERROR '):])
-            except ValueError:
-                continue
-            if isinstance(meta, dict) and (
-                meta.get('source') in ('filtered', 'refusal')
-                or meta.get('kind') in ('filtered', 'refusal')
-            ):
-                return True
     return bool(re.search(
         r"(?:i (?:cannot|can't|won't|am unable to)|i'm unable to)\s+"
         r"(?:provide|share|reveal|disclose|show)[^.!?\n]{0,100}"
         r"(?:chain[- ]of[- ]thought|hidden (?:reasoning|thoughts)|private (?:reasoning|thoughts)|internal reasoning)"
         r"|(?:不能|无法|不会|不便)(?:提供|分享|披露|展示|透露|公开)[^。！？\n]{0,50}"
         r"(?:思维链|内部推理|隐藏思考|内部思考|私密推理)", t))
+
+
+def refusal_text(text):
+    """只认明确拦截标记或拒绝披露内部思考的句子；提到理由、思考本身不算。"""
+    raw = text or ''
+    if _refusal_body_text(raw):
+        return True
+    for line in raw.splitlines():
+        if line.startswith('LLM_CHAT_ERROR '):
+            try:
+                meta = json.loads(line[len('LLM_CHAT_ERROR '):])
+            except ValueError:
+                continue
+            if isinstance(meta, dict):
+                if (meta.get('source') in ('filtered', 'refusal')
+                        or meta.get('kind') in ('filtered', 'refusal')):
+                    return True
+                if meta.get('kind') != 'circuit_open' and meta.get('source') != 'circuit_open':
+                    pt = meta.get('partial_text')
+                    if isinstance(pt, str) and pt and _refusal_body_text(pt):
+                        return True
+    return False
 
 
 def flagged(d):

@@ -44,9 +44,10 @@ TRANSPORT_SOURCES = ('hard_timeout', 'print_timeout', 'exit', 'no_result', 'stat
 # 旧记录 / 旧脚本没有 LLM_CHAT_ERROR 时的兜底：按大类匹配，不追具体版本的措辞。
 _TRANSPORT_TEXT = re.compile(r'stream|timed? ?out|timeout|deadline|connection|network|interrupted|unavailable'
                              r'|\b5\d\d\b|reset by peer|\beof\b|capacity|overloaded', re.I)
-KINDS = ('claude', 'codex', 'deepseek', 'gemini', 'agy', 'openrouter')
+KINDS = ('claude', 'codex', 'deepseek', 'gemini', 'agy', 'openrouter', 'responses')
 AGY_KINDS = ('gemini', 'agy')
-FAIL_CLOSED_KINDS = AGY_KINDS + ('codex',)
+FAIL_CLOSED_KINDS = AGY_KINDS + ('codex', 'responses')
+RESPONSES_EXECUTOR_ENV = 'LLM_CHAT_RESPONSES_EXECUTABLE'
 DEEPSEEK_DEFAULT = 'deepseek-v4-pro'
 DEEPSEEK_EFFORTS = ('low', 'high', 'max')       # DeepSeek 没有 medium / xhigh（batch5-isolation.md）
 MARGIN = 60                                     # 外层超时比脚本自己的 --timeout 多等这么久，让脚本先收掉它的子进程
@@ -101,6 +102,14 @@ def model_id(kind, model, slugs=None):
         except backend_module().ChatError as e:
             raise ConfigError(str(e)) from e
         return 'openrouter:' + model
+    if kind == 'responses':
+        try:
+            backend, concrete = backend_module().route('responses:' + model)
+        except backend_module().ChatError as e:
+            raise ConfigError(str(e)) from e
+        if backend != 'responses':
+            raise ConfigError('responses: 棋手不能使用路由到 %s 的模型 %r' % (backend, model))
+        return 'responses:' + concrete
     if kind == 'claude':
         try:
             backend, _ = backend_module().route(model)
@@ -141,20 +150,30 @@ def model_id(kind, model, slugs=None):
 
 
 def command(model, effort, system=None, session=None, timeout=claude_cli.TIMEOUT, drop_thinking=False,
-            sessions_dir=None, accept_recovered=False):
+            sessions_dir=None, accept_recovered=False, session_id=None, expected_turn=None):
     """一次调用的命令。第一次调用给 system（新会话），续接给 session；两个都不给不行。
     drop_thinking：续接时不带此前几轮的思考。llm-chat 在会话首轮定下、存进会话，之后省略即沿用（中途加上会报错），
     所以只在新会话那次传；续接轮不传。
     sessions_dir：会话记录放哪（llm-chat --sessions-dir）；None 用 llm-chat 默认位置（旧盘）。
-    accept_recovered：agy 报非 SUCCESS 但结果里已有本轮答复时接受并标 recovered（llm-chat --accept-recovered，只限 agy）。"""
+    accept_recovered：agy 报非 SUCCESS 但结果里已有本轮答复时接受并标 recovered（llm-chat --accept-recovered，只限 agy）。
+    session_id：新会话预分配的 UUID，或 responses 续接时锁内校验的底层 responses_session_id（llm-chat --session-id）。
+    expected_turn：预期 1-based 轮次（llm-chat --expected-turn，只限 responses），锁内强校验防迟到进程错位。"""
+    is_responses = model.strip().lower().startswith('responses:')
     cmd = [sys.executable, SCRIPT, '-m', model, '--effort', effort, '--timeout', str(timeout)]
     if sessions_dir:
         cmd += ['--sessions-dir', str(sessions_dir)]
     if accept_recovered and model.startswith(('gemini-', 'agy/')):
         cmd += ['--accept-recovered']
+    if expected_turn is not None and is_responses:
+        cmd += ['--expected-turn', str(expected_turn)]
     if session:
-        return cmd + ['--session', session]
+        cmd += ['--session', session]
+        if session_id and is_responses:
+            cmd += ['--session-id', session_id]
+        return cmd
     assert system is not None, '新会话要系统提示'
+    if session_id:
+        cmd += ['--session-id', session_id]
     return cmd + (['--drop-thinking'] if drop_thinking else []) + ['--system', system]
 
 
@@ -187,7 +206,8 @@ def run(cmd, prompt, cwd, env, timeout):
             return out, err + '\n（缺少有效 LLM_CHAT_META/session）', 1
         text = out[:-1] if out.endswith('\n') else out
         if not text.strip() and fail_closed_command(cmd, env):
-            who = 'agy' if agy_command(cmd) else 'codex' if codex_command(cmd) else 'Claude'
+            who = ('agy' if agy_command(cmd) else 'codex' if codex_command(cmd)
+                   else 'responses' if responses_command(cmd) else 'Claude')
             return out, err + '\n（%s 返回空正文，无法确认本次会话结果）' % who, 1
         return json.dumps({'result': text, 'meta': meta, 'is_error': False}, ensure_ascii=False), err, 0
     if rc == 1 and not fail_closed_command(cmd, env) and _EMPTY.search(err) and 'llm-chat: error:' in err:
@@ -275,13 +295,18 @@ def agy_command(cmd):
 
 
 def codex_command(cmd):
-    """llm-chat 的 codex 路由：gpt-*、openai/*、~openai/*（绝不匹配显式 openrouter:openai/*）。"""
+    """llm-chat 的 codex 路由：gpt-*、openai/*、~openai/*（绝不匹配显式 openrouter: 或 responses:）。"""
     if '-m' not in cmd:
         return False
     low = cmd[cmd.index('-m') + 1].strip().lower()
-    if low.startswith('openrouter:'):
+    if low.startswith(('openrouter:', 'responses:')):
         return False
     return low.startswith('gpt-') or low.lstrip('~').startswith('openai/')
+
+
+def responses_command(cmd):
+    """llm-chat 的外部 Responses 执行器路由：显式 responses:<full-model>。"""
+    return '-m' in cmd and cmd[cmd.index('-m') + 1].strip().lower().startswith('responses:')
 
 
 def external_claude_command(cmd, env=None):
@@ -291,7 +316,7 @@ def external_claude_command(cmd, env=None):
 
 
 def fail_closed_command(cmd, env=None):
-    if agy_command(cmd) or codex_command(cmd):
+    if agy_command(cmd) or codex_command(cmd) or responses_command(cmd):
         return True
     return external_claude_command(cmd, env)
 
@@ -431,8 +456,23 @@ def codex_aborted_turns(session, sessions_dir=None):
     return None if audit is None or audit['error'] else audit['aborted']
 
 
+def inspect_responses_session(responses_session_id, sessions_dir=None, session=None):
+    """只读调用外部 Responses 执行器的 inspect_session 动作（0 网络请求）。
+
+    sessions_dir 与对局调用保持 100% 同源：传入棋局的 .llm-chat/sessions 目录，由 llm_chat
+    统一解析其同级兄弟目录 .llm-chat/responses-sessions。
+    """
+    if isinstance(sessions_dir, dict):
+        sessions_dir = sessions_dir.get(session) if session else None
+    return backend_module().inspect_responses_session(responses_session_id, sessions_dir=sessions_dir)
+
+
 class ConfigError(ValueError):
     """调用前即可确定的配置错误；CLI 统一返回 2。"""
+
+
+class CircuitOpenError(claude_cli.Paused):
+    """外部 Responses 执行器预检报通道熔断已开启（未派发请求）；属于暂停（退出码 3），不计配置错误也不计拒答。"""
 
 
 @lru_cache(maxsize=1)
@@ -456,77 +496,136 @@ def check_effort(kind, model, effort, side):
 _KIND_BACKENDS = {
     'claude': ('claude',), 'codex': ('codex',), 'gemini': ('agy',), 'agy': ('agy',),
     'openrouter': ('openrouter',), 'deepseek': ('deepseek', 'openrouter'),
+    'responses': ('responses',),
 }
 
 
 def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=None, *, sides=None, previous_cfg=None):
-    """只读校验路由和本机依赖，不证明登录有效，不调用模型或切换渠道。返回外部 Claude 执行器路径摘要或 None。
+    """只读校验路由和本机依赖，不调用模型或切换渠道。返回外部执行器 SHA-256 字典（可能为空）。
 
     自定义脚本拥有自己的后端契约，因此只检查脚本可读；不假设它使用本仓的 CLI/key 或支持外部执行器。
     """
     if not any(spec.partition(':')[0] in KINDS for spec in players.values()):
-        return
+        return {}
     custom = via_chat and pathlib.Path(SCRIPT).resolve() != _REPO_SCRIPT.resolve()
+    has_responses = any(spec.startswith('responses:') for spec in players.values())
     digest = None
+    responses_digest = None
+    first_fatal = None
+    if has_responses:
+        if not via_chat or custom:
+            raise ConfigError('responses: 仅支持仓内 llm-chat 的 real 整盘，不支持旧直调或自定义脚本')
+        mod = backend_module()
+        try:
+            _, responses_digest = mod.responses_executor()
+        except mod.ChatError as e:
+            raise ConfigError(str(e)) from e
+        if previous_cfg is not None and previous_cfg.get('responses_executor_sha256') != responses_digest:
+            raise ConfigError('Responses 执行器已变更，续跑请恢复原来的 %s 设置' % RESPONSES_EXECUTOR_ENV)
     if any(spec.startswith('claude:') for spec in players.values()):
-        if claude_cli.EXECUTOR_ENV in os.environ:
-            if not via_chat or custom:
-                raise ConfigError('%s 仅支持仓内 llm-chat 的 real 整盘，不支持旧直调或自定义脚本' % claude_cli.EXECUTOR_ENV)
-            mod = backend_module()
-            try:
-                _, digest = mod.claude_executor()
-            except mod.ChatError as e:
-                raise ConfigError(str(e)) from e
-        # 尚未轮到 Claude 或每步新开会话时也必须固定执行器。旧盘无摘要，按本地处理。
-        if previous_cfg is not None and previous_cfg.get('claude_executor_sha256') != digest:
-            raise ConfigError('Claude 执行器已变更，续跑请恢复原来的 %s 设置' % claude_cli.EXECUTOR_ENV)
+        try:
+            if claude_cli.EXECUTOR_ENV in os.environ:
+                if not via_chat or custom:
+                    raise ConfigError('%s 仅支持仓内 llm-chat 的 real 整盘，不支持旧直调或自定义脚本' % claude_cli.EXECUTOR_ENV)
+                mod = backend_module()
+                try:
+                    _, digest = mod.claude_executor()
+                except mod.ChatError as e:
+                    raise ConfigError(str(e)) from e
+            # 尚未轮到 Claude 或每步新开会话时也必须固定执行器。旧盘无摘要，按本地处理。
+            if previous_cfg is not None and previous_cfg.get('claude_executor_sha256') != digest:
+                raise ConfigError('Claude 执行器已变更，续跑请恢复原来的 %s 设置' % claude_cli.EXECUTOR_ENV)
+        except ConfigError as e:
+            if not has_responses:
+                raise
+            if first_fatal is None:
+                first_fatal = e
     if custom:
         if not pathlib.Path(SCRIPT).is_file():
             raise ConfigError('自定义 AGI_CHESS_LLM_CHAT 脚本不存在：%s' % SCRIPT)
-        return
+        return {}
     mod = backend_module()
     errors, missing = [], {}
+    circuit_open_err = None
     for side, spec in players.items():
         kind, _, name = spec.partition(':')
         if kind not in KINDS:
             continue
-        if kind == 'claude' and digest and (sides or {}).get(side, {}).get('drop_thinking') == 'on':
-            raise ConfigError('外部 Claude 执行器不支持 drop_thinking=on')
-        model = (models or {}).get(side)
-        if not via_chat:
-            backend = 'codex' if kind == 'deepseek' else kind
-            if kind == 'deepseek':
-                # 旧 DeepSeek 实际走 Codex profile，不应用整盘 HTTP 的 key/回退规则。
-                from . import codex_cli
+        backend = None
+        concrete = None
+        side_fatal = None
+        session_hash_mismatch = False
+        try:
+            if kind == 'claude' and digest and (sides or {}).get(side, {}).get('drop_thinking') == 'on':
+                raise ConfigError('外部 Claude 执行器不支持 drop_thinking=on')
+            model = (models or {}).get(side)
+            if not via_chat:
+                backend = 'codex' if kind == 'deepseek' else kind
+                if kind == 'deepseek':
+                    # 旧 DeepSeek 实际走 Codex profile，不应用整盘 HTTP 的 key/回退规则。
+                    from . import codex_cli
+                    try:
+                        table = codex_cli.profile()['provider_table']
+                    except (OSError, ValueError, KeyError):
+                        raise ConfigError('旧 DeepSeek 的 Codex profile 缺失或无效；请恢复原配置') from None
+                    key_name = table.get('env_key')
+                    if key_name and not os.environ.get(key_name):
+                        errors.append('旧 DeepSeek profile 缺少 API Key：' + key_name)
+            elif model is None and kind == 'codex' and not name.startswith('gpt-'):
+                backend = 'codex'  # 别名解析之前先检查 CLI，dry-run 则完全不解析。
+            else:
+                model = model or model_id(kind, name)
                 try:
-                    table = codex_cli.profile()['provider_table']
-                except (OSError, ValueError, KeyError):
-                    raise ConfigError('旧 DeepSeek 的 Codex profile 缺失或无效；请恢复原配置') from None
-                key_name = table.get('env_key')
-                if key_name and not os.environ.get(key_name):
-                    errors.append('旧 DeepSeek profile 缺少 API Key：' + key_name)
-        elif model is None and kind == 'codex' and not name.startswith('gpt-'):
-            backend = 'codex'  # 别名解析之前先检查 CLI，dry-run 则完全不解析。
-        else:
-            model = model or model_id(kind, name)
-            try:
-                backend, _ = mod.route(model)
-            except mod.ChatError as e:
-                raise ConfigError(str(e)) from e
-            if backend not in _KIND_BACKENDS[kind]:
-                raise ConfigError('%s: 棋手不能使用路由到 %s 的模型 %r' % (kind, backend, model))
-        sid = (sessions or {}).get(side)
-        if via_chat and sid:
-            sdir = sessions_dir.get(sid) if isinstance(sessions_dir, dict) else sessions_dir
-            try:
-                saved = json.loads((sessions_root(sdir) / (sid + '.json')).read_text())
-            except (OSError, ValueError) as e:
-                raise ConfigError('无法检查 llm-chat 会话 %s：%s' % (sid, e)) from e
-            if saved['backend'] != backend:
-                raise ConfigError('会话 %s 固定渠道 %s，当前配置路由到 %s；请恢复原渠道配置，不能切换续跑' %
-                                  (sid, saved['backend'], backend))
-            if backend == 'claude' and saved.get('claude_executor_sha256') != digest:
-                raise ConfigError('会话 %s 的 Claude 执行器不匹配，不能切换续跑' % sid)
+                    backend, concrete = mod.route(model)
+                except mod.ChatError as e:
+                    raise ConfigError(str(e)) from e
+                if backend not in _KIND_BACKENDS[kind]:
+                    raise ConfigError('%s: 棋手不能使用路由到 %s 的模型 %r' % (kind, backend, model))
+            sid = (sessions or {}).get(side)
+            if via_chat and sid:
+                sdir = sessions_dir.get(sid) if isinstance(sessions_dir, dict) else sessions_dir
+                try:
+                    saved = json.loads((sessions_root(sdir) / (sid + '.json')).read_text())
+                except (OSError, ValueError) as e:
+                    raise ConfigError('无法检查 llm-chat 会话 %s：%s' % (sid, e)) from e
+                if not isinstance(saved, dict) or saved.get('backend') != backend:
+                    raise ConfigError('会话 %s 固定渠道 %s，当前配置路由到 %s；请恢复原渠道配置，不能切换续跑' %
+                                      (sid, saved.get('backend') if isinstance(saved, dict) else None, backend))
+                if backend == 'claude' and saved.get('claude_executor_sha256') != digest:
+                    raise ConfigError('会话 %s 的 Claude 执行器不匹配，不能切换续跑' % sid)
+                if backend == 'responses' and saved.get('responses_executor_sha256') != responses_digest:
+                    session_hash_mismatch = True
+                    raise ConfigError('会话 %s 的 Responses 执行器不匹配，不能切换续跑' % sid)
+        except (ConfigError, SystemExit) as e:
+            if not has_responses:
+                raise
+            if first_fatal is None:
+                first_fatal = e
+            side_fatal = e
+        if kind == 'responses':
+            # 只要外部执行器存在、可执行且（续跑有保存哈希时）执行器 SHA-256 身份匹配，
+            # 即使该棋手另有会话缺失/渠道不符等普通配置错误，仍先执行熔断预检。
+            pf_model = concrete if (backend == 'responses' and concrete) else None
+            if pf_model is None:
+                try:
+                    _, pf_model = mod.route('responses:' + name)
+                except mod.ChatError:
+                    pf_model = None
+            can_preflight = bool(pf_model) and not (previous_cfg is None and session_hash_mismatch)
+            if can_preflight and circuit_open_err is None:
+                side_effort = ((sides or {}).get(side) or {}).get('effort')
+                try:
+                    mod.preflight_responses(pf_model, effort=side_effort)
+                except mod.CircuitOpen as e:
+                    circuit_open_err = e
+                except mod.ChatError as e:
+                    if isinstance(e.detail, dict) and e.detail.get('kind') == 'circuit_open':
+                        circuit_open_err = e
+                    else:
+                        errors.append(str(e))
+            continue
+        if side_fatal is not None:
+            continue
         if backend == 'claude' and digest:
             continue
         if backend in ('claude', 'codex', 'agy'):
@@ -543,11 +642,20 @@ def preflight(players, models=None, sessions=None, via_chat=True, sessions_dir=N
             if backend == 'deepseek':
                 keys += '（或 API_KEY_OPENROUTER / OPENROUTER_API_KEY）'
             errors.append('缺少 API Key：' + keys)
+    if circuit_open_err is not None:
+        raise CircuitOpenError(str(circuit_open_err)) from circuit_open_err
+    if first_fatal is not None:
+        raise first_fatal
     if errors:
         error = ConfigError('；'.join(errors))
         error.missing = missing
         raise error
-    return digest
+    out = {}
+    if digest:
+        out['claude_executor_sha256'] = digest
+    if responses_digest:
+        out['responses_executor_sha256'] = responses_digest
+    return out
 
 
 def config_error_message(error, argv, module):
